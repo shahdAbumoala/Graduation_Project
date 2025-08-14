@@ -9,7 +9,7 @@ import Spacer from "../components/Spacer"
 
 const Home = () => {
     return (
-        <ThemedView style={styles.container}>
+        <ThemedView >
             <ThemedLogo style={styles.img} />
             <Spacer />
 

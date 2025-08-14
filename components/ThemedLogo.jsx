@@ -6,7 +6,6 @@ import LightLogo from '../assets/img/logoo.png'
 
 const ThemedLogo = ({ ...props }) => {
     const colorScheme = useColorScheme()
-
     const logo = colorScheme === 'dark' ? DarkLogo : LightLogo
 
     return (
