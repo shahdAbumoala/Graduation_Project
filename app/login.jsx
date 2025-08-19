@@ -83,7 +83,7 @@ const Login = () => {
 
             <View style={styles.row}>
                 <Text >or </Text>
-                <Link href="/signup">Creat Account</Link>
+                <Link href="/sign_up">Create Account</Link>
             </View>
 
         </ThemedView>
