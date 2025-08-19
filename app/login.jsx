@@ -14,6 +14,8 @@ import ThemedButton from "../components/ThemedButton";
 import { ButtonStyles } from "../constants/ButtonStyles"
 
 
+
+
 const Login = () => {
     const [showPassword, setShowPassword] = useState(false);
 
@@ -64,7 +66,7 @@ const Login = () => {
                 <ThemedText style={[textStyles.label, { color: theme.text }]}>Login</ThemedText>
             </ThemedButton>
 
-            <Link href="/" style={styles.link}><ThemedText style={{ color: theme.newtext }}>Forgot Password </ThemedText></Link>
+            <Link href="/ForgotPassword" style={styles.link}><ThemedText style={{ color: theme.newtext }}>Forgot Password </ThemedText></Link>
 
 
             {/* Divider */}
