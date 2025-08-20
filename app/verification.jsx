@@ -12,8 +12,8 @@ const verification = () => {
   const router = useRouter();
 
   const handleSubmit = () => {
-    // go to the reset password page
-    router.push("/");
+    // go to the enter new password page
+    router.push("/new_password");
   };
 
   return (
