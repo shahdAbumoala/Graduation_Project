@@ -4,17 +4,15 @@ export const textStyles = StyleSheet.create({
     title: {
         fontSize: 25,
         fontWeight: "bold",
-        //color: "#4F6F46",
     },
     subtitle: {
-        //color: "#7FA07A",
-        marginBottom: 20,
+        marginTop: 8,
+        fontSize: 15,
     },
     label: {
         fontSize: 15,
         fontWeight: "bold",
-        // color: "#555",
-        marginTop: 10,
+        marginTop: 5,
         marginBottom: 5,
     },
     body: {

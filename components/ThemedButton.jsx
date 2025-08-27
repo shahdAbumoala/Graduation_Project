@@ -9,7 +9,7 @@ const ThemedButton = ({ style, textStyle, children, title = false, onPress, ...p
     const theme = Colors[colorScheme] ?? Colors.light
 
     const backgroundColor = theme.buttonBackground;
-    const textColor = title ? theme.Title : theme.Text;
+    const textColor = theme.buttonText;
 
     return (
         <TouchableOpacity
@@ -22,13 +22,18 @@ const ThemedButton = ({ style, textStyle, children, title = false, onPress, ...p
         </TouchableOpacity>
     );
 }
-
+/**   style={[styles.button, { backgroundColor }, style]}
+            onPress={onPress}
+            {...props}
+        >
+            <ThemedText style={[styles.buttonText, { color: textColor }, style]}
+                {...props}>{children}</ThemedText>
+        </TouchableOpacity> */
 export default ThemedButton
 
 const styles = StyleSheet.create({
 
     button: {
-        backgroundColor: "#66bb32ff",
         borderRadius: 8,
         justifyContent: 'center',
         paddingVertical: 12,
@@ -36,7 +41,6 @@ const styles = StyleSheet.create({
         marginTop: 5,
     },
     buttonText: {
-        color: "#fff",
         fontWeight: "bold",
         fontSize: 16,
     },

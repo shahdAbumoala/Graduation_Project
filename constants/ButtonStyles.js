@@ -1,12 +1,12 @@
 import { StyleSheet } from 'react-native';
 
 export const ButtonStyles = StyleSheet.create({
-    primary: {
-        paddingVertical: 4,
+    primary: { //For the long button (like Login button)
+        paddingVertical: 5,
         paddingHorizontal: 20,
         borderRadius: 8,
-        //backgroundColor: '#007bff',
         alignItems: 'center',
+        justifyContent: 'center',
         marginTop: 5,
     },
 

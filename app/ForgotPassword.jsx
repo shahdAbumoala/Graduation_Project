@@ -1,80 +1,58 @@
 import React, { useState } from "react";
-import { TextInput, TouchableOpacity, View } from "react-native";
+import {
+  StyleSheet, Text, View, useColorScheme,
+  TextInput, TouchableOpacity
+} from 'react-native'
 import { Ionicons } from "@expo/vector-icons";
 import ThemedView from "../components/ThemedView";
 import ThemedText from "../components/ThemedText";
 import ThemedButton from "../components/ThemedButton";
+import { textStyles } from "../constants/textStyles"
 import Spacer from "../components/Spacer";
 import { useRouter } from "expo-router";
+import { Colors } from "../constants/Colors"
+import ThemedTextView from "../components/ThemedTextView";
+import { ButtonStyles } from "../constants/ButtonStyles"
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState("");
   const router = useRouter();
 
-  const handleSubmit = () => {
-    // go to the verification code page
-    router.push("/verification");
-  };
+  const colorScheme = useColorScheme()
+  const theme = Colors[colorScheme] ?? Colors.light
+
 
   return (
     <ThemedView>
       {/* Title */}
-      <ThemedText
-        title={true}
-        style={{
-          fontSize: 22,
-          fontWeight: "bold",
-          color: "#729f6a",
-          marginBottom: 40,
-          marginTop: 10,
-        }}
-      >
-        Reset Your Password
-      </ThemedText>
+      <ThemedText style={[textStyles.title, { color: theme.title }]}>Reset Your Password</ThemedText>
+      <Spacer />
 
       {/* Back Arrow */}
       <TouchableOpacity onPress={() => router.back()} style={{ marginBottom: 20, marginTop: 5 }}>
         <Ionicons name="chevron-back" size={24} color="#729f6a" />
       </TouchableOpacity>
 
-      {/* Description */}
-      <ThemedText style={{ marginBottom: 50, color: "#716969ff" }}>
-        Don't worry! Please enter the email address associated to your account.
-      </ThemedText>
 
-      {/* Email Label */}
-      <ThemedText style={{fontWeight: "bold", color: "#777777"}}>
-        Email
-      </ThemedText>
+      <ThemedText style={[textStyles.subtitle, { color: theme.description }]}>Don't worry! Please enter the email address associated to your account.</ThemedText>
+      <Spacer />
 
-      {/* Email Input */}
-      <TextInput
-        style={{
-          padding: 12,
-          borderRadius: 8,
-          borderWidth: 1,
-          borderColor: "#ddd",
-          marginBottom: 40,
-          fontSize: 16,
-          backgroundColor: "#ffffff",
-        }}
+      {/* Email */}
+      <ThemedTextView
+        label="Email"
         placeholder="Enter your email"
-        value={email}
-        onChangeText={setEmail}
         keyboardType="email-address"
-        autoCapitalize="none"
       />
+      <Spacer />
 
       {/* Submit Button */}
-      <ThemedButton
-        onPress={handleSubmit}
-        style={{
-          backgroundColor: "#5b7357"
-        }}
-        textStyle={{ color: "#ffffff" }}
-      >
-        Submit
+      <ThemedButton style={[ButtonStyles.primary]}
+        onPress={() => router.push("/verification")}>
+        <Text>Submit</Text>
       </ThemedButton>
+
+
+
     </ThemedView>
   );
 };

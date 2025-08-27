@@ -4,12 +4,17 @@ export const Colors = {
 
     dark: {
         text: "#d4d4d4",
-        newtext: "#fff8f8ff",
-        title: "#fff",//done
-        label: "#fff",//done
-        background: "#5B7357",//done
-        contentbackground: "#252231",//done
-        buttonBackground: "#5B7357",
+        linktext: "#fff8f8ff", //done
+        title: "#fff",
+        subtitle: "#ccd3cbff",
+        label: "#fff",
+        background: "#5B7357",
+        contentbackground: "#252231",
+        buttonBackground: "#5B7357", //done
+        buttonText: "#FEFFFE", //done
+        googleButton: "#6f916fff",
+        placeholderTextColor: "#999",
+        placeholderBorderColor: "#ddd",
         button: "#FEFFFE",
         navBackground: "#201e2b",
         iconColor: "#9591a5",
@@ -18,13 +23,18 @@ export const Colors = {
     },
     light: {
         text: "#d4d4d4",
-        title: "#3A4937",//done
-        newtext: "#070707ff",
+        title: "#4F6F46",//done
+        subtitle: "#7FA07A",
+        linktext: "#070707ff",
         label: "#333333",//done
         background: "#5B7357",//done
         contentbackground: "#fff",//done
         buttonBackground: "#5B7357",
-        button: "#FEFFFE",
+        buttonText: "#FEFFFE",
+        description: "#716969ff",
+        googleButton: "#4E664E",
+        placeholderTextColor: "#999",
+        placeholderBorderColor: "#ddd",
         navBackground: "#e8e7ef",
         iconColor: "#686477",
         iconColorFocused: "#201e2b",

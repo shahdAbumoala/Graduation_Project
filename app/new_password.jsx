@@ -1,10 +1,18 @@
 import React, { useState } from "react";
-import { TextInput, TouchableOpacity, View, StyleSheet } from "react-native";
+import {
+  StyleSheet, Text, View, useColorScheme,
+  TextInput, TouchableOpacity
+} from 'react-native'
 import { Ionicons } from "@expo/vector-icons";
 import ThemedView from "../components/ThemedView";
 import ThemedText from "../components/ThemedText";
+import Spacer from "../components/Spacer";
 import ThemedButton from "../components/ThemedButton";
 import { useRouter } from "expo-router";
+import { textStyles } from "../constants/textStyles"
+import { Colors } from "../constants/Colors"
+import ThemedTextView from "../components/ThemedTextView";
+import { ButtonStyles } from "../constants/ButtonStyles"
 
 const NewPassword = () => {
   const [password, setPassword] = useState("");
@@ -14,26 +22,20 @@ const NewPassword = () => {
 
   const router = useRouter();
 
-  const handleSubmit = () => {
+  const colorScheme = useColorScheme()
+  const theme = Colors[colorScheme] ?? Colors.light
+
+  {/*const handleSubmit = () => {
     // Here you would validate passwords and update in backend
     router.push("/"); // for now, go back to home
-  };
+  };*/}
 
   return (
     <ThemedView>
+
       {/* Title */}
-      <ThemedText
-        title={true}
-        style={{
-          fontSize: 22,
-          fontWeight: "bold",
-          color: "#729f6a",
-          marginBottom: 20,
-          marginTop: 10,
-        }}
-      >
-        Reset Your Password
-      </ThemedText>
+      <ThemedText style={[textStyles.title, { color: theme.title }]}>Reset Your Password</ThemedText>
+      <Spacer />
 
       {/* Back Arrow */}
       <TouchableOpacity
@@ -44,44 +46,44 @@ const NewPassword = () => {
       </TouchableOpacity>
 
       {/* Description */}
-      <ThemedText style={{ marginBottom: 30, color: "#716969ff" }}>
-        Enter your new password please.
-      </ThemedText>
+      <ThemedText style={[textStyles.subtitle, { color: theme.description }]}> Enter your new password please.</ThemedText>
+      <Spacer />
 
-      {/* Password Label */}
-      <ThemedText style={{ fontWeight: "bold", color: "#777777" }}>
-        Password
-      </ThemedText>
+      {/* Password */}
+      <ThemedTextView
+        label="Password"
+        placeholder="Enter your password"
+        type="password"
+      />
 
-      {/* Password Field */}
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
-          placeholder="Enter your password"
-          secureTextEntry={!showPassword}
-          value={password}
-          onChangeText={setPassword}
-          placeholderTextColor="#999"
-        />
-        <TouchableOpacity
-          onPress={() => setShowPassword(!showPassword)}
-          style={styles.icon}
-        >
-          <Ionicons
-            name={showPassword ? "eye-outline" : "eye-off-outline"}
-            size={20}
-            color="#777"
-          />
-        </TouchableOpacity>
-      </View>
+      {/* Confirm Password */}
+      <ThemedTextView
+        placeholder="Enter your password again"
+        type="confirmPassword"
+      />
 
-      {/* Confirm Password Label */}
-      <ThemedText style={{ fontWeight: "bold", color: "#777777" }}>
-        Confirm Password
-      </ThemedText>
+      {/* Reset Password Button */}
+      <ThemedButton style={[ButtonStyles.primary]}
+        onPress={() => router.push("/new_password")}>
+        <Text>Reset Password</Text>
+      </ThemedButton>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
       {/* Confirm Password Field */}
-      <View style={styles.inputContainer}>
+      {/*<View style={styles.inputContainer}>
         <TextInput
           style={styles.input}
           placeholder="Enter your password again"
@@ -100,38 +102,13 @@ const NewPassword = () => {
             color="#777"
           />
         </TouchableOpacity>
-      </View>
+      </View>*/}
 
-      {/* Reset Button */}
-      <ThemedButton
-        onPress={handleSubmit}
-        style={{ backgroundColor: "#5b7357"}}
-        textStyle={{ color: "#ffffff" }}
-      >
-        Reset Password
-      </ThemedButton>
+
     </ThemedView>
   );
 };
 
 export default NewPassword;
 
-const styles = StyleSheet.create({
-  inputContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#ddd",
-    backgroundColor: "#ffffff",
-    marginBottom: 20,
-  },
-  input: {
-    flex: 1,
-    padding: 12,
-    fontSize: 16,
-  },
-  icon: {
-    paddingHorizontal: 10,
-  },
-});
+

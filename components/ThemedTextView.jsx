@@ -1,0 +1,135 @@
+import { StyleSheet, TextInput, View, useColorScheme, TouchableOpacity } from 'react-native'
+import ThemedText from "../components/ThemedText"
+import { textStyles } from "../constants/textStyles"
+import { Colors } from '../constants/Colors'
+import React, { useState } from "react";
+import { Ionicons } from "@expo/vector-icons"
+
+const ThemedTextView = ({ label, placeholder, keyboardType = "default", style, type = "text", secureTextEntry = false, ...props }) => {
+
+    const [showPassword, setShowPassword] = useState(false);
+    const colorScheme = useColorScheme()
+    const theme = Colors[colorScheme] ?? Colors.light
+
+    const textColor = theme.label;
+    const placeholderTextcolor = theme.placeholderTextColor;
+    const placeholderBordercolor = theme.placeholderBorderColor;
+    const isPassword = type === "password" || type === "confirmPassword";
+
+    return (
+        <View>
+            {/* Label */}
+            {label ? (
+                <ThemedText style={[textStyles.label, { color: textColor }]}>{label}</ThemedText>
+            ) : null}
+
+            {isPassword ? (
+                // Password / Confirm Password Input with icon
+                <View style={[styles.passwordContainer, { borderColor: placeholderBordercolor }]}>
+                    <TextInput
+                        style={[styles.passwordInput, { color: theme.linktext }, style]}
+                        placeholder={placeholder}
+                        secureTextEntry={!showPassword}
+                        keyboardType={keyboardType}
+                        placeholderTextColor={placeholderTextcolor}
+                        {...props}
+                    />
+                    <TouchableOpacity
+                        onPress={() => setShowPassword(!showPassword)}
+                        style={{ paddingHorizontal: 10 }}
+                    >
+                        <Ionicons
+                            name={showPassword ? "eye-outline" : "eye-off-outline"}
+                            size={20}
+                            color="#777"
+                        />
+                    </TouchableOpacity>
+                </View>
+            ) : (
+                // Normal Input 
+                <TextInput
+                    style={[styles.input, { borderColor: placeholderBordercolor }, { color: theme.linktext }, style]}
+                    placeholder={placeholder}
+                    keyboardType={keyboardType}
+                    placeholderTextColor={placeholderTextcolor}
+                    {...props}
+                />
+            )}
+
+            {/*{secureTextEntry ? (
+                // Password Input with icone
+                <View style={[styles.passwordContainer, { borderColor: placeholderBordercolor }]}>
+                    <TextInput
+                        style={[styles.passwordInput, { color: theme.linktext }, style]}
+                        placeholder={placeholder}
+                        secureTextEntry={!showPassword}
+                        keyboardType={keyboardType}
+                        placeholderTextColor={placeholderTextcolor}
+                        {...props}
+                    />
+                    <TouchableOpacity
+                        onPress={() => setShowPassword(!showPassword)}
+                        style={{ paddingHorizontal: 10 }}
+                    >
+                        <Ionicons
+                            name={showPassword ? "eye-outline" : "eye-off-outline"}
+                            size={20}
+                            color="#777"
+                        />
+                    </TouchableOpacity>
+                </View>
+            ) : (
+                // Normal Input 
+                <TextInput
+                    style={[styles.input, { borderColor: placeholderBordercolor }, { color: theme.linktext }, style]}
+                    placeholder={placeholder}
+                    keyboardType={keyboardType}
+                    placeholderTextColor={placeholderTextcolor}
+                    {...props}
+                />
+            )}*/}
+        </View>
+    )
+}
+/* return (
+        <View style={styles.container}>
+           
+            <ThemedText style={[textStyles.label, { color: textColor }]}>{label}</ThemedText>
+
+          
+            <TextInput
+                style={[styles.input, { borderColor: placeholderBordercolor }, style]}
+                placeholder={placeholder}
+                keyboardType={keyboardType}
+                placeholderTextColor={placeholderTextcolor}
+                {...props}
+            />
+        </View >
+    ) */
+export default ThemedTextView
+
+const styles = StyleSheet.create({
+
+    input: {
+        borderWidth: 1,
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
+        marginBottom: 8,
+        fontSize: 14,
+    },
+    passwordContainer: {
+        flexDirection: "row",
+        alignItems: "center",
+        borderWidth: 1,
+        marginBottom: 15,
+        borderRadius: 10,
+
+    },
+    passwordInput: {
+        flex: 1,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
+        fontSize: 14,
+    },
+})
