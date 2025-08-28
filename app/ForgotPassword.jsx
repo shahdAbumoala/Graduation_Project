@@ -13,6 +13,7 @@ import { useRouter } from "expo-router";
 import { Colors } from "../constants/Colors"
 import ThemedTextView from "../components/ThemedTextView";
 import { ButtonStyles } from "../constants/ButtonStyles"
+import { useTranslation } from "react-i18next";
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState("");
@@ -21,11 +22,13 @@ const ForgotPassword = () => {
   const colorScheme = useColorScheme()
   const theme = Colors[colorScheme] ?? Colors.light
 
+  const { t } = useTranslation();
+
 
   return (
     <ThemedView>
       {/* Title */}
-      <ThemedText style={[textStyles.title, { color: theme.title }]}>Reset Your Password</ThemedText>
+      <ThemedText style={[textStyles.title, { color: theme.title }]}>{t("reset_password_title")}</ThemedText>
       <Spacer />
 
       {/* Back Arrow */}
@@ -34,13 +37,14 @@ const ForgotPassword = () => {
       </TouchableOpacity>
 
 
-      <ThemedText style={[textStyles.subtitle, { color: theme.description }]}>Don't worry! Please enter the email address associated to your account.</ThemedText>
+      {/* Subtitle */}
+      <ThemedText style={[textStyles.subtitle, { color: theme.description }]}>{t("reset_password_subtitle")}</ThemedText>
       <Spacer />
 
       {/* Email */}
       <ThemedTextView
-        label="Email"
-        placeholder="Enter your email"
+        label={t("email")}
+        placeholder={t("enter_email")}
         keyboardType="email-address"
       />
       <Spacer />
@@ -48,7 +52,7 @@ const ForgotPassword = () => {
       {/* Submit Button */}
       <ThemedButton style={[ButtonStyles.primary]}
         onPress={() => router.push("/verification")}>
-        <Text>Submit</Text>
+        <Text>{t("submit")}</Text>
       </ThemedButton>
 
 

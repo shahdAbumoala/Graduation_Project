@@ -13,6 +13,7 @@ import { textStyles } from "../constants/textStyles"
 import { Colors } from "../constants/Colors"
 import ThemedTextView from "../components/ThemedTextView";
 import { ButtonStyles } from "../constants/ButtonStyles"
+import { useTranslation } from "react-i18next";
 
 const verification = () => {
   const [verificationCode, setVerificationCode] = useState("");
@@ -21,13 +22,15 @@ const verification = () => {
   const colorScheme = useColorScheme()
   const theme = Colors[colorScheme] ?? Colors.light
 
+  const { t } = useTranslation();
+
 
   return (
 
     <ThemedView>
 
       {/* Title */}
-      <ThemedText style={[textStyles.title, { color: theme.title }]}>Reset Your Password</ThemedText>
+      <ThemedText style={[textStyles.title, { color: theme.title }]}>{t("reset_password_title")}</ThemedText>
       <Spacer />
 
       {/* Back Arrow */}
@@ -35,14 +38,14 @@ const verification = () => {
         <Ionicons name="chevron-back" size={24} color="#729f6a" />
       </TouchableOpacity>
 
-
-      <ThemedText style={[textStyles.subtitle, { color: theme.description }]}>Enter the verification code sent to your email.</ThemedText>
+      {/* Subtitle */}
+      <ThemedText style={[textStyles.subtitle, { color: theme.description }]}>{t("verification_subtitle")}</ThemedText>
       <Spacer />
 
       {/* Verification Code */}
       <ThemedTextView
-        label="Verification Code"
-        placeholder="Enter verification code"
+        label={t("verification_code")}
+        placeholder={t("enter_verification_code")}
         keyboardType="number-pad"
       />
       <Spacer />
@@ -50,7 +53,7 @@ const verification = () => {
       {/* Submit Button */}
       <ThemedButton style={[ButtonStyles.primary]}
         onPress={() => router.push("/new_password")}>
-        <Text>Submit</Text>
+        <Text>{t("submit")}</Text>
       </ThemedButton>
 
 

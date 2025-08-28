@@ -10,6 +10,8 @@ import ThemedButton from "../components/ThemedButton";
 import { textStyles } from "../constants/textStyles"
 import ThemedTextView from "../components/ThemedTextView";
 import { Link } from 'expo-router';
+import { useTranslation } from "react-i18next";
+import { useLanguage } from '../i18n/LanguageProvider';
 
 
 
@@ -22,42 +24,46 @@ export default function SignUp({ style, textStyle, children }) {
   const colorScheme = useColorScheme()
   const theme = Colors[colorScheme] ?? Colors.light
 
+  //const { lang, setAppLanguage } = useContext(LanguageContext);
+  const { lang, setAppLanguage } = useLanguage();
+  const { t } = useTranslation(); // 👈 استدعاء الترجمة
+
   return (
     <ThemedView>
-      <ThemedText style={[textStyles.title, { color: theme.title }]}>Sign up !</ThemedText>
-      <ThemedText style={[textStyles.subtitle, { color: theme.subtitle }]}>Create your account</ThemedText>
+      <ThemedText style={[textStyles.title, { color: theme.title }]}>{t("signup_title")}</ThemedText>
+      <ThemedText style={[textStyles.subtitle, { color: theme.subtitle }]}>{t("signup_subtitle")}</ThemedText>
       <Spacer />
 
       {/* Name */}
       <ThemedTextView
-        label="Name"
-        placeholder="Enter your full name"
+        label={t("name")}
+        placeholder={t("enter_name")}
       //keyboardType="email-address"
       />
 
       {/* Email */}
       <ThemedTextView
-        label="Email"
-        placeholder="Enter your email"
+        label={t("email")}
+        placeholder={t("enter_email")}
         keyboardType="email-address"
       />
 
       {/* Password */}
       <ThemedTextView
-        label="Password"
-        placeholder="Enter your password"
+        label={t("password")}
+        placeholder={t("enter_password")}
         type="password"
       />
 
       {/* Confirm Password */}
       <ThemedTextView
-        placeholder="Enter your password again"
+        placeholder={t("enter_password_again")}
         type="confirmPassword"
       />
 
       {/* Terms */}
       <View style={styles.termsContainer}>
-        <Link href="/login" style={styles.link}><ThemedText style={{ color: "#777" }}>Terms and conditions</ThemedText></Link>
+        <Link href="/login" style={styles.link}><ThemedText style={{ color: "#777" }}>{t("terms")}</ThemedText></Link>
         <Ionicons name="open-outline" size={16} color="#777" />
       </View>
 
@@ -66,18 +72,26 @@ export default function SignUp({ style, textStyle, children }) {
       <ThemedButton style={[ButtonStyles.primary]}
         onPress={() => console.log("Create Account pressed")}// edit
       >
-        <Text>Create Account</Text>
+        <Text>{t("create_account")}</Text>
       </ThemedButton>
 
 
-      {/* or Create Account */}
-      <View style={styles.row}>
-        <ThemedText style={{ color: theme.linktext }}>Already have an account. </ThemedText>
-        <Link href="/login"><ThemedText style={{ color: theme.title }}>Create Account </ThemedText></Link>
+      {/* Already have account */}
+      <View style={[styles.row, {
+        flexDirection: lang === "ar" ? "row-reverse" : "row",
+        alignItems: "center",
+        justifyContent: "center",
+      }]}>
+        <ThemedText style={{ color: theme.linktext, marginRight: lang === "ar" ? 0 : 5, marginLeft: lang === "ar" ? 5 : 0 }}>{t("already_have_account")}</ThemedText>
+
+        <Link href="/login"><ThemedText style={{ color: theme.title }}>{t("login")}</ThemedText></Link>
       </View>
 
 
-      {/* Already have account */}
+
+
+
+
 
     </ThemedView>
   );

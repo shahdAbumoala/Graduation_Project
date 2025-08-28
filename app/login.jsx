@@ -13,6 +13,11 @@ import { Ionicons } from "@expo/vector-icons"
 import ThemedButton from "../components/ThemedButton";
 import ThemedTextView from "../components/ThemedTextView";
 import { ButtonStyles } from "../constants/ButtonStyles"
+//import { useContext } from 'react';
+//import { LanguageContext } from '../i18n/LanguageProvider';
+import { useLanguage } from '../i18n/LanguageProvider';
+import { useTranslation } from "react-i18next";
+
 
 
 
@@ -24,9 +29,14 @@ const Login = ({ style, textStyle, children }) => {
 
     const googleButtonBorder = theme.googleButton;
 
+    //const { lang, setAppLanguage } = useContext(LanguageContext);
+    const { lang, setAppLanguage } = useLanguage();
+    const { t } = useTranslation(); // 👈 يجيب الترجمة حسب اللغة الحالية
+
+
     return (
         <ThemedView >
-            <ThemedText style={[textStyles.title, { color: theme.title }]}>Login</ThemedText>
+            <ThemedText style={[textStyles.title, { color: theme.title }]}>{t("login")}</ThemedText>
             <Spacer />
 
             {/* Email */}
@@ -62,15 +72,15 @@ const Login = ({ style, textStyle, children }) => {
 
             {/* Email */}
             <ThemedTextView
-                label="Email"
-                placeholder="Enter your email"
+                label={t("email")}
+                placeholder={t("enter_email")}
                 keyboardType="email-address"
             />
 
             {/* Password */}
             <ThemedTextView
-                label="Password"
-                placeholder="Enter your password"
+                label={t("password")}
+                placeholder={t("enter_password")}
                 type="password"
             />
 
@@ -78,29 +88,45 @@ const Login = ({ style, textStyle, children }) => {
             <ThemedButton style={[ButtonStyles.primary]}
                 onPress={() => console.log("Login pressed")}// edit
             >
-                <Text>Login</Text>
+                <Text>{t("login")}</Text>
             </ThemedButton>
 
-            <Link href="/ForgotPassword" style={styles.link}><ThemedText style={{ color: theme.linktext }}>Forgot Password </ThemedText></Link>
+            {/* Language Switcher */}
+            <TouchableOpacity
+                onPress={() => setAppLanguage(lang === 'en' ? 'ar' : 'en')}
+                style={styles.langButton}
+            >
+                <Text style={{ color: '#fff', fontWeight: 'bold' }}>
+                    {lang === 'en' ? t("switch_ar") : t("switch_en")}
+                </Text>
+            </TouchableOpacity>
+
+
+            <Link href="/ForgotPassword" style={styles.link}><ThemedText style={{ color: theme.linktext }}>{t("forgot_password")}</ThemedText></Link>
 
 
             {/* Divider */}
             <View style={styles.dividerContainer}>
                 <View style={styles.divider} />
-                <Text style={styles.orText}>or</Text>
+                <Text style={styles.orText}>{t("or")}</Text>
                 <View style={styles.divider} />
             </View>
 
             {/* Google Login Button */}
             <TouchableOpacity style={[styles.googleButton, { borderColor: googleButtonBorder }, style]}>
-                <ThemedText style={[styles.googleButtonText, { color: googleButtonBorder }, textStyle]}>Login with Google Account</ThemedText>
+                <ThemedText style={[styles.googleButtonText, { color: googleButtonBorder }, textStyle]}>{t("login_google")}</ThemedText>
             </TouchableOpacity>
 
 
             {/* or Create Account */}
-            <View style={styles.row}>
-                <ThemedText style={{ color: theme.linktext }}>or </ThemedText>
-                <Link href="/sign_up"><ThemedText style={{ color: theme.linktext }}>Create Account </ThemedText></Link>
+            <View style={[styles.row, {
+                flexDirection: lang === "ar" ? "row-reverse" : "row",
+                alignItems: "center",
+                justifyContent: "center",
+            }]}>
+                <ThemedText style={{ color: theme.linktext, marginRight: lang === "ar" ? 0 : 5, marginLeft: lang === "ar" ? 5 : 0 }}>{t("or")} </ThemedText>
+
+                <Link href="/sign_up"><ThemedText style={{ color: theme.linktext }}>{t("create_account")}</ThemedText></Link>
             </View>
 
 
@@ -148,5 +174,14 @@ const styles = StyleSheet.create({
         width: '100%',
         marginTop: 20,
     },
+    langButton: {
+        marginTop: 20,
+        paddingVertical: 12,
+        paddingHorizontal: 20,
+        backgroundColor: '#2f4f2f',
+        borderRadius: 8,
+        alignItems: 'center',
+    },
+
 
 })

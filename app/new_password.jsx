@@ -13,6 +13,8 @@ import { textStyles } from "../constants/textStyles"
 import { Colors } from "../constants/Colors"
 import ThemedTextView from "../components/ThemedTextView";
 import { ButtonStyles } from "../constants/ButtonStyles"
+import { useTranslation } from "react-i18next";
+
 
 const NewPassword = () => {
   const [password, setPassword] = useState("");
@@ -25,6 +27,8 @@ const NewPassword = () => {
   const colorScheme = useColorScheme()
   const theme = Colors[colorScheme] ?? Colors.light
 
+  const { t } = useTranslation();
+
   {/*const handleSubmit = () => {
     // Here you would validate passwords and update in backend
     router.push("/"); // for now, go back to home
@@ -34,7 +38,7 @@ const NewPassword = () => {
     <ThemedView>
 
       {/* Title */}
-      <ThemedText style={[textStyles.title, { color: theme.title }]}>Reset Your Password</ThemedText>
+      <ThemedText style={[textStyles.title, { color: theme.title }]}>{t("reset_password_title")}</ThemedText>
       <Spacer />
 
       {/* Back Arrow */}
@@ -46,26 +50,26 @@ const NewPassword = () => {
       </TouchableOpacity>
 
       {/* Description */}
-      <ThemedText style={[textStyles.subtitle, { color: theme.description }]}> Enter your new password please.</ThemedText>
+      <ThemedText style={[textStyles.subtitle, { color: theme.description }]}> {t("new_password_subtitle")}</ThemedText>
       <Spacer />
 
       {/* Password */}
       <ThemedTextView
-        label="Password"
-        placeholder="Enter your password"
+        label={t("password")}
+        placeholder={t("enter_password")}
         type="password"
       />
 
       {/* Confirm Password */}
       <ThemedTextView
-        placeholder="Enter your password again"
+        placeholder={t("enter_password_again")}
         type="confirmPassword"
       />
 
       {/* Reset Password Button */}
       <ThemedButton style={[ButtonStyles.primary]}
         onPress={() => router.push("/new_password")}>
-        <Text>Reset Password</Text>
+        <Text>{t("reset_password_button")}</Text>
       </ThemedButton>
 
 

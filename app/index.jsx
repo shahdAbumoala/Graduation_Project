@@ -4,6 +4,11 @@ import { useRouter } from "expo-router";
 import ThemedText from "../components/ThemedText";
 import Spacer from "../components/Spacer";
 import Logo from "../assets/img/logoo.png";
+import { I18nManager } from "react-native";
+
+// تمكين RTL والتخزين عشان ما ينمسح بعد restart
+I18nManager.allowRTL(true);
+I18nManager.swapLeftAndRightInRTL(true);
 
 const Splash = () => {
     const router = useRouter();
@@ -55,3 +60,7 @@ const styles = StyleSheet.create({
         color: "#2f4f2f",
     },
 });
+
+
+
+

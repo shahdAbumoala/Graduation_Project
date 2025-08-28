@@ -4,6 +4,8 @@ import { textStyles } from "../constants/textStyles"
 import { Colors } from '../constants/Colors'
 import React, { useState } from "react";
 import { Ionicons } from "@expo/vector-icons"
+import { useLanguage } from '../i18n/LanguageProvider';
+import { useTranslation } from "react-i18next";
 
 const ThemedTextView = ({ label, placeholder, keyboardType = "default", style, type = "text", secureTextEntry = false, ...props }) => {
 
@@ -16,18 +18,30 @@ const ThemedTextView = ({ label, placeholder, keyboardType = "default", style, t
     const placeholderBordercolor = theme.placeholderBorderColor;
     const isPassword = type === "password" || type === "confirmPassword";
 
+    const { lang, setAppLanguage } = useLanguage();
+    const { t } = useTranslation(); // 👈 يجيب الترجمة حسب اللغة الحالية
+
     return (
         <View>
             {/* Label */}
             {label ? (
-                <ThemedText style={[textStyles.label, { color: textColor }]}>{label}</ThemedText>
+                <ThemedText style={[textStyles.label, { color: textColor }, {
+                    textAlign: lang === "ar" ? "right" : "left",
+                    writingDirection: lang === "ar" ? "rtl" : "ltr"
+                }]}>{label}</ThemedText>
             ) : null}
 
             {isPassword ? (
                 // Password / Confirm Password Input with icon
-                <View style={[styles.passwordContainer, { borderColor: placeholderBordercolor }]}>
+                <View style={[styles.passwordContainer, { borderColor: placeholderBordercolor }, {
+                    textAlign: lang === "ar" ? "right" : "left",
+                    writingDirection: lang === "ar" ? "rtl" : "ltr"
+                }]}>
                     <TextInput
-                        style={[styles.passwordInput, { color: theme.linktext }, style]}
+                        style={[styles.passwordInput, { color: theme.linktext }, {
+                            textAlign: lang === "ar" ? "right" : "left",
+                            writingDirection: lang === "ar" ? "rtl" : "ltr"
+                        }, style]}
                         placeholder={placeholder}
                         secureTextEntry={!showPassword}
                         keyboardType={keyboardType}
@@ -36,7 +50,10 @@ const ThemedTextView = ({ label, placeholder, keyboardType = "default", style, t
                     />
                     <TouchableOpacity
                         onPress={() => setShowPassword(!showPassword)}
-                        style={{ paddingHorizontal: 10 }}
+                        style={[{ paddingHorizontal: 10 }, {
+                            textAlign: lang === "ar" ? "right" : "left",
+                            writingDirection: lang === "ar" ? "rtl" : "ltr"
+                        }]}
                     >
                         <Ionicons
                             name={showPassword ? "eye-outline" : "eye-off-outline"}
@@ -48,7 +65,10 @@ const ThemedTextView = ({ label, placeholder, keyboardType = "default", style, t
             ) : (
                 // Normal Input 
                 <TextInput
-                    style={[styles.input, { borderColor: placeholderBordercolor }, { color: theme.linktext }, style]}
+                    style={[styles.input, { borderColor: placeholderBordercolor }, { color: theme.linktext }, {
+                        textAlign: lang === "ar" ? "right" : "left",
+                        writingDirection: lang === "ar" ? "rtl" : "ltr"
+                    }, style]}
                     placeholder={placeholder}
                     keyboardType={keyboardType}
                     placeholderTextColor={placeholderTextcolor}
