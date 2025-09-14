@@ -29,10 +29,10 @@ const NewPassword = () => {
 
   const { t } = useTranslation();
 
-  {/*const handleSubmit = () => {
+  const handleSubmit = () => {
     // Here you would validate passwords and update in backend
-    router.push("/"); // for now, go back to home
-  };*/}
+    router.push("/login"); // for now, go back to home
+  };
 
   return (
     <ThemedView>
@@ -68,7 +68,9 @@ const NewPassword = () => {
 
       {/* Reset Password Button */}
       <ThemedButton style={[ButtonStyles.primary]}
-        onPress={() => router.push("/new_password")}>
+        onPress={handleSubmit}
+      /*onPress={() => router.push("/new_password")}*/
+      >
         <Text>{t("reset_password_button")}</Text>
       </ThemedButton>
 

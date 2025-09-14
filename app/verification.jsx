@@ -24,6 +24,11 @@ const verification = () => {
 
   const { t } = useTranslation();
 
+  const handleSubmit = () => {
+    // Here you would validate passwords and update in backend
+    router.push("/new_password"); // for now, go back to home
+  };
+
 
   return (
 
@@ -52,7 +57,9 @@ const verification = () => {
 
       {/* Submit Button */}
       <ThemedButton style={[ButtonStyles.primary]}
-        onPress={() => router.push("/new_password")}>
+        onPress={handleSubmit}
+      /*onPress={() => router.push("/new_password")}*/
+      >
         <Text>{t("submit")}</Text>
       </ThemedButton>
 

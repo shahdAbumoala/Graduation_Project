@@ -7,7 +7,7 @@ import { Ionicons } from "@expo/vector-icons"
 import { useLanguage } from '../i18n/LanguageProvider';
 import { useTranslation } from "react-i18next";
 
-const ThemedTextView = ({ label, placeholder, keyboardType = "default", style, type = "text", secureTextEntry = false, ...props }) => {
+const ThemedTextView = ({ label, placeholder, keyboardType = "default", style, type = "text", secureTextEntry = false, inputStyle, ...props }) => {
 
     const [showPassword, setShowPassword] = useState(false);
     const colorScheme = useColorScheme()
@@ -17,9 +17,10 @@ const ThemedTextView = ({ label, placeholder, keyboardType = "default", style, t
     const placeholderTextcolor = theme.placeholderTextColor;
     const placeholderBordercolor = theme.placeholderBorderColor;
     const isPassword = type === "password" || type === "confirmPassword";
+    const isSearch = type === "search";
 
     const { lang, setAppLanguage } = useLanguage();
-    const { t } = useTranslation(); // 👈 يجيب الترجمة حسب اللغة الحالية
+    const { t } = useTranslation(); // يجيب الترجمة حسب اللغة الحالية
 
     return (
         <View>
@@ -62,10 +63,25 @@ const ThemedTextView = ({ label, placeholder, keyboardType = "default", style, t
                         />
                     </TouchableOpacity>
                 </View>
+            ) : isSearch ? (
+                //  Search Bar
+                <View style={styles.searchContainer}>
+                    <Ionicons name="search-outline" size={18} color="#777" style={styles.searchIcon} />
+                    <TextInput
+                        style={[styles.searchInput, {
+                            textAlign: lang === "ar" ? "right" : "left",
+                            writingDirection: lang === "ar" ? "rtl" : "ltr"
+                        }]}
+                        placeholder={placeholder}
+                        keyboardType="default"
+                        placeholderTextColor="#999"
+                        {...props}
+                    />
+                </View>
             ) : (
                 // Normal Input 
                 <TextInput
-                    style={[styles.input, { borderColor: placeholderBordercolor }, { color: theme.linktext }, {
+                    style={[styles.input, { borderColor: placeholderBordercolor }, inputStyle, { color: theme.linktext }, {
                         textAlign: lang === "ar" ? "right" : "left",
                         writingDirection: lang === "ar" ? "rtl" : "ltr"
                     }, style]}
@@ -151,5 +167,25 @@ const styles = StyleSheet.create({
         paddingHorizontal: 12,
         paddingVertical: 12,
         fontSize: 14,
+    },
+    searchContainer: {
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#fff",
+        borderRadius: 10,
+        paddingHorizontal: 10,
+        marginBottom: 10,
+        borderWidth: 1,
+        borderColor: "#ddd",
+        width: "100%",
+    },
+    searchIcon: {
+        marginRight: 8,
+    },
+    searchInput: {
+        flex: 1,
+        fontSize: 14,
+        paddingVertical: 10,
+        color: "#000",
     },
 })
