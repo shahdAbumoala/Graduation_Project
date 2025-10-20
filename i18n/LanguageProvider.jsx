@@ -68,7 +68,6 @@ import React, { createContext, useContext, useState, useEffect } from "react";
 import i18n from "./i18n";
 import * as Updates from "expo-updates";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-
 import { I18nManager } from "react-native";
 
 I18nManager.allowRTL(true);
@@ -110,9 +109,10 @@ export const LanguageProvider = ({ children }) => {
         }
 
         // ضروري لإعادة بناء الـ UI بالاتجاه الجديد
-        Expo.Updates.reloadAsync(); // أو Restart app (حسب مشروعك)
+        //Expo.Updates.reloadAsync(); // أو Restart app (حسب مشروعك)
         // إعادة تشغيل التطبيق حتى ياخذ الاتجاه الجديد
-        //await Updates.reloadAsync();
+        await Updates.reloadAsync();
+
     };
 
     return (

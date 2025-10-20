@@ -26,5 +26,10 @@
     "verification_code": "Verification Code",
     "enter_verification_code": "Enter verification code",
     "new_password_subtitle": "Enter your new password please.",
-    "reset_password_button": "Reset Password"
+    "reset_password_button": "Reset Password",
+    "home_page_title": "pre made Trip Plans",
+    "home_page_description": "Here are ready-made trip plans which other users  create and share. You can try them!",
+    "search_placeholder": "Browse Location",
+    "search_placeholder_two": "City Name",
+    "categories": "Categories"
 }

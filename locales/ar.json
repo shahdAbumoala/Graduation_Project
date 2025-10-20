@@ -26,5 +26,10 @@
     "verification_code": "رمز التحقق",
     "enter_verification_code": "أدخل رمز التحقق",
     "new_password_subtitle": "الرجاء إدخال كلمة المرور الجديدة.",
-    "reset_password_button": "إعادة تعيين كلمة المرور"
+    "reset_password_button": "إعادة تعيين كلمة المرور",
+    "home_page_title": "خطط رحلات جاهزة مسبقاً",
+    "home_page_description": "هذه خطط رحلات جاهزة أنشأها مستخدمون آخرون وشاركوها. يمكنك تجربتها!",
+    "search_placeholder": " تصفح الموقع",
+    "search_placeholder_two": "اسم المدينة",
+    "categories": "فئات"
 }

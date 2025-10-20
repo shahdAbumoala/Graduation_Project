@@ -12,6 +12,7 @@ export const Colors = {
         contentbackground: "#252231",
         buttonBackground: "#5B7357", //done
         buttonText: "#FEFFFE", //done
+        description: "#716969ff",
         googleButton: "#6f916fff",
         placeholderTextColor: "#999",
         placeholderBorderColor: "#ddd",
@@ -20,6 +21,8 @@ export const Colors = {
         iconColor: "#9591a5",
         iconColorFocused: "#fff",
         uiBackground: "#2f2b3d",
+        homeTitle: "#ffffffff",
+        descriptionHome: "#918888",
     },
     light: {
         text: "#d4d4d4",
@@ -35,9 +38,11 @@ export const Colors = {
         googleButton: "#4E664E",
         placeholderTextColor: "#999",
         placeholderBorderColor: "#ddd",
-        navBackground: "#e8e7ef",
-        iconColor: "#686477",
-        iconColorFocused: "#201e2b",
+        navBackground: "#D9D9D9",
+        iconColor: "#4F6B4A",
+        iconColorFocused: "#826A4C",
         uiBackground: "#d6d5e1",
+        homeTitle: "#3A4937",
+        descriptionHome: "#918888",
     },
 }

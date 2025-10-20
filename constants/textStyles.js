@@ -2,7 +2,11 @@ import { StyleSheet } from 'react-native';
 
 export const textStyles = StyleSheet.create({
     title: {
-        fontSize: 25,
+        fontSize: 24,
+        fontWeight: "bold",
+    },
+    listTitle: {
+        fontSize: 19,
         fontWeight: "bold",
     },
     subtitle: {
@@ -13,6 +17,12 @@ export const textStyles = StyleSheet.create({
         fontSize: 15,
         fontWeight: "bold",
         marginTop: 5,
+        marginBottom: 5,
+    },
+    description: {
+        fontSize: 17,
+        fontWeight: "bold",
+        //marginTop: 5,
         marginBottom: 5,
     },
     body: {
