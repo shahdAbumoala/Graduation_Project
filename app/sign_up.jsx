@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { StyleSheet, Text, TextInput, TouchableOpacity, useColorScheme, View, Dimensions, } from "react-native";
+import { StyleSheet, Text, useColorScheme, View, Dimensions, } from "react-native";
 import { Colors } from "../constants/Colors"
 import { Ionicons } from "@expo/vector-icons";
 import { ButtonStyles } from "../constants/ButtonStyles";

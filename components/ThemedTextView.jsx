@@ -94,7 +94,7 @@ const ThemedTextView = ({ label, placeholder, keyboardType = "default", style, t
 
             {/*{secureTextEntry ? (
                 // Password Input with icone
-                <View style={[styles.passwordContainer, { borderColor: placeholderBordercolor }]}>
+                <View style={[c.passwordContainer, { borderColor: placeholderBordercolor }]}>
                     <TextInput
                         style={[styles.passwordInput, { color: theme.linktext }, style]}
                         placeholder={placeholder}
