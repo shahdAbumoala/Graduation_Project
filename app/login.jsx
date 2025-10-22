@@ -155,7 +155,8 @@
 
 
 ////////////////////////////////////////////////////////
-
+import { auth } from '@react-native-firebase/auth';
+import { GoogleSignin } from 'react-native-google-signin/google-signin';
 import {
     StyleSheet, Text, View, useColorScheme,
     TextInput, TouchableOpacity
@@ -181,8 +182,43 @@ import { useRouter } from "expo-router";
 
 
 
-const Login = ({ style, textStyle, children }) => {
+export default function Login() {
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
 
+    // Handling the login by email and password
+    const handleLogin = async (email, password) => {
+        try {
+            await auth().signInWithEmailAndPassword(email, password);
+            
+            // After login, make the token in the shared preference of the device unnull and go back to the home page
+            // Also, After logout, make the token in the shared preference of the device null and go back to the home page
+            router.push("/home"); 
+            console.log('Signed in!');
+        } catch (error) {
+            if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
+                alert('Invalid email or password.');
+            } else {
+                alert(error.message);
+            }
+        }
+    };
+    // Handling the login by google
+    const handleGoogleSignIn = async () => {
+        try {
+            await GoogleSignin.hasPlayServices();
+            const { idToken } = await GoogleSignin.signIn();
+            
+            const googleCredential = auth.GoogleAuthProvider.credential(idToken);
+            await auth().signInWithCredential(googleCredential);
+            
+            console.log('Signed in with Google!');
+        } catch (error) {
+            console.error(error);
+        }
+    };
+
+    // why these 6 lines????????????????????????????????????????????????????????????????//??/
     const router = useRouter();
 
     const colorScheme = useColorScheme()
@@ -193,11 +229,6 @@ const Login = ({ style, textStyle, children }) => {
     //const { lang, setAppLanguage } = useContext(LanguageContext);
     const { lang, setAppLanguage } = useLanguage();
     const { t } = useTranslation(); // 👈 يجيب الترجمة حسب اللغة الحالية
-
-    const handleSubmit = () => {
-        // Here you would validate passwords and update in backend
-        router.push("/home"); // for now, go back to home
-    };
 
 
     return (
@@ -241,6 +272,8 @@ const Login = ({ style, textStyle, children }) => {
             <ThemedTextView
                 label={t("email")}
                 placeholder={t("enter_email")}
+                value={email}
+                onChangeText={setEmail}
                 keyboardType="email-address"
             />
 
@@ -248,13 +281,13 @@ const Login = ({ style, textStyle, children }) => {
             <ThemedTextView
                 label={t("password")}
                 placeholder={t("enter_password")}
+                value={password}
+                onChangeText={setPassword}
                 type="password"
             />
 
             {/* Login Button */}
-            <ThemedButton style={[ButtonStyles.primary]} onPress={handleSubmit}
-            /*onPress={() => console.log("Login pressed")}*/// edit
-            >
+            <ThemedButton style={[ButtonStyles.primary]} onPress={handleLogin}            >
                 <Text>{t("login")}</Text>
             </ThemedButton>
 
@@ -278,6 +311,8 @@ const Login = ({ style, textStyle, children }) => {
                 <Text style={styles.orText}>{t("or")}</Text>
                 <View style={styles.divider} />
             </View>
+ 
+            
 
             {/* Google Login Button */}
             <TouchableOpacity style={[styles.googleButton, { borderColor: googleButtonBorder }, style]}>
@@ -300,9 +335,6 @@ const Login = ({ style, textStyle, children }) => {
         </ThemedView>
     )
 }
-
-
-export default Login
 
 const styles = StyleSheet.create({
     link: {
