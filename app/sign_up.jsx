@@ -1,5 +1,7 @@
+import { auth } from '@react-native-firebase/auth';
 import React, { useState } from "react";
-import { StyleSheet, Text, useColorScheme, View, Dimensions, } from "react-native";
+
+import { StyleSheet, Text, TextInput, TouchableOpacity, useColorScheme, View } from "react-native";
 import { Colors } from "../constants/Colors"
 import { Ionicons } from "@expo/vector-icons";
 import { ButtonStyles } from "../constants/ButtonStyles";
@@ -14,12 +16,33 @@ import { useTranslation } from "react-i18next";
 import { useLanguage } from '../i18n/LanguageProvider';
 
 
-
-const { width, height } = Dimensions.get("window");
-
 export default function SignUp({ style, textStyle, children }) {
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmedPassword, setConfirmedPassword] = useState('');
+
+  // Handling the sign up
+  const handleSignUp = async () => {
+    if (password !== confirmPassword) {
+      Alert.alert("Passwords do not match");
+      return;
+    }
+    try {
+      await auth().createUserWithEmailAndPassword(email, password);
+      console.log('User account created & signed in!');
+    } catch (error) {
+      if (error.code === 'auth/weak-password') {
+        alert('The password is too weak.');
+      } else if (error.code === 'auth/email-already-in-use') {
+        alert('That email is already in use.');
+      } else {
+        alert(error.message);
+      }
+    }
+  };
+
+
 
   const colorScheme = useColorScheme()
   const theme = Colors[colorScheme] ?? Colors.light
@@ -27,6 +50,7 @@ export default function SignUp({ style, textStyle, children }) {
   //const { lang, setAppLanguage } = useContext(LanguageContext);
   const { lang, setAppLanguage } = useLanguage();
   const { t } = useTranslation(); // 👈 استدعاء الترجمة
+
 
   return (
     <ThemedView>
@@ -38,13 +62,16 @@ export default function SignUp({ style, textStyle, children }) {
       <ThemedTextView
         label={t("name")}
         placeholder={t("enter_name")}
-      //keyboardType="email-address"
+        value={name}
+        onChangeText={setName}
       />
 
       {/* Email */}
       <ThemedTextView
         label={t("email")}
         placeholder={t("enter_email")}
+        value={email}
+        onChangeText={setEmail}
         keyboardType="email-address"
       />
 
@@ -52,12 +79,16 @@ export default function SignUp({ style, textStyle, children }) {
       <ThemedTextView
         label={t("password")}
         placeholder={t("enter_password")}
+        value={password}
+        onChangeText={setPassword}
         type="password"
       />
 
       {/* Confirm Password */}
       <ThemedTextView
         placeholder={t("enter_password_again")}
+        value={confirmedPassword}
+        onChangeText={setConfirmedPassword}
         type="confirmPassword"
       />
 
@@ -70,8 +101,7 @@ export default function SignUp({ style, textStyle, children }) {
 
       {/* Create Account Button */}
       <ThemedButton style={[ButtonStyles.primary]}
-        onPress={() => console.log("Create Account pressed")}// edit
-      >
+        onPress={handleSignUp}>
         <Text>{t("create_account")}</Text>
       </ThemedButton>
 
@@ -86,13 +116,6 @@ export default function SignUp({ style, textStyle, children }) {
 
         <Link href="/login"><ThemedText style={{ color: theme.title }}>{t("login")}</ThemedText></Link>
       </View>
-
-
-
-
-
-
-
     </ThemedView>
   );
 }
