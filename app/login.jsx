@@ -1,13 +1,15 @@
 
 //////////////////////////////////////////////////
-import { auth } from '@react-native-firebase/auth';
-import { GoogleSignin } from 'react-native-google-signin/google-signin';
+//import { auth } from '@react-native-firebase/auth';
+//import { GoogleSignin } from 'react-native-google-signin/google-signin';
 
 import {
     StyleSheet, Text, View, useColorScheme,
     TextInput, TouchableOpacity
 } from 'react-native'
 import { Link } from 'expo-router'
+import React, { useState } from "react";
+
 import { Colors } from "../constants/Colors"
 import { textStyles } from "../constants/textStyles"
 import ThemedView from "../components/ThemedView"
@@ -25,7 +27,7 @@ import { useRouter } from "expo-router";
 
 
 
-export default function Login() {
+export default function Login({ style, textStyle }) {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
 

@@ -1,4 +1,4 @@
-import { auth } from '@react-native-firebase/auth';
+//import { auth } from '@react-native-firebase/auth';
 import React, { useState } from "react";
 
 import { StyleSheet, Text, TextInput, TouchableOpacity, useColorScheme, View } from "react-native";

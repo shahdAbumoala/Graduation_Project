@@ -1,4 +1,4 @@
-import { auth } from '@react-native-firebase/auth';
+//import { auth } from '@react-native-firebase/auth';
 import React, { useState } from 'react';
 import {
   StyleSheet,
@@ -21,6 +21,13 @@ import { ButtonStyles } from '../constants/ButtonStyles';
 import { useTranslation } from 'react-i18next';
 
 export default function ForgotPasswordScreen() {
+
+  const colorScheme = useColorScheme();
+  const theme = Colors[colorScheme] ?? Colors.light;
+
+  const { lang, setAppLanguage } = useLanguage();
+  const { t } = useTranslation(); //
+
   const [email, setEmail] = useState('');
 
   const handleResetPassword = async () => {
@@ -74,8 +81,8 @@ export default function ForgotPasswordScreen() {
       <ThemedButton
         style={[ButtonStyles.primary]}
         onPress={handleResetPassword}
-        // After the submission of the email, navigate to the login page????????????????????????????????????????????????????????????
-        /* onPress={() => router.push("/Login")}*/
+      // After the submission of the email, navigate to the login page????????????????????????????????????????????????????????????
+      /* onPress={() => router.push("/Login")}*/
       >
         <Text>{t('submit')}</Text>
       </ThemedButton>
