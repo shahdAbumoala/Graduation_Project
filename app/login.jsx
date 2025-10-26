@@ -34,7 +34,7 @@ export default function Login({ style, textStyle }) {
     // Handling the login by email and password
     const handleLogin = async (email, password) => {
         try {
-            await auth().signInWithEmailAndPassword(email, password);
+            //await auth().signInWithEmailAndPassword(email, password); this is what Jeneen commented out so the login button opens the home page directly
 
             // After login, make the token in the shared preference of the device unnull and go back to the home page
             // Also, After logout, make the token in the shared preference of the device null and go back to the home page
