@@ -38,7 +38,9 @@ export default function Login({ style, textStyle }) {
 
     //const { lang, setAppLanguage } = useContext(LanguageContext);
     const { lang, setAppLanguage } = useLanguage();
-    const { t } = useTranslation(); //  يجيب الترجمة حسب اللغة الحالية
+    const { t } = useTranslation(); // 👈 يجيب الترجمة حسب اللغة الحالية
+
+
 
     // Handling the login by email and password
     const handleLogin = async () => {
@@ -91,6 +93,7 @@ export default function Login({ style, textStyle }) {
 
             <ThemedText style={[textStyles.title, { color: theme.title }]}>{t("login")}</ThemedText>
             <Spacer />
+
 
 
             {/* Email */}
