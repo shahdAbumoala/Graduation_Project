@@ -1,6 +1,7 @@
-//import { auth } from '@react-native-firebase/auth';
-import React, { useState } from "react";
+import { auth } from '../firebaseConfig';
+import { createUserWithEmailAndPassword } from 'firebase/auth';
 
+import React, { useState } from "react";
 import { StyleSheet, Text, TextInput, TouchableOpacity, useColorScheme, View } from "react-native";
 import { Colors } from "../constants/Colors"
 import { Ionicons } from "@expo/vector-icons";
@@ -11,9 +12,10 @@ import Spacer from "../components/Spacer";
 import ThemedButton from "../components/ThemedButton";
 import { textStyles } from "../constants/textStyles"
 import ThemedTextView from "../components/ThemedTextView";
-import { Link } from 'expo-router';
 import { useTranslation } from "react-i18next";
 import { useLanguage } from '../i18n/LanguageProvider';
+import { Link } from 'expo-router';
+import { useRouter } from "expo-router";
 
 
 export default function SignUp({ style, textStyle, children }) {
@@ -22,15 +24,36 @@ export default function SignUp({ style, textStyle, children }) {
   const [password, setPassword] = useState('');
   const [confirmedPassword, setConfirmedPassword] = useState('');
 
+
+
+  const router = useRouter();
+  
+  const colorScheme = useColorScheme()
+  const theme = Colors[colorScheme] ?? Colors.light
+
+  //const { lang, setAppLanguage } = useContext(LanguageContext);
+  const { lang, setAppLanguage } = useLanguage();
+  const { t } = useTranslation(); // 👈 استدعاء الترجمة
+
+
+  
   // Handling the sign up
   const handleSignUp = async () => {
-    if (password !== confirmPassword) {
-      Alert.alert("Passwords do not match");
+    // check if one of the fields is empty
+    if (!name || !email || !password || ! confirmedPassword)
+    {
+      alert("Fill all requiered fields please");
+      return;
+    }
+    // check if the confirmedPassword matches the password
+    if (password !== confirmedPassword) {
+      alert("Passwords do not match");
       return;
     }
     try {
-      await auth().createUserWithEmailAndPassword(email, password);
+      await createUserWithEmailAndPassword(auth, email, password);
       console.log('User account created & signed in!');
+      router.push("/home");
     } catch (error) {
       if (error.code === 'auth/weak-password') {
         alert('The password is too weak.');
@@ -42,14 +65,6 @@ export default function SignUp({ style, textStyle, children }) {
     }
   };
 
-
-
-  const colorScheme = useColorScheme()
-  const theme = Colors[colorScheme] ?? Colors.light
-
-  //const { lang, setAppLanguage } = useContext(LanguageContext);
-  const { lang, setAppLanguage } = useLanguage();
-  const { t } = useTranslation(); // 👈 استدعاء الترجمة
 
 
   return (
@@ -100,8 +115,7 @@ export default function SignUp({ style, textStyle, children }) {
 
 
       {/* Create Account Button */}
-      <ThemedButton style={[ButtonStyles.primary]}
-        onPress={handleSignUp}>
+      <ThemedButton style={[ButtonStyles.primary]} onPress={handleSignUp}>
         <Text>{t("create_account")}</Text>
       </ThemedButton>
 

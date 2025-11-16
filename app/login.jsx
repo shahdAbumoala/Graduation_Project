@@ -1,26 +1,22 @@
+import { auth } from '../firebaseConfig';
+import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
+import * as Google from 'expo-auth-session/providers/google';
+import { makeRedirectUri } from 'expo-auth-session';
 
-//////////////////////////////////////////////////
-//import { auth } from '@react-native-firebase/auth';
-//import { GoogleSignin } from 'react-native-google-signin/google-signin';
 
-import {
-    StyleSheet, Text, View, useColorScheme,
-    TextInput, TouchableOpacity
-} from 'react-native'
-import { Link } from 'expo-router'
-import React, { useState } from "react";
-
-import { Colors } from "../constants/Colors"
-import { textStyles } from "../constants/textStyles"
-import ThemedView from "../components/ThemedView"
-import ThemedText from "../components/ThemedText"
-import Spacer from "../components/Spacer"
+import { StyleSheet, Text, View, useColorScheme, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect } from "react";
+import { Colors } from "../constants/Colors";
+import { textStyles } from "../constants/textStyles";
+import ThemedView from "../components/ThemedView";
+import ThemedText from "../components/ThemedText";
+import Spacer from "../components/Spacer";
 import ThemedButton from "../components/ThemedButton";
 import ThemedTextView from "../components/ThemedTextView";
-import { ButtonStyles } from "../constants/ButtonStyles"
+import { ButtonStyles } from "../constants/ButtonStyles";
 import { useLanguage } from '../i18n/LanguageProvider';
 import { useTranslation } from "react-i18next";
-import { useRouter } from "expo-router";
+import { Link, useRouter } from 'expo-router';
 
 
 
@@ -31,39 +27,8 @@ export default function Login({ style, textStyle }) {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
 
-    // Handling the login by email and password
-    const handleLogin = async (email, password) => {
-        try {
-            //await auth().signInWithEmailAndPassword(email, password); this is what Jeneen commented out so the login button opens the home page directly
 
-            // After login, make the token in the shared preference of the device unnull and go back to the home page
-            // Also, After logout, make the token in the shared preference of the device null and go back to the home page
-            router.push("/home");
-            console.log('Signed in!');
-        } catch (error) {
-            if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
-                alert('Invalid email or password.');
-            } else {
-                alert(error.message);
-            }
-        }
-    };
-    // Handling the login by google
-    const handleGoogleSignIn = async () => {
-        try {
-            await GoogleSignin.hasPlayServices();
-            const { idToken } = await GoogleSignin.signIn();
 
-            const googleCredential = auth.GoogleAuthProvider.credential(idToken);
-            await auth().signInWithCredential(googleCredential);
-
-            console.log('Signed in with Google!');
-        } catch (error) {
-            console.error(error);
-        }
-    };
-
-    // why these 6 lines????????????????????????????????????????????????????????????????//??/
     const router = useRouter();
 
     const colorScheme = useColorScheme()
@@ -74,6 +39,50 @@ export default function Login({ style, textStyle }) {
     //const { lang, setAppLanguage } = useContext(LanguageContext);
     const { lang, setAppLanguage } = useLanguage();
     const { t } = useTranslation(); //  يجيب الترجمة حسب اللغة الحالية
+
+    // Handling the login by email and password
+    const handleLogin = async () => {
+        if(!email || !password)
+        {
+            alert('Fill all requiered fields please');
+            return;
+        }
+        try {
+            await signInWithEmailAndPassword(auth, email, password); 
+            console.log('Signed in!');
+            router.push("/home");
+        } catch (error) {
+            if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
+                alert('Invalid email or password.');
+            } else {
+                alert(error.message);
+            }
+        }
+    };
+    // Handling the Google sign-in
+    const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
+        clientId: '19562772091-qbvkpvofi8pm92aev4bbvq6uk43sd4k3.apps.googleusercontent.com',
+        redirectUri: makeRedirectUri({ useProxy: true }),
+    });
+    useEffect(() => {
+        const redirectUri = makeRedirectUri({ useProxy: true });
+        console.log('Expo Redirect URI:', redirectUri); 
+         if (response?.type === 'success') {
+            const { id_token } = response.params;
+            const credential = GoogleAuthProvider.credential(id_token);
+            
+            signInWithCredential(auth, credential)
+            .then(() => {
+                console.log('Signed in with Google!');
+                router.push('/home');
+            })
+            .catch((err) => {
+                console.error('Firebase credential error:', err);
+                alert('Error signing in with Google.');
+            });
+        }
+    }, [response]);
+
 
 
 
@@ -103,7 +112,7 @@ export default function Login({ style, textStyle }) {
             />
 
             {/* Login Button */}
-            <ThemedButton style={[ButtonStyles.primary]} onPress={handleLogin}            >
+            <ThemedButton style={[ButtonStyles.primary]} onPress={handleLogin}>
                 <Text>{t("login")}</Text>
             </ThemedButton>
 
@@ -131,7 +140,7 @@ export default function Login({ style, textStyle }) {
 
 
             {/* Google Login Button */}
-            <TouchableOpacity style={[styles.googleButton, { borderColor: googleButtonBorder }, style]}>
+            <TouchableOpacity style={[styles.googleButton, { borderColor: googleButtonBorder }, style]} onPress={() => promptAsync()}>
                 <ThemedText style={[styles.googleButtonText, { color: googleButtonBorder }, textStyle]}>{t("login_google")}</ThemedText>
             </TouchableOpacity>
 
