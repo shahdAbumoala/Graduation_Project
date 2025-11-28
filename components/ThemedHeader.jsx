@@ -27,6 +27,7 @@ export default function ThemedHeader({
     authTextStyle = {},          // style for text link
     customIcon = null,       //  أيقونة مخصصة
     onIconPress = null,      //  دالة عند الضغط عليها
+    showSearch = true,
     iconPosition = "right",  // مكان الأيقونة (right أو left)
 }) {
     const colorScheme = useColorScheme(); // read the theme
@@ -178,12 +179,11 @@ export default function ThemedHeader({
             }
 
             {/* Search Bar تحت البروفايل */}
+            {showSearch && (
             <View style={styles.searchWrapper}>
-                <ThemedTextView
-                    type="search"
-                    placeholder={t("search_placeholder") || "Search..."}
-                />
+                <ThemedTextView type="search" placeholder={t("search_placeholder") || "Search..."} />
             </View>
+            )}
         </View >
     );
 }

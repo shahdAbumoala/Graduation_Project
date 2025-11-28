@@ -1,235 +1,320 @@
-
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react"; 
 import {
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    useColorScheme,
-    View,
-    Dimensions,
-    FlatList,
-    Image,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  FlatList,
+  Image,
+  ActivityIndicator,
+  TextInput,
 } from "react-native";
-//import { Colors } from "../constants/Colors"
-import { Colors } from "../../constants/Colors";
-
+import * as Location from "expo-location";
 import { Ionicons } from "@expo/vector-icons";
-import { ButtonStyles } from "../../constants/ButtonStyles";
-import ThemedView from "../../components/ThemedView";
-import ThemedText from "../../components/ThemedText";
-import Spacer from "../../components/Spacer";
-import ThemedButton from "../../components/ThemedButton";
-import { textStyles } from "../../constants/textStyles"
-import ThemedTextView from "../../components/ThemedTextView";
+import { Colors } from "../../constants/Colors";
 import ThemedViewSecond from "../../components/ThemedViewSecond";
 import ThemedHeader from "../../components/ThemedHeader";
 import ThemedContent from "../../components/ThemedContent";
-import { Link } from 'expo-router';
-import { useTranslation } from "react-i18next";
-import { useLanguage } from '../../i18n/LanguageProvider';
+import ThemedText from "../../components/ThemedText";
+import Spacer from "../../components/Spacer";
+import { textStyles } from "../../constants/textStyles";
 import { useRouter } from "expo-router";
+import { GOOGLE_API_KEY } from "../../config";
 
-export default function Browse({ style, textStyle, children }) {
-    const colorScheme = useColorScheme()
-    const theme = Colors[colorScheme] ?? Colors.light
+export default function Browse() {
+  const theme = Colors.light;
+  const router = useRouter();
 
-    const router = useRouter();
+  const [location, setLocation] = useState(null);
+  const [places, setPlaces] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [errorMsg, setErrorMsg] = useState(null);
+  const [selectedCategory, setSelectedCategory] = useState(null); // ✅ for filters
 
-    const { lang, setAppLanguage } = useLanguage();
-    const { t } = useTranslation(); //  استدعاء الترجمة
+  const categories = [
+    { id: "1", name: "Hotels", icon: "bed-outline", type: "lodging" },
+    { id: "2", name: "Restaurants", icon: "restaurant-outline", type: "restaurant" },
+    { id: "3", name: "Parks", icon: "leaf-outline", type: "park" },
+    { id: "4", name: "Museums", icon: "business-outline", type: "museum" },
+  ];
 
-    // --- عند الضغط على الكرت
-    const handlePress = (item) => {
-        // تمرير بيانات الرحلة إلى صفحة التفاصيل
-        router.push({
-            pathname: "/DetailsPage",
-            params: {
-                title: item.title,
-                description: item.description,
-                image: item.image,
-                rating: item.rating,
-            },
-        });
-    };
+  // Get user location once
+  useEffect(() => {
+    (async () => {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        setErrorMsg("Location permission denied.");
+        setLoading(false);
+        return;
+      }
+      const loc = await Location.getCurrentPositionAsync({});
+      setLocation(loc.coords);
+    })();
+  }, []);
 
-    const categories = [
-        { id: "1", name: "Hotels", icon: "bed-outline" },
-        { id: "2", name: "Restaurant", icon: "restaurant-outline" },
-        { id: "3", name: "Parks", icon: "leaf-outline" },
-        { id: "4", name: "Museums", icon: "business-outline" },
-    ];
+  // Fetch nearby places when location updates
+  useEffect(() => {
+    if (location) fetchAllNearbyPlaces(location);
+  }, [location]);
 
-    const topRestaurants = [
-        { id: "1", name: "Taneen Restaurant", location: "Nablus, 5 Stars", image: require("../../assets/img/ramallah.jpg") },
-        { id: "2", name: "Marania Restaurant", location: "Ramallah, 4.5 Stars", image: require("../../assets/img/ramallah.jpg") },
-        { id: "3", name: "TWO Taneen Restaurant", location: "Nablus, 5 Stars", image: require("../../assets/img/ramallah.jpg") },
-        { id: "4", name: "THREE Marania Restaurant", location: "Ramallah, 4.5 Stars", image: require("../../assets/img/ramallah.jpg") },
-    ];
+  const fetchAllNearbyPlaces = async (coords) => {
+    setLoading(true);
+    const results = {};
+    try {
+      for (let cat of categories) {
+        const url = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${coords.latitude},${coords.longitude}&radius=3000&type=${cat.type}&key=${GOOGLE_API_KEY}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        results[cat.name] = data.results ? data.results.slice(0, 6) : [];
+      }
+      setPlaces(results);
+    } catch (err) {
+      setErrorMsg("Error fetching nearby places");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    const topHotels = [
-        { id: "1", name: "Yaldiz Palace Hotel", location: "Nablus, 5 Stars", image: require("../../assets/img/ramallah.jpg") },
-        { id: "2", name: "Royal Suiets Hotel", location: "Ramallah, 4 Stars", image: require("../../assets/img/ramallah.jpg") },
-        { id: "3", name: "two Yaldiz Palace Hotel", location: "Nablus, 5 Stars", image: require("../../assets/img/ramallah.jpg") },
-        { id: "4", name: "three Royal Suiets Hotel", location: "Ramallah, 4 Stars", image: require("../../assets/img/ramallah.jpg") },
-    ];
+  // // Search a city instead of current location
+  const handleSearch = async () => {
+    if (!searchQuery.trim()) return;
+    try {
+      setLoading(true);
+      const geoUrl = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(
+        searchQuery
+      )}&key=${GOOGLE_API_KEY}`;
+      const geoRes = await fetch(geoUrl);
+      const geoJson = await geoRes.json();
+      if (!geoJson.results?.length) {
+        setErrorMsg("City not found");
+        setLoading(false);
+        return;
+      }
+      const loc = geoJson.results[0].geometry.location;
+      setLocation({ latitude: loc.lat, longitude: loc.lng });
+      await fetchAllNearbyPlaces({ latitude: loc.lat, longitude: loc.lng });
+    } catch {
+      setErrorMsg("Search failed");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    return (
-        <ThemedViewSecond style={{ flex: 1 }}>
-            <ThemedHeader
-                showProfile={true}
-                profileName="Explore Palestinian Locations"
-                headerText={t("home")}
-            />
+  const handlePlacePress = (place) => {
+    router.push({
+      pathname: "/DetailsPage",
+      params: { placeId: place.place_id },
+    });
+  };
 
-            <ThemedContent scrollable={true} style={{ flex: 1, paddingHorizontal: 16 }}>
-                {/* Categories */}
-                <ThemedText style={[textStyles.title, { color: theme.homeTitle, marginTop: 8 }]}>
-                    Categories
-                </ThemedText>
-                <Spacer />
-                <View style={styles.categoryContainer}>
-                    {categories.map((item) => (
-                        <TouchableOpacity key={item.id} style={styles.categoryItem}>
-                            <Ionicons name={item.icon} size={28} color={theme.iconColorFocused} />
-                            <Text style={[textStyles.subtitle, { marginTop: 4, color: theme.iconColorFocused }]}>{item.name}</Text>
-                        </TouchableOpacity>
-                    ))}
-                </View>
+  // ✅ Filter logic
+  const handleCategorySelect = (categoryName) => {
+    setSelectedCategory((prev) => (prev === categoryName ? null : categoryName));
+  };
 
-                {/* Top Restaurants */}
+  // ✅ Filtered display data
+  const displayedPlaces = selectedCategory
+    ? { [selectedCategory]: places[selectedCategory] || [] }
+    : places;
+
+  return (
+    <ThemedViewSecond style={{ flex: 1 }}>
+      {/* ✅ Only ONE Header */}
+      <ThemedHeader
+        showProfile={true}
+        profileName="Explore Palestinian Locations"
+        headerText=""
+        showSearch={false}
+      />
+
+      <ThemedContent scrollable={true} style={{ flex: 1, paddingHorizontal: 16 }}>
+        {/* Search Bar */}
+        <View style={styles.searchContainer}>
+          <TextInput
+            placeholder="Search by city..."
+            placeholderTextColor="#777"
+            style={styles.searchInput}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            onSubmitEditing={handleSearch}
+          />
+          <TouchableOpacity style={styles.searchButton} onPress={handleSearch}>
+            <Ionicons name="search" size={20} color="#fff" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Categories / Filters */}
+        <ThemedText
+          style={[textStyles.title, { color: theme.homeTitle, marginTop: 8 }]}
+        >
+          Categories
+        </ThemedText>
+        <Spacer />
+        <View style={styles.categoryContainer}>
+          {categories.map((item) => {
+            const isSelected = selectedCategory === item.name;
+            return (
+              <TouchableOpacity
+                key={item.id}
+                style={[
+                  styles.categoryItem,
+                  isSelected && { backgroundColor: theme.iconColorFocused },
+                ]}
+                onPress={() => handleCategorySelect(item.name)}
+              >
+                <Ionicons
+                  name={item.icon}
+                  size={28}
+                  color={isSelected ? "#fff" : theme.iconColorFocused}
+                />
+                <Text
+                  style={[
+                    textStyles.subtitle,
+                    {
+                      marginTop: 4,
+                      color: isSelected ? "#fff" : theme.iconColorFocused,
+                    },
+                  ]}
+                >
+                  {item.name}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {loading ? (
+          <ActivityIndicator
+            size="large"
+            color={theme.iconColorFocused}
+            style={{ marginTop: 30 }}
+          />
+        ) : errorMsg ? (
+          <Text
+            style={{ color: "red", textAlign: "center", marginVertical: 10 }}
+          >
+            {errorMsg}
+          </Text>
+        ) : (
+          <>
+            {/* Dynamic sections */}
+            {Object.entries(displayedPlaces).map(([category, list]) => (
+              <View key={category}>
                 <Spacer size={20} />
-                <ThemedText style={[textStyles.listTitle, { color: theme.homeTitle }]}>
-                    Top Restaurants
+                <ThemedText
+                  style={[textStyles.listTitle, { color: theme.homeTitle }]}
+                >
+                  Top {category}
                 </ThemedText>
                 <Spacer size={10} />
                 <FlatList
-                    data={topRestaurants}
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    keyExtractor={(item) => item.id}
-                    renderItem={({ item }) => (
-                        <TouchableOpacity onPress={() => handlePress(item)} activeOpacity={0.8}>
-
-                            <View style={styles.card}>
-                                <Image source={item.image} style={styles.cardImage} />
-                                <Text style={[textStyles.subtitle, { color: theme.subText }]}>{item.name}</Text>
-                                <Text style={[textStyles.body, { color: theme.placeholderTextColor }]}>{item.location}</Text>
-                            </View>
-                        </TouchableOpacity>
-
+                  data={list}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  keyExtractor={(item) => item.place_id}
+                  renderItem={({ item }) => (
+                    <TouchableOpacity
+                      style={styles.card}
+                      onPress={() => handlePlacePress(item)}
+                    >
+                        {item.photos ? (
+                      <Image
+                        source={{
+                          uri: `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${item.photos[0].photo_reference}&key=${GOOGLE_API_KEY}`,
+                        }}
+                        style={styles.cardImage}
+                      />
+                    ) : (
+                      <Image
+                        source={require("../../assets/img/no-image.png")} // 🔹 use a placeholder image
+                        style={styles.cardImage}
+                      />
                     )}
+
+                      <Text
+                        style={[textStyles.subtitle, { color: theme.subText }]}
+                        numberOfLines={1}
+                      >
+                        {item.name}
+                      </Text>
+                      <Text
+                        style={[
+                          textStyles.body,
+                          { color: theme.placeholderTextColor },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        ⭐ {item.rating || "N/A"}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                 />
+              </View>
+            ))}
+          </>
+        )}
 
-                {/* Top Hotels */}
-                <Spacer size={20} />
-                <ThemedText style={[textStyles.listTitle, { color: theme.homeTitle }]}>
-                    Top Hotels
-                </ThemedText>
-                <Spacer size={10} />
-                <FlatList
-                    data={topHotels}
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    keyExtractor={(item) => item.id}
-                    renderItem={({ item }) => (
-                        <TouchableOpacity onPress={() => handlePress(item)} activeOpacity={0.8}>
-
-                            <View style={styles.card}>
-                                <Image source={item.image} style={styles.cardImage} />
-                                <Text style={[textStyles.subtitle, { color: theme.subText }]}>{item.name}</Text>
-                                <Text style={[textStyles.body, { color: theme.placeholderTextColor }]}>{item.location}</Text>
-                            </View>
-                        </TouchableOpacity>
-
-                    )}
-                />
-                {/* Top Parks */}
-                <Spacer size={20} />
-                <ThemedText style={[textStyles.listTitle, { color: theme.homeTitle }]}>
-                    Top Parks
-                </ThemedText>
-                <Spacer size={10} />
-                <FlatList
-                    data={topRestaurants}
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    keyExtractor={(item) => item.id}
-                    renderItem={({ item }) => (
-                        <TouchableOpacity onPress={() => handlePress(item)} activeOpacity={0.8}>
-
-                            <View style={styles.card}>
-                                <Image source={item.image} style={styles.cardImage} />
-                                <Text style={[textStyles.subtitle, { color: theme.subText }]}>{item.name}</Text>
-                                <Text style={[textStyles.body, { color: theme.placeholderTextColor }]}>{item.location}</Text>
-                            </View>
-                        </TouchableOpacity>
-
-                    )}
-                />
-
-                {/* Top Museums */}
-                <Spacer size={20} />
-                <ThemedText style={[textStyles.listTitle, { color: theme.homeTitle }]}>
-                    Top Museums
-                </ThemedText>
-                <Spacer size={10} />
-                <FlatList
-                    data={topRestaurants}
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    keyExtractor={(item) => item.id}
-                    renderItem={({ item }) => (
-                        <TouchableOpacity onPress={() => handlePress(item)} activeOpacity={0.8}>
-
-                            <View style={styles.card}>
-                                <Image source={item.image} style={styles.cardImage} />
-                                <Text style={[textStyles.subtitle, { color: theme.subText }]}>{item.name}</Text>
-                                <Text style={[textStyles.body, { color: theme.placeholderTextColor }]}>{item.location}</Text>
-                            </View>
-                        </TouchableOpacity>
-
-                    )}
-                />
-                <Spacer size={30} />
-            </ThemedContent>
-        </ThemedViewSecond>
-    );
+        <Spacer size={30} />
+      </ThemedContent>
+    </ThemedViewSecond>
+  );
 }
 
-
-
 const styles = StyleSheet.create({
-    categoryContainer: {
-        flexDirection: "row",
-        justifyContent: "space-between",
-        flexWrap: "wrap",
-    },
-    categoryItem: {
-        width: "22%",
-        backgroundColor: "#fff",
-        borderRadius: 16,
-        alignItems: "center",
-        paddingVertical: 10,
-        elevation: 2,
-        shadowColor: "#000",
-        shadowOpacity: 0.1,
-        shadowRadius: 3,
-        marginBottom: 12,
-    },
-    card: {
-        width: 160,
-        backgroundColor: "#fff",
-        borderRadius: 16,
-        marginRight: 12,
-        overflow: "hidden",
-        elevation: 3,
-        shadowColor: "#000",
-        shadowOpacity: 0.15,
-        shadowRadius: 4,
-    },
-    cardImage: {
-        width: "100%",
-        height: 100,
-    },
+  searchContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 10,
+    marginBottom: 8,
+  },
+  searchInput: {
+    flex: 1,
+    backgroundColor: "#fff",
+    borderWidth: 1.5,
+    borderColor: "#4B6A50",
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    fontSize: 14,
+    color: "#333",
+  },
+  searchButton: {
+    backgroundColor: "#4B6A50",
+    padding: 10,
+    borderRadius: 10,
+    marginLeft: 8,
+  },
+  categoryContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+  },
+  categoryItem: {
+    width: "22%",
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    alignItems: "center",
+    paddingVertical: 10,
+    elevation: 2,
+    shadowColor: "#000",
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    marginBottom: 12,
+  },
+  card: {
+    width: 160,
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    marginRight: 12,
+    overflow: "hidden",
+    elevation: 3,
+    shadowColor: "#000",
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+  },
+  cardImage: {
+    width: "100%",
+    height: 100,
+  },
 });
