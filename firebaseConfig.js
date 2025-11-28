@@ -1,4 +1,6 @@
-import { initializeApp } from '@react-native-firebase/app';
+import { initializeApp } from 'firebase/app';
+import { initializeAuth, getReactNativePersistence } from 'firebase/auth';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Firebase configuration
 const firebaseConfig = {
@@ -11,6 +13,5 @@ const firebaseConfig = {
 };
 
 // Initialize Firebase
-const app = initializeApp(firebaseConfig); 
-
-export default app;
+export const app = initializeApp(firebaseConfig); 
+export const auth = initializeAuth(app);

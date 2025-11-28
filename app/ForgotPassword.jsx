@@ -1,4 +1,6 @@
-//import { auth } from '@react-native-firebase/auth';
+import { auth } from '../firebaseConfig';
+import { sendPasswordResetEmail } from 'firebase/auth';
+
 import React, { useState } from 'react';
 import {
   StyleSheet,
@@ -14,29 +16,38 @@ import ThemedText from '../components/ThemedText';
 import ThemedButton from '../components/ThemedButton';
 import { textStyles } from '../constants/textStyles';
 import Spacer from '../components/Spacer';
-import { useRouter } from 'expo-router';
 import { Colors } from '../constants/Colors';
 import ThemedTextView from '../components/ThemedTextView';
 import { ButtonStyles } from '../constants/ButtonStyles';
-import { useTranslation } from 'react-i18next';
 import { useLanguage } from '../i18n/LanguageProvider';
+import { useTranslation } from 'react-i18next';
+
+
+import { useRouter } from "expo-router";
 
 export default function ForgotPasswordScreen() {
+  const [email, setEmail] = useState('');
+
+  const router = useRouter();
 
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
 
-  const router = useRouter();
 
   const { lang, setAppLanguage } = useLanguage();
-  const { t } = useTranslation(); //
+  const { t } = useTranslation();
 
-  const [email, setEmail] = useState('');
+
 
   const handleResetPassword = async () => {
+    if (!email) {
+      alert('Enter your email please');
+      return;
+    }
     try {
-      await auth().sendPasswordResetEmail(email);
+      await sendPasswordResetEmail(auth, email);
       alert('Password reset email sent!');
+      router.push("/login");
     } catch (error) {
       if (error.code === 'auth/user-not-found') {
         alert('User with this email does not exist.');
@@ -47,6 +58,8 @@ export default function ForgotPasswordScreen() {
       }
     }
   };
+
+
 
   return (
     <ThemedView>
