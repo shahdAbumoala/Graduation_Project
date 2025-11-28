@@ -1,4 +1,4 @@
-import { View, Image, StyleSheet, TouchableOpacity } from "react-native";
+import { View, Image, StyleSheet, TouchableOpacity, Text } from "react-native";
 import React from "react";
 import ThemedText from "./ThemedText";
 import { useColorScheme } from "react-native";
@@ -8,6 +8,8 @@ import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import ThemedTextView from "./ThemedTextView";
+import { I18nManager } from "react-native";
+
 
 
 
@@ -19,28 +21,135 @@ export default function ThemedHeader({
     profileEmail = "",
     profileImage,
     headerText,
+    showAuthLinks = false,     // showLogin/Signup links
+    onLoginPress = null,   // when click on login
+    onSignupPress = null,      // when click on signup
+    authTextStyle = {},          // style for text link
+    customIcon = null,       //  أيقونة مخصصة
+    onIconPress = null,      //  دالة عند الضغط عليها
+    iconPosition = "right",  // مكان الأيقونة (right أو left)
 }) {
-    const colorScheme = useColorScheme();
-    const theme = Colors[colorScheme] ?? Colors.light;
+    const colorScheme = useColorScheme(); // read the theme
+    const theme = Colors[colorScheme] ?? Colors.light; // take the colors from Colors[colorScheme] 
     const router = useRouter();
-    const { lang, setAppLanguage } = useLanguage();
-    const { t } = useTranslation(); //  يجيب الترجمة حسب اللغة الحالية
+    const { lang, setAppLanguage } = useLanguage(); // support the languages ( Arabic / English ) through  useLanguage() and i18next
+    const { t } = useTranslation(); //  The translation will be based on the current language.
+
+    const handleLogin = () => {
+        if (onLoginPress) return onLoginPress();
+        router.push("../login");
+    };
+    const handleSignup = () => {
+        if (onSignupPress) return onSignupPress();
+        router.push("../ForgotPassword");
+    };
 
     return (
-        <View style={[styles.header, {
-            textAlign: lang === "ar" ? "right" : "left",
-            writingDirection: lang === "ar" ? "rtl" : "ltr"
-        }, { backgroundColor: theme.background }]}>
 
-            <TouchableOpacity onPress={() => router.back()} style={{
-                marginBottom: 5, marginLeft: 10, alignSelf: "flex-start"
-            }}>
-                <Ionicons name="chevron-back" size={24} color="#e7eee6ff" />
+        // <View style={[styles.header, {
+        //     textAlign: lang === "ar" ? "right" : "left",
+        //     writingDirection: lang === "ar" ? "rtl" : "ltr"
+        // }, { backgroundColor: theme.background }]}>
+
+        <View style={[styles.header, {
+
+            backgroundColor: theme.background
+        }]}>
+
+            {/* ---- auth links: تندمج فوق الهيدر (position:absolute) */}
+            {showAuthLinks && (
+                // <View style={[
+                //     styles.authContainer,
+                //     {
+                //         textAlign: lang === "ar" ? "right" : "left",
+                //         writingDirection: lang === "ar" ? "rtl" : "ltr"
+                //     }
+                // ]}>
+                <View
+                    style={[
+                        styles.authContainer,
+                        lang === "ar"
+                            ? { left: 20, flexDirection: "row-reverse" } //  بالعربي على اليسار
+                            : { right: 20, flexDirection: "row" },       //  بالإنجليزي على اليمين
+                    ]}
+                >
+
+                    <TouchableOpacity
+                        onPress={handleLogin}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("login") || "Login"}
+                        style={styles.authButton}
+                    >
+                        <ThemedText style={[styles.authText, authTextStyle, { color: theme.text }]}>
+                            {t("login") || "Login"}
+                        </ThemedText>
+                    </TouchableOpacity>
+
+                    <ThemedText >/</ThemedText>
+
+                    <TouchableOpacity
+                        onPress={handleSignup}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("signup_title") || "Sign up"}
+                        style={styles.authButton}
+                    >
+                        <ThemedText style={[styles.authText, authTextStyle, { color: theme.text }]}>
+                            {t("signup_title") || "Sign up"}
+                        </ThemedText>
+                    </TouchableOpacity>
+                </View>
+            )
+            }
+
+            {/* 🔹 أيقونة مخصصة على الهيدر */}
+            {customIcon && (
+                <TouchableOpacity
+                    onPress={onIconPress}
+                    style={[
+                        styles.customIconContainer,
+                        iconPosition === "left" ? { left: 20 } : { right: 20 },
+                    ]}
+                >
+                    {customIcon}
+                </TouchableOpacity>
+            )}
+
+
+
+            {/* <TouchableOpacity onPress={() => router.back()} style={[
+                {
+                    marginBottom: 5,
+                    alignSelf: "flex-start",
+                    position: "absolute",
+                    top: 10,
+                },
+                lang === "ar"
+                    ? { right: 10 }   // بالعربي على اليمين
+                    : { left: 10 }    // بالإنجليزي على اليسار
+            ]}>
+                <Ionicons
+                    name={lang === "ar" ? "chevron-forward" : "chevron-back"} // 🔁 يعكس السهم
+                    size={24}
+                    color="#e7eee6ff"
+                />
+            </TouchableOpacity> */}
+
+            <TouchableOpacity onPress={() => router.back()} style={[
+                { position: "absolute", top: 10 },
+                lang === "ar" ? { right: 10 } : { left: 10 }
+            ]}
+            >
+                <Ionicons
+                    name={lang === "ar" ? "chevron-forward" : "chevron-back"}
+                    size={24}
+                    color="#e7eee6ff"
+                />
             </TouchableOpacity>
+
 
             {
                 showProfile ? (
-                    <View style={styles.profileContainer}>
+                    <View style={[styles.profileContainer, { flexDirection: lang === "ar" ? "row-reverse" : "row" }]}>
                         <Image source={profileImage} style={styles.profileImage} />
                         <View>
                             <ThemedText style={styles.profileName}>{profileName}</ThemedText>
@@ -81,7 +190,8 @@ export default function ThemedHeader({
 
 const styles = StyleSheet.create({
     header: {
-        // flexDirection: "row"
+        //flexDirection: "row",
+        //justifyContent: "space-between",
         flexDirection: "column",
         height: 150,
         justifyContent: "center",
@@ -94,12 +204,28 @@ const styles = StyleSheet.create({
         marginBottom: -20,     // يخلي الأخضر نازل على الأبيض
         zIndex: 2,             // يخلي الأخضر فوق الأبيض
         elevation: 2,          // (أندرويد) يخلي التأثير يبين
-
-
     },
     logo: {
         width: 100,
         height: 100,
+    },
+    authContainer: {
+        position: "absolute",
+        top: 12,
+        flexDirection: "row",
+        alignItems: "center",
+        zIndex: 10,
+    },
+    authButton: {
+        paddingHorizontal: 8,
+        paddingVertical: 6,
+        minHeight: 36,
+        justifyContent: "center",
+    },
+    authText: {
+        fontSize: 13,
+        textDecorationLine: "underline",
+        opacity: 0.95,
     },
     profileContainer: {
         flexDirection: "row",
@@ -129,5 +255,12 @@ const styles = StyleSheet.create({
         width: "90%",
         marginTop: 10,
     },
+    customIconContainer: {
+        position: "absolute",
+        top: 12,
+        zIndex: 10,
+        padding: 8,
+    },
+
 
 });

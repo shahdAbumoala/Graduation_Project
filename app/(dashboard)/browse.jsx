@@ -39,6 +39,20 @@ export default function Browse({ style, textStyle, children }) {
     const { lang, setAppLanguage } = useLanguage();
     const { t } = useTranslation(); //  استدعاء الترجمة
 
+    // --- عند الضغط على الكرت
+    const handlePress = (item) => {
+        // تمرير بيانات الرحلة إلى صفحة التفاصيل
+        router.push({
+            pathname: "/DetailsPage",
+            params: {
+                title: item.title,
+                description: item.description,
+                image: item.image,
+                rating: item.rating,
+            },
+        });
+    };
+
     const categories = [
         { id: "1", name: "Hotels", icon: "bed-outline" },
         { id: "2", name: "Restaurant", icon: "restaurant-outline" },
@@ -95,11 +109,15 @@ export default function Browse({ style, textStyle, children }) {
                     showsHorizontalScrollIndicator={false}
                     keyExtractor={(item) => item.id}
                     renderItem={({ item }) => (
-                        <View style={styles.card}>
-                            <Image source={item.image} style={styles.cardImage} />
-                            <Text style={[textStyles.subtitle, { color: theme.subText }]}>{item.name}</Text>
-                            <Text style={[textStyles.body, { color: theme.placeholderTextColor }]}>{item.location}</Text>
-                        </View>
+                        <TouchableOpacity onPress={() => handlePress(item)} activeOpacity={0.8}>
+
+                            <View style={styles.card}>
+                                <Image source={item.image} style={styles.cardImage} />
+                                <Text style={[textStyles.subtitle, { color: theme.subText }]}>{item.name}</Text>
+                                <Text style={[textStyles.body, { color: theme.placeholderTextColor }]}>{item.location}</Text>
+                            </View>
+                        </TouchableOpacity>
+
                     )}
                 />
 
@@ -115,11 +133,15 @@ export default function Browse({ style, textStyle, children }) {
                     showsHorizontalScrollIndicator={false}
                     keyExtractor={(item) => item.id}
                     renderItem={({ item }) => (
-                        <View style={styles.card}>
-                            <Image source={item.image} style={styles.cardImage} />
-                            <Text style={[textStyles.subtitle, { color: theme.subText }]}>{item.name}</Text>
-                            <Text style={[textStyles.body, { color: theme.placeholderTextColor }]}>{item.location}</Text>
-                        </View>
+                        <TouchableOpacity onPress={() => handlePress(item)} activeOpacity={0.8}>
+
+                            <View style={styles.card}>
+                                <Image source={item.image} style={styles.cardImage} />
+                                <Text style={[textStyles.subtitle, { color: theme.subText }]}>{item.name}</Text>
+                                <Text style={[textStyles.body, { color: theme.placeholderTextColor }]}>{item.location}</Text>
+                            </View>
+                        </TouchableOpacity>
+
                     )}
                 />
                 {/* Top Parks */}
@@ -134,11 +156,15 @@ export default function Browse({ style, textStyle, children }) {
                     showsHorizontalScrollIndicator={false}
                     keyExtractor={(item) => item.id}
                     renderItem={({ item }) => (
-                        <View style={styles.card}>
-                            <Image source={item.image} style={styles.cardImage} />
-                            <Text style={[textStyles.subtitle, { color: theme.subText }]}>{item.name}</Text>
-                            <Text style={[textStyles.body, { color: theme.placeholderTextColor }]}>{item.location}</Text>
-                        </View>
+                        <TouchableOpacity onPress={() => handlePress(item)} activeOpacity={0.8}>
+
+                            <View style={styles.card}>
+                                <Image source={item.image} style={styles.cardImage} />
+                                <Text style={[textStyles.subtitle, { color: theme.subText }]}>{item.name}</Text>
+                                <Text style={[textStyles.body, { color: theme.placeholderTextColor }]}>{item.location}</Text>
+                            </View>
+                        </TouchableOpacity>
+
                     )}
                 />
 
@@ -154,11 +180,15 @@ export default function Browse({ style, textStyle, children }) {
                     showsHorizontalScrollIndicator={false}
                     keyExtractor={(item) => item.id}
                     renderItem={({ item }) => (
-                        <View style={styles.card}>
-                            <Image source={item.image} style={styles.cardImage} />
-                            <Text style={[textStyles.subtitle, { color: theme.subText }]}>{item.name}</Text>
-                            <Text style={[textStyles.body, { color: theme.placeholderTextColor }]}>{item.location}</Text>
-                        </View>
+                        <TouchableOpacity onPress={() => handlePress(item)} activeOpacity={0.8}>
+
+                            <View style={styles.card}>
+                                <Image source={item.image} style={styles.cardImage} />
+                                <Text style={[textStyles.subtitle, { color: theme.subText }]}>{item.name}</Text>
+                                <Text style={[textStyles.body, { color: theme.placeholderTextColor }]}>{item.location}</Text>
+                            </View>
+                        </TouchableOpacity>
+
                     )}
                 />
                 <Spacer size={30} />

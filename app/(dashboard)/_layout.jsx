@@ -130,7 +130,7 @@ function CustomCreateButton({ onPress }) {
     return (
         <TouchableOpacity
             style={{
-                top: -40, // يطلع الزر فوق الشريط
+                top: -30, //// The creat plan button appears above the bar
                 justifyContent: "center",
                 alignItems: "center",
             }}
@@ -181,9 +181,9 @@ function CurvedTabBackground() {
   `;
 
     return (
-        <Svg
+        <Svg  //Scalable Vector Graphics
             width={width}
-            height={tabHeight + 10}
+            height={tabHeight}
             style={{ position: "absolute", bottom: 0 }}
         >
             <Path
@@ -208,10 +208,11 @@ export default function DashboardLayout() {
                 screenOptions={{
                     headerShown: false,
                     tabBarStyle: {
-                        backgroundColor: "transparent", // شفافة عشان نرسم تحتها
+                        backgroundColor: "transparent",
                         position: "absolute",
                         height: tabHeight,
                         borderTopWidth: 0, // نخلي الحدود على الـ SVG
+                        bottom: 0,
                     },
                     tabBarBackground: () => <CurvedTabBackground />,
                     tabBarActiveTintColor: "#5A7D5A",

@@ -113,6 +113,7 @@ import { Link } from 'expo-router';
 import { useTranslation } from "react-i18next";
 import { useLanguage } from '../../i18n/LanguageProvider';
 import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context"; // كتبة react-native-safe-area-context لتضيفي padding يراعي الـ bottom area
 
 const { width } = Dimensions.get("window");
 
@@ -166,12 +167,35 @@ export default function Home({ style, textStyle, children }) {
     const router = useRouter();
 
     const { lang, setAppLanguage } = useLanguage();
-    const { t } = useTranslation(); //  استدعاء الترجمة
+    const { t } = useTranslation();
+
+    //const [isUserLoggedIn, setIsUserLoggedIn] = useState(true);
+    const [isUserLoggedIn, setIsUserLoggedIn] = useState(false);
+
+    const insets = useSafeAreaInsets();
+
+
+    // --- عند الضغط على الكرت
+    const handlePress = (item) => {
+        // تمرير بيانات الرحلة إلى صفحة التفاصيل
+        router.push({
+            // pathname: "/DetailsPage",
+            params: {
+                title: item.title,
+                description: item.description,
+                image: item.image,
+                rating: item.rating,
+            },
+        });
+    };
 
     // --- ريندر كرت الرحلة (العنصر في القائمة العمودية)
     const renderTripCard = ({ item }) => {
         return (
-            <TouchableOpacity style={[styles.card, { backgroundColor: theme.cardBackground }]}>
+            <TouchableOpacity style={[styles.card, { backgroundColor: theme.cardBackground }]}
+                onPress={() => handlePress(item)} //التنقل عند الضغط
+            >
+
                 <Image source={item.image} style={styles.cardImage} resizeMode="cover" />
                 <View style={styles.cardBody}>
                     <View style={styles.cardHeader}>
@@ -190,7 +214,7 @@ export default function Home({ style, textStyle, children }) {
                         {item.description}
                     </Text>
                 </View>
-            </TouchableOpacity>
+            </TouchableOpacity >
         );
     };
 
@@ -221,13 +245,17 @@ export default function Home({ style, textStyle, children }) {
         <ThemedViewSecond style={{ flex: 1 }}>
             <ThemedHeader
                 showProfile={true}
-                profileName="Welcome, Abdullah"
-                profileEmail="abdullah@gmail.com"
+                profileName={t("profileName")}
+                profileEmail={t("profileEmail")}
                 profileImage={require("../../assets/img/avatarImage.jpg")}
                 headerText={t("home")}
+                showAuthLinks={!isUserLoggedIn}
             />
 
-            <ThemedContent scrollable={false} style={{ flex: 1, paddingHorizontal: 16 }}>
+            <ThemedContent scrollable={false} style={{
+                flex: 1, paddingHorizontal: 16, paddingBottom: insets.bottom + 170, // تلقائي + مساحة إضافية للزر
+
+            }}>
 
                 {/* عنوان الصفحة ووصفها */}
                 <ThemedText style={[textStyles.title, { color: theme.homeTitle, marginTop: 8 }]}>{t("home_page_title")}</ThemedText>
@@ -238,7 +266,7 @@ export default function Home({ style, textStyle, children }) {
 
                 {/* --- Pre Made Trip Plans (قائمة عمودية من الكروت) */}
                 <View style={{ marginBottom: 24 }}>
-                    <Text style={[textStyles.sectionTitle, { color: theme.text, marginBottom: 8 }]}>Pre Made Trip Plans</Text>
+
 
                     <FlatList
                         data={PREMADE_DATA}

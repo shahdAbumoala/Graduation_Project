@@ -1,6 +1,6 @@
 import { KeyboardAvoidingView, ScrollView, View, StyleSheet, Dimensions, Platform } from "react-native";
 import React from "react";
-import { useColorScheme } from "react-native";
+import { useColorScheme } from "react-native"; // The Hook from React Native gives you the current device mode (dark or light).
 import { Colors } from "../constants/Colors";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -11,8 +11,7 @@ export default function ThemedContent({ style, children, scrollable = true }) {
     const colorScheme = useColorScheme();
     const theme = Colors[colorScheme] ?? Colors.light;
 
-    if (!scrollable) {
-        // الحالة اللي ما بدنا ScrollView (زي لما الصفحة فيها FlatList)
+    if (!scrollable) { //Useful on screens that have, for example, a FlatList (which has Scroll itself).
         return (
             // <SafeAreaView
             //     style={[
@@ -20,7 +19,7 @@ export default function ThemedContent({ style, children, scrollable = true }) {
             //         {
             //             backgroundColor: theme.contentbackground, paddingBottom: 40,
             //             paddingTop: 0,
-            //         }, // 🔹 حتى ما تنزل العناصر تحت الـ tab bar 
+            //         }, //  حتى ما تنزل العناصر تحت الـ tab bar 
             //         style,
             //     ]}
             // >
@@ -33,13 +32,16 @@ export default function ThemedContent({ style, children, scrollable = true }) {
         );
     }
 
+
     return (
         <KeyboardAwareScrollView
             style={{ flex: 1, backgroundColor: theme.contentbackground }}
-            contentContainerStyle={{ flexGrow: 1, padding: 20 }}
+            contentContainerStyle={{ flexGrow: 1, padding: 20, paddingBottom: 30 }}
+            //contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingBottom: 0 }}
+
             enableOnAndroid={true}
-            extraScrollHeight={20}
-            keyboardShouldPersistTaps="handled"
+            extraScrollHeight={20} // The content is raised slightly above the keyboard.
+            keyboardShouldPersistTaps="handled" //When the user presses outside the writing field, the keyboard disappears.
         >
             {children}
         </KeyboardAwareScrollView>

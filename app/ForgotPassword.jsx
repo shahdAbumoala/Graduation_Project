@@ -19,11 +19,14 @@ import { Colors } from '../constants/Colors';
 import ThemedTextView from '../components/ThemedTextView';
 import { ButtonStyles } from '../constants/ButtonStyles';
 import { useTranslation } from 'react-i18next';
+import { useLanguage } from '../i18n/LanguageProvider';
 
 export default function ForgotPasswordScreen() {
 
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
+
+  const router = useRouter();
 
   const { lang, setAppLanguage } = useLanguage();
   const { t } = useTranslation(); //
