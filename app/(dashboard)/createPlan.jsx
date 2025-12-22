@@ -9,6 +9,7 @@ import {
     Modal, // Browse pop-up windows (select date, time, basketball).
     Platform,
     Alert,
+    ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Colors } from "../../constants/Colors";
@@ -16,6 +17,7 @@ import { useRouter } from "expo-router";
 import ThemedHeaderSecond from "../../components/ThemedHeaderSecond";
 import ThemedViewSecond from "../../components/ThemedViewSecond";
 import ThemedContent from "../../components/ThemedContent";
+import { GOOGLE_API_KEY } from "../../config";
 
 /**
  * createPlan.jsx — updated with:
@@ -33,6 +35,19 @@ import ThemedContent from "../../components/ThemedContent";
 //     "Hebron": ["Ibrahimi Mosque", "Old Market", "Tel Rumeida"],
 //     "Bethlehem": ["Church of Nativity", "Milk Grotto", "Manger Square"],
 // };
+
+
+// مدن رئيسية في فلسطين + إحداثياتها (تقديرية، إنت حرة تعدلي/تزودي)
+const DESTINATION_CITIES = [
+    { id: "ramallah", name: "Ramallah", lat: 31.9038, lng: 35.2034 },
+    { id: "nablus", name: "Nablus", lat: 32.2211, lng: 35.2544 },
+    { id: "jerusalem", name: "Jerusalem", lat: 31.7683, lng: 35.2137 },
+    { id: "hebron", name: "Hebron", lat: 31.5326, lng: 35.0998 },
+    { id: "bethlehem", name: "Bethlehem", lat: 31.7054, lng: 35.2024 },
+];
+
+
+
 
 const TRIP_TYPES = ["Historical", "Entertainment", "Nature", "Religious", "Adventure"];
 const TRANSPORT_TYPES = ["Private car", "Public vehicle (Ford)", "Taxi", "Bicycle", "Walking"];
@@ -78,6 +93,17 @@ const timeOptions = generateTimeOptions();
 
 const CreatePlan = () => {
     const router = useRouter();
+
+    // المدينة المختارة (object من DESTINATION_CITIES)
+    const [selectedCity, setSelectedCity] = useState(null);
+
+    // أماكن المدينة اللي بنجيبها من Google Places
+    const [cityPlaces, setCityPlaces] = useState([]);
+    const [placesLoading, setPlacesLoading] = useState(false);
+    const [placesError, setPlacesError] = useState(null);
+
+    const [extraPlaces, setExtraPlaces] = useState([]); // أماكن جايه من search إضافي
+
 
     // Form state , These variables store all the model data.
     const [destination, setDestination] = useState("");
@@ -127,7 +153,7 @@ const CreatePlan = () => {
     });
 
     const [timeModalVisible, setTimeModalVisible] = useState(false);
-    const [timeTarget, setTimeTarget] = useState(null); // 'tripStartTime','tripEndTime','busyStart','busyEnd','tripStartDay_YYYY-MM-DD','tripEndDay_YYYY-MM-DD'
+    const [timeTarget, setTimeTarget] = useState(null); // 'tripStartTime','tripEndTime','tripStartDay_YYYY-MM-DD','tripEndDay_YYYY-MM-DD'
 
     // Trip times single-day defaults
     const [tripStartTime, setTripStartTime] = useState(null);
@@ -140,8 +166,47 @@ const CreatePlan = () => {
     const [wantHotel, setWantHotel] = useState(null);
     const [hotelNights, setHotelNights] = useState(""); // numeric or derived from selected nights
 
-    const [busyStartTime, setBusyStartTime] = useState(null);
-    const [busyEndTime, setBusyEndTime] = useState(null);
+
+    const [placesPerDay, setPlacesPerDay] = useState({}); // يحتوي على الأماكن لكل يوم
+
+    // التعديل في المدخلات:
+    const handlePlacesPerDayChange = (day, count) => {
+        setPlacesPerDay((prev) => ({ ...prev, [day]: count }));
+    };
+
+
+
+    // // إظهار عدد الأماكن المسموح به لكل يوم في حال كانت الرحلة متعددة الأيام:
+    // if (isMultiDay) {
+    //     return (
+    //         <View>
+    //             {dayKeys.map((dateKey) => (
+    //                 <View key={dateKey} style={{ marginTop: 8 }}>
+    //                     <Text style={{ marginBottom: 6, fontWeight: "600" }}>{dateKey}</Text>
+    //                     <View style={{ flexDirection: "row", gap: 8 }}>
+    //                         {/* تحديد الأماكن لكل يوم */}
+    //                         <TextInput
+    //                             style={styles.input}
+    //                             keyboardType="numeric"
+    //                             placeholder={`Places for ${dateKey}`}
+    //                             value={placesPerDay[dateKey] || ""}
+    //                             onChangeText={(text) => handlePlacesPerDayChange(dateKey, text)}
+    //                         />
+    //                         {/* تحديد ساعات الازدحام لكل يوم */}
+    //                         <TextInput
+    //                             style={styles.input}
+    //                             keyboardType="numeric"
+    //                             placeholder={`Busy hours for ${dateKey}`}
+    //                             value={busyHoursPerDay[dateKey] ? `${busyHoursPerDay[dateKey].start} - ${busyHoursPerDay[dateKey].end}` : ""}
+    //                             onChangeText={(text) => handleBusyHoursPerDayChange(dateKey, ...text.split("-"))}
+    //                         />
+    //                     </View>
+    //                 </View>
+    //             ))}
+    //         </View>
+    //     );
+    // }
+
 
     // const cities = useMemo(() => Object.keys(citiesMap), []);
     // const availablePlaces = useMemo(() => (destination ? citiesMap[destination] || [] : []), [destination]);
@@ -149,13 +214,248 @@ const CreatePlan = () => {
     // const filteredCities = cities.filter((c) => c.toLowerCase().includes(destinationSearch.toLowerCase()));
     // const filteredPlaces = availablePlaces.filter((p) => p.toLowerCase().includes(placesSearch.toLowerCase()));
 
-    // Destination search results from Google Places
-    const [destinationResults, setDestinationResults] = useState([]);
-    // معلومات زيادة عن المدينة (place_id, lat, lng ..)
-    const [destinationDetails, setDestinationDetails] = useState(null);
+    // فلترة المدن حسب البحث
+    const filteredCities = DESTINATION_CITIES.filter((c) =>
+        c.name.toLowerCase().includes(destinationSearch.toLowerCase())
+    );
 
-    // Places (inside destination city) results
-    const [placesResults, setPlacesResults] = useState([]);
+    // فلترة الأماكن اللي جبناها من Google حسب البحث
+    const filteredCityPlaces = cityPlaces.filter((p) =>
+        p.name.toLowerCase().includes(placesSearch.toLowerCase())
+    );
+
+    // الأماكن اللي رح نعرضها = نتايج الفلتر + الأماكن الإضافية من الماب
+    const visiblePlaces = [...filteredCityPlaces, ...extraPlaces];
+
+
+    // تحميل الأماكن من Google Places للمدينة المختارة
+    // const loadPlacesForCity = async (city) => {
+    //     try {
+    //         setPlacesLoading(true);
+    //         setPlacesError(null);
+    //         setCityPlaces([]);
+    //         setExtraPlaces([]);
+
+    //         const { lat, lng } = city;
+    //         const radius = 8000; // 8 كم حول مركز المدينة (عدليها لو حابة)
+
+    //         // أنواع الأماكن اللي مهتمة فيها
+    //         // const types = [
+    //         //     "tourist_attraction",
+    //         //     "museum",
+    //         //     "park",
+    //         //     "restaurant",
+    //         //     "cafe",
+    //         //     "shopping_mall",
+    //         //     "lodging",
+    //         //     "mosque",
+    //         //     "church",
+    //         //     "zoo",
+    //         // ];
+    //         // //const type = point_of_interest;
+
+
+    //         // let all = [];
+
+    //         // for (let type of types) {
+    //         //     const url = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=${radius}&type=${type}&key=${GOOGLE_API_KEY}`;
+    //         //     const res = await fetch(url);
+    //         //     const json = await res.json();
+    //         //     if (json.results) {
+    //         //         all = all.concat(json.results);
+    //         //     }
+    //         // }
+
+    //         // إزالة التكرار حسب place_id
+    //         // const uniqueMap = {};
+    //         // all.forEach((p) => {
+    //         //     if (!uniqueMap[p.place_id]) {
+    //         //         uniqueMap[p.place_id] = p;
+    //         //     }
+    //         // });
+
+    //         const url = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=${radius}&type=point_of_interest&key=${GOOGLE_API_KEY}`;
+
+    //         const res = await fetch(url);
+    //         const json = await res.json();
+
+    //         if (json.status !== "OK" && json.status !== "ZERO_RESULTS") {
+    //             console.log("Places nearbysearch error", json.status, json.error_message);
+    //             setPlacesError("Failed to load places for this city");
+    //             return;
+    //         }
+
+    //         // لو حابة برضو نشيل التكرار (احتياط)
+    //         const uniqueMap = {};
+    //         (json.results || []).forEach((p) => {
+    //             if (!uniqueMap[p.place_id]) {
+    //                 uniqueMap[p.place_id] = p;
+    //             }
+    //         });
+
+
+
+    //         const uniqueList = Object.values(uniqueMap);
+    //         setCityPlaces(uniqueList);
+    //     } catch (e) {
+    //         console.log("Error loading city places", e);
+    //         setPlacesError("Failed to load places for this city");
+    //     } finally {
+    //         setPlacesLoading(false);
+    //     }
+    // };
+
+    const loadPlacesForCity = async (city) => {
+        try {
+            setPlacesLoading(true);
+            setPlacesError(null);
+            setCityPlaces([]);
+
+            const { lat, lng } = city;
+            const radius = 9000;
+
+            // أول URL (الصفحة الأولى)
+            const initialUrl =
+                `https://maps.googleapis.com/maps/api/place/nearbysearch/json` +
+                `?location=${lat},${lng}` +
+                `&radius=${radius}` +
+                `&type=point_of_interest` +
+                `&key=${GOOGLE_API_KEY}`;
+
+            // Helper لجلب صفحة + دمجها + التعامل مع pagination
+            const fetchPage = async (url) => {
+                const res = await fetch(url);
+                const json = await res.json();
+                return json;
+            };
+
+            let allResults = [];
+
+            // ======= الصفحة 1 =======
+            const firstPage = await fetchPage(initialUrl);
+
+            if (firstPage.results) {
+                allResults = [...allResults, ...firstPage.results];
+            }
+
+            // لو جبنا 40 → وقف
+            if (allResults.length >= 40) {
+                allResults = allResults.slice(0, 40);
+                setCityPlaces(allResults);
+                return;
+            }
+
+            // ======= الصفحة 2 (لو موجود next_page_token) =======
+            if (firstPage.next_page_token) {
+                const nextToken = firstPage.next_page_token;
+
+                // جوجل بتحكي: لازم تنتظر 2 ثانية قبل استخدام التوكن
+                await new Promise((r) => setTimeout(r, 2000));
+
+                const secondUrl =
+                    `https://maps.googleapis.com/maps/api/place/nearbysearch/json` +
+                    `?pagetoken=${nextToken}` +
+                    `&key=${GOOGLE_API_KEY}`;
+
+                const secondPage = await fetchPage(secondUrl);
+
+                if (secondPage.results) {
+                    allResults = [...allResults, ...secondPage.results];
+                }
+            }
+
+            // لو صاروا أكثر من 40 → قصّهم
+            if (allResults.length > 40) {
+                allResults = allResults.slice(0, 40);
+            }
+
+            setCityPlaces(allResults);
+        } catch (e) {
+            console.log("Error loading city places", e);
+            setPlacesError("Failed to load places for this city");
+        } finally {
+            setPlacesLoading(false);
+        }
+    };
+
+
+    const searchPlaceByNameInCity = async (text, city) => {
+        if (!city || !text.trim()) return;
+
+        try {
+            setPlacesLoading(true);
+            setPlacesError(null);
+
+            const query = `${text} in ${city.name}`;
+
+            const url = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(
+                query
+            )}&key=${GOOGLE_API_KEY}`;
+
+            const res = await fetch(url);
+            const json = await res.json();
+
+            if (json.status !== "OK" && json.status !== "ZERO_RESULTS") {
+                console.log("Text search error:", json.status, json.error_message);
+                setPlacesError("Error searching in map");
+                return;
+            }
+
+            // شيل التكرار: ما نعيد اللي موجود أصلاً في cityPlaces
+            const existingIds = new Set(cityPlaces.map((p) => p.place_id));
+            const cleaned = (json.results || []).filter(
+                (p) => !existingIds.has(p.place_id)
+            );
+
+            setExtraPlaces(cleaned);
+        } catch (e) {
+            console.log("Error searching place in map", e);
+            setPlacesError("Error searching in map");
+        } finally {
+            setPlacesLoading(false);
+        }
+    };
+
+    React.useEffect(() => {
+        if (!placesSearch.trim()) {
+            // لو المستخدم مسح البحث -> رجّعي الزيادة فاضية
+            setExtraPlaces([]);
+            return;
+        }
+
+        const filtered = cityPlaces.filter((p) =>
+            p.name.toLowerCase().includes(placesSearch.toLowerCase())
+        );
+
+        // لو مافي أماكن مطابقة في الليست الأساسية -> دوّر في الماب
+        if (filtered.length === 0 && selectedCity) {
+            searchPlaceByNameInCity(placesSearch, selectedCity);
+        } else {
+            // في نتائج من الليست -> ما في داعي ندوّر في الماب
+            setExtraPlaces([]);
+        }
+    }, [placesSearch, cityPlaces, selectedCity]);
+
+
+
+    const handleSelectDestination = (city) => {
+        setDestination(city.name); // يظهر بالـ UI + يروح مع الـ payload
+        setSelectedCity(city);     // نخزّن lat/lng جوّا
+
+        setDestinationModalVisible(false);
+
+        // نفضّي الأشياء اللي تعتمد على المدينة السابقة
+        setPreferredPlaces([]);
+        setPlacesSearch("");
+        setCityPlaces([]);
+        setPlacesError(null);
+
+        // نجيب الأماكن من Google للمدينة الجديدة
+        loadPlacesForCity(city);
+    };
+
+
+
 
 
     // helpers , Generate a matrix of days or nights between two dates.
@@ -299,25 +599,6 @@ const CreatePlan = () => {
                     }
                 }
                 setTripEndTime(timeDate);
-            } else if (start === "busyStart") {
-                setBusyStartTime(timeDate);
-                if (busyEndTime) {
-                    const minEnd = new Date(timeDate.getTime() + MIN_DIFF_MS);
-                    if (busyEndTime.getTime() < minEnd.getTime()) {
-                        setBusyEndTime(minEnd);
-                        Alert.alert("Note", "Busy end adjusted to be at least 30 minutes after busy start.");
-                    }
-                }
-            } else if (start === "busyEnd") {
-                if (busyStartTime) {
-                    const minEnd = new Date(busyStartTime.getTime() + MIN_DIFF_MS);
-                    if (timeDate.getTime() < minEnd.getTime()) {
-                        Alert.alert("Invalid time", "Busy end must be at least 30 minutes after busy start.");
-                        setTimeModalVisible(false);
-                        return;
-                    }
-                }
-                setBusyEndTime(timeDate);
             }
         };
 
@@ -369,17 +650,25 @@ const CreatePlan = () => {
     //Select/deselect favorite places.
     const togglePreferredPlace = (place) => {
         setPreferredPlaces((prev) => {
-            if (prev.includes(place)) return prev.filter((p) => p !== place);
+            // place = { name, placeId }
+            const exists = prev.find((p) => p.placeId === place.placeId);
+            if (exists) {
+                // لو مختار من قبل → نشيله
+                return prev.filter((p) => p.placeId !== place.placeId);
+            }
+            // لو مش موجود → نضيفه
             return [...prev, place];
         });
     };
 
-    const isMultiDay = () => {
+
+    const isMultiDay = useMemo(() => {
         if (!startDate || !endDate) return false;
         const s = new Date(startDate); s.setHours(0, 0, 0, 0);
         const e = new Date(endDate); e.setHours(0, 0, 0, 0);
         return e.getTime() > s.getTime();
-    };
+    }, [startDate, endDate]);
+
 
     // Nights selection logic
     const nightKeys = getNightKeysBetween(startDate, endDate);
@@ -396,6 +685,7 @@ const CreatePlan = () => {
             return [...prev, k];
         });
     };
+
 
     // Submit handler , Verify the data. Build the payload with all the information. payload : (object) It's all the information you've gathered/collected about the trip, organized and ready to send.
     //  Submit the data to the next TripPlan page.
@@ -420,8 +710,10 @@ const CreatePlan = () => {
         });
 
         const payload = {
-            destination,
-            preferredPlaces,
+            //destination,
+            destinationId: selectedCity?.id,
+            destinationName: selectedCity?.name,
+            preferredPlaces,  // array of { name, placeId } like {name: "Ibrahimi Mosque", placeId: "abc123" },
             tripType,
             transportType,
             members,
@@ -437,11 +729,12 @@ const CreatePlan = () => {
             wantHotel,
             hotelNights: hotelNights ? Number(hotelNights) : null,
             selectedNights: selectedNightKeys, // which nights user chose
-            busyStartTime: busyStartTime ? busyStartTime.toISOString() : null,
-            busyEndTime: busyEndTime ? busyEndTime.toISOString() : null,
+            placesPerDay, // no of locations in day
         };
 
-        console.log("Submitting Plan:", payload);
+        // console.log("Submitting Plan:", payload);
+        console.log("Submitting Plan:\n", JSON.stringify(payload, null, 2));
+
         router.push({
             pathname: "/TripPlan",
             params: { plan: JSON.stringify(payload) },
@@ -469,7 +762,7 @@ const CreatePlan = () => {
                         <Ionicons name="chevron-down" size={18} color="#5B7357" />
                     </TouchableOpacity>
 
-                    <Modal visible={destinationModalVisible} animationType="slide">
+                    {/*<Modal visible={destinationModalVisible} animationType="slide">
                         <View style={styles.modalHeader}>
                             <TextInput
                                 placeholder="Search city..."
@@ -497,7 +790,70 @@ const CreatePlan = () => {
                                 </TouchableOpacity>
                             ))}
                         </ScrollView>
+                    </Modal> */}
+
+                    {/* <Modal visible={destinationModalVisible} animationType="slide">
+                        <View style={styles.modalHeader}>
+                            <TextInput
+                                placeholder="Search city..."
+                                value={destinationSearch}
+                                onChangeText={setDestinationSearch}
+                                style={styles.searchInput}
+                            />
+                            <TouchableOpacity onPress={searchDestination} style={styles.modalClose}>
+                                <Text>Search</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        {destinationLoading && (
+                            <View style={{ padding: 20 }}>
+                                <ActivityIndicator size="small" color="#5B7357" />
+                            </View>
+                        )}
+
+                        {destinationError && (
+                            <View style={{ padding: 20 }}>
+                                <Text style={{ color: "red" }}>{destinationError}</Text>
+                            </View>
+                        )}
+
+                        {!destinationLoading && !destinationError && (
+                            <View style={{ padding: 20 }}>
+                                <Text>Type a city name and press Search.</Text>
+                            </View>
+                        )}
+                    </Modal> */}
+
+                    <Modal visible={destinationModalVisible} animationType="slide">
+                        <View style={styles.modalHeader}>
+                            <TextInput
+                                placeholder="Search city..."
+                                value={destinationSearch}
+                                onChangeText={setDestinationSearch}
+                                style={styles.searchInput}
+                            />
+                            <TouchableOpacity
+                                onPress={() => setDestinationModalVisible(false)}
+                                style={styles.modalClose}
+                            >
+                                <Text>Close</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        <ScrollView>
+                            {filteredCities.map((city) => (
+                                <TouchableOpacity
+                                    key={city.id}
+                                    style={styles.modalRow}
+                                    onPress={() => handleSelectDestination(city)}
+                                >
+                                    <Text>{city.name}</Text>
+                                </TouchableOpacity>
+                            ))}
+                        </ScrollView>
                     </Modal>
+
+
 
                     {/* Members */}
                     <Text style={styles.label}>Trip Members:</Text>
@@ -594,7 +950,7 @@ const CreatePlan = () => {
                     </View>
 
                     {/* If multi-day: show per-day time pickers */}
-                    {isMultiDay() && (
+                    {isMultiDay && (
                         <View style={{ marginTop: 10 }}>
                             <Text style={styles.label}>Trip time per day (set each day)</Text>
                             {dayKeys.map((dateKey) => {
@@ -647,39 +1003,106 @@ const CreatePlan = () => {
                     )}
 
                     {/* Preferred Places */}
-                    <Text style={styles.label}>Preferred Places</Text>
+                    {/* <Text style={styles.label}>Preferred Places</Text>
                     <TouchableOpacity style={styles.dropdown} onPress={() => setPlacesModalVisible(true)}>
                         <Text style={{ flex: 1 }}>{preferredPlaces.length ? preferredPlaces.join(", ") : "Select preferred places"}</Text>
                         <Ionicons name="chevron-down" size={18} color="#5B7357" />
+                    </TouchableOpacity> */}
+
+                    <Text style={styles.label}>Preferred Places</Text>
+                    <TouchableOpacity
+                        style={styles.dropdown}
+                        onPress={() => {
+                            if (!selectedCity) {
+                                Alert.alert("Note", "Please select a destination first.");
+                                return;
+                            }
+                            setPlacesModalVisible(true);
+                        }}
+                    >
+                        <Text style={{ flex: 1 }}>
+                            {preferredPlaces.length
+                                ? preferredPlaces.map((p) => p.name).join(", ")
+                                : "Select preferred places"}
+                        </Text>
+
+                        <Ionicons name="chevron-down" size={18} color="#5B7357" />
                     </TouchableOpacity>
+
 
                     <Modal visible={placesModalVisible} animationType="slide">
                         <View style={styles.modalHeader}>
                             <TextInput
-                                placeholder={destination ? `Search places in ${destination}...` : "Choose a destination first"}
+                                placeholder={
+                                    destination
+                                        ? `Search places in ${destination}...`
+                                        : "Choose a destination first"
+                                }
                                 value={placesSearch}
                                 onChangeText={setPlacesSearch}
                                 style={styles.searchInput}
-                                editable={!!destination}
+                                editable={!!selectedCity}
                             />
-                            <TouchableOpacity onPress={() => setPlacesModalVisible(false)} style={styles.modalClose}>
+                            <TouchableOpacity
+                                onPress={() => setPlacesModalVisible(false)}
+                                style={styles.modalClose}
+                            >
                                 <Text>Done</Text>
                             </TouchableOpacity>
                         </View>
 
-                        {!destination ? (
-                            <View style={{ padding: 20 }}><Text>Please select a destination to pick places.</Text></View>
+                        {!selectedCity ? (
+                            <View style={{ padding: 20 }}>
+                                <Text>Please select a destination first.</Text>
+                            </View>
+                        ) : placesLoading ? (
+                            <View style={{ padding: 20 }}>
+                                <ActivityIndicator size="small" color="#5B7357" />
+                            </View>
+                        ) : placesError ? (
+                            <View style={{ padding: 20 }}>
+                                <Text style={{ color: "red" }}>{placesError}</Text>
+                            </View>
                         ) : (
                             <ScrollView>
-                                {filteredPlaces.map((item) => (
-                                    <TouchableOpacity key={item} style={styles.modalRow} onPress={() => togglePreferredPlace(item)}>
-                                        <Text>{item}</Text>
-                                        {preferredPlaces.includes(item) && <Ionicons name="checkmark" size={18} color="#5B7357" />}
-                                    </TouchableOpacity>
-                                ))}
+                                {visiblePlaces.map((item) => {
+                                    const name = item.name;
+                                    return (
+                                        <TouchableOpacity
+                                            key={item.place_id}
+                                            style={styles.modalRow}
+                                            onPress={() => togglePreferredPlace({
+                                                name: item.name,
+                                                placeId: item.place_id,
+                                            })}
+                                        >
+                                            <View style={{ flex: 1 }}>
+                                                <Text>{item.name}</Text>
+                                                {item.vicinity && (
+                                                    <Text style={{ fontSize: 12, color: "#666" }}>
+                                                        {item.vicinity}
+                                                    </Text>
+                                                )}
+                                            </View>
+
+                                            {/* ✅ شوفِ هل المكان مختار أساساً */}
+                                            {preferredPlaces.some((p) => p.placeId === item.place_id) && (
+                                                <Ionicons name="checkmark" size={18} color="#5B7357" />
+                                            )}
+                                        </TouchableOpacity>
+                                    );
+                                })}
+
+                                {!visiblePlaces.length && (
+                                    <View style={{ padding: 20 }}>
+                                        <Text>No places found for this city/search.</Text>
+                                    </View>
+                                )}
                             </ScrollView>
+
                         )}
                     </Modal>
+
 
                     {/* Trip Type */}
                     <Text style={styles.label}>Trip Type</Text>
@@ -733,8 +1156,32 @@ const CreatePlan = () => {
                         onChangeText={setNumPlaces}
                     />
 
+                    {/* Places per day (ONLY if multi-day) */}
+                    {isMultiDay && (
+                        <View style={{ marginTop: 10 }}>
+                            <Text style={styles.label}>Places per day (optional)</Text>
+
+                            {dayKeys.map((dateKey) => (
+                                <View key={dateKey} style={{ marginTop: 8 }}>
+                                    <Text style={{ marginBottom: 6, fontWeight: "600" }}>{dateKey}</Text>
+
+                                    <TextInput
+                                        style={styles.input}
+                                        keyboardType="numeric"
+                                        placeholder={`Places for ${dateKey} (leave empty = auto)`}
+                                        value={placesPerDay?.[dateKey] ?? ""}
+                                        onChangeText={(text) => handlePlacesPerDayChange(dateKey, text)}
+                                    />
+                                </View>
+                            ))}
+                        </View>
+                    )}
+
+
+
+
                     {/* Hotel question */}
-                    {isMultiDay() && (
+                    {isMultiDay && (
                         <>
                             <Text style={styles.label}>Will you need a hotel?</Text>
                             <View style={styles.radioRow}>
@@ -783,17 +1230,6 @@ const CreatePlan = () => {
                         </>
                     )}
 
-                    {/* Busy hours */}
-                    <Text style={styles.label}>Busy hours in the day (optional)</Text>
-                    <View style={{ flexDirection: "row", gap: 8 }}>
-                        <TouchableOpacity style={[styles.input, { flex: 1, justifyContent: "center" }]} onPress={() => { setTimeTarget("busyStart"); setTimeModalVisible(true); }}>
-                            <Text>{busyStartTime ? formatTimeDisplay(busyStartTime) : "From"}</Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity style={[styles.input, { flex: 1, justifyContent: "center" }]} onPress={() => { setTimeTarget("busyEnd"); setTimeModalVisible(true); }}>
-                            <Text>{busyEndTime ? formatTimeDisplay(busyEndTime) : "To"}</Text>
-                        </TouchableOpacity>
-                    </View>
 
                     {/* Buttons */}
                     <View style={styles.buttonRow}>

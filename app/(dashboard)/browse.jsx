@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react"; 
+import React, { useEffect, useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -218,19 +218,19 @@ export default function Browse() {
                       style={styles.card}
                       onPress={() => handlePlacePress(item)}
                     >
-                        {item.photos ? (
-                      <Image
-                        source={{
-                          uri: `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${item.photos[0].photo_reference}&key=${GOOGLE_API_KEY}`,
-                        }}
-                        style={styles.cardImage}
-                      />
-                    ) : (
-                      <Image
-                        source={require("../../assets/img/no-image.png")} // 🔹 use a placeholder image
-                        style={styles.cardImage}
-                      />
-                    )}
+                      {item.photos ? (
+                        <Image
+                          source={{
+                            uri: `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${item.photos[0].photo_reference}&key=${GOOGLE_API_KEY}`,
+                          }}
+                          style={styles.cardImage}
+                        />
+                      ) : (
+                        <Image
+                          source={require("../../assets/img/no-image.png")} // 🔹 use a placeholder image
+                          style={styles.cardImage}
+                        />
+                      )}
 
                       <Text
                         style={[textStyles.subtitle, { color: theme.subText }]}
