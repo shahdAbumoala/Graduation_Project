@@ -17,8 +17,13 @@ import { useLanguage } from '../i18n/LanguageProvider';
 import { Link } from 'expo-router';
 import { useRouter } from "expo-router";
 
+import { useSignUp } from "../hooks/authentication/useSignUp";
+
 
 export default function SignUp({ style, textStyle, children }) {
+  const { signUp } = useSignUp();
+
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -51,14 +56,19 @@ export default function SignUp({ style, textStyle, children }) {
       return;
     }
     try {
-      await createUserWithEmailAndPassword(auth, email, password);
+      const credintial = await createUserWithEmailAndPassword(auth, email, password);
+      await signUp({
+        firebase_uid: credintial.user.uid,
+        name,
+        email: credintial.user.email
+      });
       console.log('User account created & signed in!');
-      router.push("/home");
+      router.push("./reports/ReportsHome");
     } catch (error) {
       if (error.code === 'auth/weak-password') {
-        alert('The password is too weak.');
+        alert('The password is too weak');
       } else if (error.code === 'auth/email-already-in-use') {
-        alert('That email is already in use.');
+        alert('That email is already in use');
       } else {
         alert(error.message);
       }
