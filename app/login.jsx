@@ -18,12 +18,12 @@ import { useLanguage } from '../i18n/LanguageProvider';
 import { useTranslation } from "react-i18next";
 import { Link, useRouter } from 'expo-router';
 
-
-
-
+import { useLogin } from "../hooks/authentication/useLogin";
 
 
 export default function Login({ style, textStyle }) {
+    const { login } = useLogin();
+    
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
 
@@ -50,12 +50,16 @@ export default function Login({ style, textStyle }) {
             return;
         }
         try {
-            await signInWithEmailAndPassword(auth, email, password); 
+            const credintial = await signInWithEmailAndPassword(auth, email, password);
+            await login({
+                firebase_uid: credintial.user.uid
+            });
             console.log('Signed in!');
+            // use the useLogin here
             router.push("/home");
         } catch (error) {
             if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
-                alert('Invalid email or password.');
+                alert('Invalid email or password');
             } else {
                 alert(error.message);
             }
@@ -76,6 +80,7 @@ export default function Login({ style, textStyle }) {
             signInWithCredential(auth, credential)
             .then(() => {
                 console.log('Signed in with Google!');
+                // use the useAuthenticatio here
                 router.push('/home');
             })
             .catch((err) => {
