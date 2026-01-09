@@ -1,6 +1,5 @@
-import { LOCATIONS } from "./(dashboard)/data/locations";
-
-
+//import { LOCATIONS } from "./(dashboard)/data/locations";
+//import { TRIP_TYPE_RULES } from "./tripRules";
 
 
 // 1) filterLocations.js
@@ -15,14 +14,20 @@ export function filterLocations(tripRequest, allLocations) {
         if (tripRequest.tripType && !loc.tripTypes.includes(tripRequest.tripType)) return acc;
 
         // 3) العمر
-        const ageGroupMatch = loc.recommendedFor?.some((ageGroup) => {
-            if (ageGroup === "children" && tripRequest.members.children > 0) return true;
-            if (ageGroup === "teens" && tripRequest.members.teens > 0) return true;
-            if (ageGroup === "adults" && tripRequest.members.adults > 0) return true;
-            if (ageGroup === "elders" && tripRequest.members.elders > 0) return true;
-            return false;
-        });
+        const hasRecommended = Array.isArray(loc.recommendedFor) && loc.recommendedFor.length > 0;
+
+        let ageGroupMatch = true; // الافتراضي: مقبول
+        if (hasRecommended) {
+            ageGroupMatch = loc.recommendedFor.some((ageGroup) => {
+                if (ageGroup === "children" && tripRequest.members.children > 0) return true;
+                if (ageGroup === "teens" && tripRequest.members.teens > 0) return true;
+                if (ageGroup === "adults" && tripRequest.members.adults > 0) return true;
+                if (ageGroup === "elders" && tripRequest.members.elders > 0) return true;
+                return false;
+            });
+        }
         if (!ageGroupMatch) return acc;
+
 
         // 4) مفتوح في أيام الرحلة (منطق الأيام)
         if (!locationOpenOnTripDays(tripRequest, loc)) return acc;
@@ -239,6 +244,9 @@ function timeFitScore(tripRequest, loc) {
 }
 
 
+
+
+
 // //3) pickTopLocations
 /////////////////***************first  */
 // export function pickTopLocations(tripRequest, scoredLocations) {
@@ -281,86 +289,45 @@ function timeFitScore(tripRequest, loc) {
 //     return scoredLocations.slice(0, limit); // We select the first places based on the specified number
 // }
 
-// 3) pickTopLocations (UPDATED for placesPerDay object + always having dates)
 
-///////////////************ second */
+//// هاد بدنا اياه
 // export function pickTopLocations(tripRequest, scoredLocations) {
-//     //  0) تأكيد الترتيب (احتياط) — أعلى score أولاً
 //     const sorted = [...scoredLocations].sort((a, b) => (b.score || 0) - (a.score || 0));
 
-//     // 1) إذا المستخدم حدّد numPlaces صراحةً
+//     // 1) numPlaces override
 //     if (tripRequest.numPlaces && Number(tripRequest.numPlaces) > 0) {
-//         const limit = Number(tripRequest.numPlaces);
-//         return sorted.slice(0, limit);
+//         return sorted.slice(0, Number(tripRequest.numPlaces));
 //     }
 
-//     //  2) حساب limit من placesPerDay (object) أو default
-//     // عندك startDate/endDate دايمًا، بس خلّينا آمنين
-//     const dayKeys = getDateStringsBetween(tripRequest.startDate, tripRequest.endDate); // ["2025-12-10", "2025-12-11", "2025-12-12"]
+//     // 2) أيام الرحلة
+//     const dayKeys = getDateStringsBetween(tripRequest.startDate, tripRequest.endDate);
 
-
-//     const defaultPerDay = 3;
+//     // 3) متوسط وقت زيارة مكان (بالساعات)
+//     const avgPlaceHours = estimateAvgPlaceHours(sorted);
 
 //     const ppd = tripRequest.placesPerDay || {};
-//     //     ppd = {
-//     //   "2025-12-10": "3",
-//     //   "2025-12-11": "2"
-//     // }
-
-
 //     let limit = 0;
+
 //     for (const day of dayKeys) {
-//         const v = ppd[day];
-//         const n = v === undefined || v === null || v === ""
-//             ? defaultPerDay
-//             : Math.max(0, Number(v) || 0);
-//         limit += n;
+//         // إذا المستخدم كتب placesPerDay لليوم -> احترميه
+//         const userVal = ppd[day];
+//         if (userVal !== undefined && userVal !== null && userVal !== "") {
+//             limit += Math.max(0, Number(userVal) || 0);
+//             continue;
+//         }
+
+//         // غير هيك -> احسبي من وقت اليوم
+//         const hours = getTripHoursForDay(tripRequest, day);
+//         if (!hours || hours <= 0) continue;
+
+//         let places = Math.floor(hours / avgPlaceHours);
+//         if (places < 1) places = 1; // سياسة: أقل شي مكان واحد
+//         limit += places;
 //     }
 
-//     // ✅ 3) لو لأي سبب طلعت 0 (مثلاً المستخدم حط 0 بكل الأيام) خليها fallback محترم
-//     if (limit <= 0) limit = defaultPerDay * Math.max(1, dayKeys.length);
-
-//     // ✅ 4) قصّ أول limit مكان
+//     if (limit <= 0) limit = Math.min(3, sorted.length);
 //     return sorted.slice(0, limit);
 // }
-
-export function pickTopLocations(tripRequest, scoredLocations) {
-    const sorted = [...scoredLocations].sort((a, b) => (b.score || 0) - (a.score || 0));
-
-    // 1) numPlaces override
-    if (tripRequest.numPlaces && Number(tripRequest.numPlaces) > 0) {
-        return sorted.slice(0, Number(tripRequest.numPlaces));
-    }
-
-    // 2) أيام الرحلة
-    const dayKeys = getDateStringsBetween(tripRequest.startDate, tripRequest.endDate);
-
-    // 3) متوسط وقت زيارة مكان (بالساعات)
-    const avgPlaceHours = estimateAvgPlaceHours(sorted);
-
-    const ppd = tripRequest.placesPerDay || {};
-    let limit = 0;
-
-    for (const day of dayKeys) {
-        // إذا المستخدم كتب placesPerDay لليوم -> احترميه
-        const userVal = ppd[day];
-        if (userVal !== undefined && userVal !== null && userVal !== "") {
-            limit += Math.max(0, Number(userVal) || 0);
-            continue;
-        }
-
-        // غير هيك -> احسبي من وقت اليوم
-        const hours = getTripHoursForDay(tripRequest, day);
-        if (!hours || hours <= 0) continue;
-
-        let places = Math.floor(hours / avgPlaceHours);
-        if (places < 1) places = 1; // سياسة: أقل شي مكان واحد
-        limit += places;
-    }
-
-    if (limit <= 0) limit = Math.min(3, sorted.length);
-    return sorted.slice(0, limit);
-}
 
 function getTripHoursForDay(tripRequest, dayKey) {
     const perDay = tripRequest.tripDayTimes?.[dayKey];
@@ -396,17 +363,6 @@ function estimateAvgPlaceHours(locs) {
     return Math.min(4, Math.max(1, avg));
 }
 
-// function getDateStringsBetween(startISO, endISO) {
-//     const s = new Date(startISO); s.setHours(0, 0, 0, 0);
-//     const e = new Date(endISO); e.setHours(0, 0, 0, 0);
-//     const arr = [];
-//     for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) {
-//         arr.push(d.toISOString().slice(0, 10));
-//     }
-//     return arr;
-// }
-
-
 
 // helper: returns ["YYYY-MM-DD", ...] inclusive
 function getDateStringsBetween(startISO, endISO) {
@@ -441,16 +397,539 @@ function estimateTotalTripHours(tripRequest) {
     return totalHours;
 }
 
+//------------------------------
 
 
-export function runTripEngine(tripRequest, allLocations = LOCATIONS) {
-    const filtered = filterLocations(tripRequest, allLocations);
+// applyTripTypeRules.js
+
+// export function applyTripTypeRules(tripRequest, scoredLocations) {
+//     const rules = TRIP_TYPE_RULES[tripRequest.tripType];
+
+//     // إذا ما في قواعد لهذا النوع → نرجّع كل الأماكن
+//     if (!rules) {
+//         return {
+//             dayPattern: [],
+//             categorized: {},
+//             all: scoredLocations,
+//         };
+//     }
+
+//     const categorized = {};
+
+//     // تجميع الأماكن حسب الفئات المطلوبة
+//     rules.dayPattern.forEach(rule => {
+//         rule.categories.forEach(cat => {
+//             categorized[cat] = scoredLocations
+//                 .filter(loc => loc.category === cat)
+//                 .sort((a, b) => (b.score || 0) - (a.score || 0));
+//         });
+//     });
+
+//     return {
+//         dayPattern: rules.dayPattern,
+//         categorized,
+//         all: scoredLocations,
+//     };
+// }
+// applyTripTypeRules.js
+export function applyTripTypeRules(dayPattern, scoredLocations) {
+    if (!Array.isArray(dayPattern) || dayPattern.length === 0) return {};
+
+    const buckets = {};
+
+    for (const rule of dayPattern) {
+        for (const cat of rule.categories || []) {
+            if (!buckets[cat]) buckets[cat] = [];
+        }
+    }
+
+    for (const loc of scoredLocations) {
+        if (buckets[loc.category]) {
+            buckets[loc.category].push(loc);
+        }
+    }
+
+    Object.keys(buckets).forEach((k) => {
+        buckets[k].sort((a, b) => b.score - a.score);
+    });
+
+    return buckets;
+}
+
+// export function applyTripTypeRules(tripRequest, scoredLocations) {
+//     const rules = TRIP_TYPE_RULES[tripRequest.tripType];
+//     if (!rules) return {};
+
+//     const buckets = {};
+
+//     for (const rule of rules.dayPattern) {
+//         for (const cat of rule.categories) {
+//             buckets[cat] = [];
+//         }
+//     }
+
+//     for (const loc of scoredLocations) {
+//         if (buckets[loc.category]) {
+//             buckets[loc.category].push(loc);
+//         }
+//     }
+
+//     // ترتيب كل bucket حسب السكور
+//     Object.keys(buckets).forEach((k) => {
+//         buckets[k].sort((a, b) => b.score - a.score);
+//     });
+
+//     return buckets;
+// }
+
+
+// buildDailyItinerary.js
+// export function buildDailyItinerary(tripRequest, preparedData) {
+//     const { dayPattern, categorized, all } = preparedData;
+
+//     const days = getDateStringsBetween(
+//         tripRequest.startDate,
+//         tripRequest.endDate
+//     );
+
+//     const usedLocationIds = new Set();
+//     const dailyPlan = {};
+
+//     days.forEach(day => {
+//         dailyPlan[day] = {
+//             places: [],
+//             totalHours: 0,
+//         };
+
+//         const dayHoursLimit = getTripHoursForDay(tripRequest, day);
+//         if (!dayHoursLimit) return;
+
+//         // 1️⃣ نطبّق pattern اليوم
+//         for (const rule of dayPattern) {
+//             let added = 0;
+
+//             for (const category of rule.categories) {
+//                 const candidates = categorized[category] || [];
+
+//                 for (const loc of candidates) {
+//                     if (added >= rule.count) break;
+//                     if (usedLocationIds.has(loc.id)) continue;
+//                     if (!loc.suitableDays?.includes(day)) continue;
+
+//                     const duration = Number(loc.estimatedTime) || 0;
+//                     if (dailyPlan[day].totalHours + duration > dayHoursLimit) continue;
+
+//                     dailyPlan[day].places.push(loc);
+//                     dailyPlan[day].totalHours += duration;
+//                     usedLocationIds.add(loc.id);
+//                     added++;
+//                 }
+//             }
+//         }
+
+//         // 2️⃣ إذا ضل وقت → نملأه بأعلى score من الباقي
+//         for (const loc of all) {
+//             if (usedLocationIds.has(loc.id)) continue;
+//             if (!loc.suitableDays?.includes(day)) continue;
+
+//             const duration = Number(loc.estimatedTime) || 0;
+//             if (dailyPlan[day].totalHours + duration > dayHoursLimit) continue;
+
+//             dailyPlan[day].places.push(loc);
+//             dailyPlan[day].totalHours += duration;
+//             usedLocationIds.add(loc.id);
+//         }
+//     });
+
+//     return dailyPlan;
+// }
+// buildPatternBasedDailyPlan.js
+
+
+
+function findCentralStart(places) {
+    let best = null;
+    let bestTotal = Infinity;
+
+    for (const p of places) {
+        let total = 0;
+        for (const other of places) {
+            if (p.id !== other.id) {
+                total += haversineDistance(p, other);
+            }
+        }
+
+        if (total < bestTotal) {
+            bestTotal = total;
+            best = p;
+        }
+    }
+
+    return best;
+}
+
+
+// export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized, scoredLocations) {
+//     const days = getDateStringsBetween(tripRequest.startDate, tripRequest.endDate);
+
+//     const plan = {};
+//     const remainingHours = {};
+//     const usedPlaceIds = new Set();
+
+//     // init
+//     for (const day of days) {
+//         plan[day] = { places: [], totalHours: 0 };
+//         remainingHours[day] = getTripHoursForDay(tripRequest, day);
+//     }
+
+//     // 👇 احسبي "سقف أماكن" لكل يوم (مهم عشان ما ينعّب يوم 1 لحاله)
+//     const avgPlace = estimateAvgPlaceHours(scoredLocations);
+//     const maxPlacesPerDay = {};
+//     const ppd = tripRequest.placesPerDay || {};
+
+//     for (const day of days) {
+//         const userVal = ppd?.[day];
+//         if (userVal !== undefined && userVal !== null && userVal !== "") {
+//             maxPlacesPerDay[day] = Math.max(0, Number(userVal) || 0);
+//         } else {
+//             const hours = remainingHours[day] || 0;
+//             // سياسة بسيطة: كم مكان بقدر ضمن ساعات اليوم
+//             maxPlacesPerDay[day] = hours > 0 ? Math.max(1, Math.floor(hours / avgPlace)) : 0;
+//         }
+//     }
+
+
+//     // 1) PATTERN: لكل يوم، طبّق القواعد مع count
+//     for (const day of days) {
+//         let remaining = remainingHours[day];
+
+//         if (!remaining || remaining <= 0) continue;
+
+//         for (const rule of (Array.isArray(dayPattern) ? dayPattern : [])) {
+//             const need = Math.max(0, Number(rule?.count) || 0);
+//             if (!need) continue;
+
+//             let added = 0;
+//             const cats = Array.isArray(rule?.categories) ? rule.categories : [];
+
+//             // نحاول نضيف need أماكن من أي category ضمن rule.categories
+//             while (added < need) {
+//                 if (plan[day].places.length >= (maxPlacesPerDay[day] || 0)) break;
+
+//                 let picked = null;
+
+//                 for (const cat of cats) {
+//                     const bucket = categorized?.[cat] || [];
+//                     const candidate = bucket.find((p) => {
+//                         if (!p) return false;
+//                         if (usedPlaceIds.has(p.id)) return false;
+//                         if (!p.suitableDays?.includes(day)) return false;
+//                         if ((Number(p.estimatedTime) || 0) > remaining) return false;
+//                         return true;
+//                     });
+
+//                     if (candidate) {
+//                         picked = candidate;
+//                         break;
+//                     }
+//                 }
+
+//                 // ما لقينا أي مكان مناسب من كل الفئات
+//                 if (!picked) break;
+
+//                 plan[day].places.push(picked);
+//                 plan[day].totalHours += Number(picked.estimatedTime) || 0;
+//                 remaining -= Number(picked.estimatedTime) || 0;
+//                 usedPlaceIds.add(picked.id);
+//                 added++;
+//             }
+//         }
+
+//         remainingHours[day] = remaining;
+//     }
+
+//     // 2) FALLBACK: عبّي باقي الوقت من أعلى scoredLocations
+//     const unusedPlaces = (Array.isArray(scoredLocations) ? scoredLocations : [])
+//         .filter((p) => p && !usedPlaceIds.has(p.id))
+//         .sort((a, b) => (b.score || 0) - (a.score || 0));
+
+//     for (const day of days) {
+//         let remaining = remainingHours[day];
+//         if (!remaining || remaining <= 0) continue;
+
+//         const cap = maxPlacesPerDay[day] || 0;
+//         if (cap && plan[day].places.length >= cap) continue;
+
+//         for (const loc of unusedPlaces) {
+//             if (cap && plan[day].places.length >= cap) break;
+//             if (usedPlaceIds.has(loc.id)) continue;
+//             if (!loc.suitableDays?.includes(day)) continue;
+
+//             const dur = Number(loc.estimatedTime) || 0;
+//             if (dur <= 0) continue;
+//             if (dur > remaining) continue;
+
+//             plan[day].places.push(loc);
+//             plan[day].totalHours += dur;
+//             remaining -= dur;
+//             usedPlaceIds.add(loc.id);
+//         }
+
+//         remainingHours[day] = remaining;
+//     }
+
+//     return plan;
+// }
+
+export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized, scoredLocations) {
+    const days = getDateStringsBetween(tripRequest.startDate, tripRequest.endDate);
+
+    const plan = {};
+    const remainingHours = {};
+    const usedPlaceIds = new Set();
+
+    // init
+    for (const day of days) {
+        plan[day] = { places: [], totalHours: 0 };
+        remainingHours[day] = getTripHoursForDay(tripRequest, day);
+    }
+
+    // مؤشرات لكل category عشان نوزّع "الأفضل" على الأيام بالتتابع
+    const idx = {};
+    Object.keys(categorized || {}).forEach((cat) => (idx[cat] = 0));
+
+    const pickNextFromCats = (day, cats) => {
+        for (const cat of cats) {
+            const bucket = categorized?.[cat] || [];
+            let i = idx[cat] || 0;
+
+            while (i < bucket.length) {
+                const p = bucket[i];
+                // قدّم المؤشر للأمام حتى لو ما نفع هذا المكان
+                i++;
+
+                if (!p) continue;
+                if (usedPlaceIds.has(p.id)) continue;
+                if (!p.suitableDays?.includes(day)) continue;
+
+                const dur = Number(p.estimatedTime) || 0;
+                if (dur <= 0) continue;
+                if (dur > (remainingHours[day] || 0)) continue;
+
+                // ثبت المؤشر الجديد
+                idx[cat] = i;
+                return p;
+            }
+
+            idx[cat] = i;
+        }
+        return null;
+    };
+
+    // =========
+    // PASS 1: طبّق الـ RULES على "كل الأيام" أولاً
+    // =========
+    for (const day of days) {
+        if (!remainingHours[day] || remainingHours[day] <= 0) continue;
+
+        for (const rule of (Array.isArray(dayPattern) ? dayPattern : [])) {
+            const need = Math.max(0, Number(rule?.count) || 0);
+            const cats = Array.isArray(rule?.categories) ? rule.categories : [];
+
+            for (let k = 0; k < need; k++) {
+                const picked = pickNextFromCats(day, cats);
+                if (!picked) break;
+
+                const dur = Number(picked.estimatedTime) || 0;
+                plan[day].places.push(picked);
+                plan[day].totalHours += dur;
+                remainingHours[day] -= dur;
+                usedPlaceIds.add(picked.id);
+            }
+        }
+    }
+
+    // =========
+    // PASS 2: FALLBACK (بعد ما خلصنا rules لكل الأيام)
+    // وزّع الأماكن المتبقية على الأيام اللي فيها وقت (بدون تكرار)
+    // توزيع دائري (round-robin) عشان ما ينعّبى يوم واحد قبل الباقي
+    // =========
+    const leftovers = (Array.isArray(scoredLocations) ? scoredLocations : [])
+        .filter((p) => p && !usedPlaceIds.has(p.id))
+        .sort((a, b) => (b.score || 0) - (a.score || 0));
+
+    let dayPtr = 0;
+
+    for (const loc of leftovers) {
+        const dur = Number(loc.estimatedTime) || 0;
+        if (dur <= 0) continue;
+
+        let placed = false;
+
+        for (let tries = 0; tries < days.length; tries++) {
+            const day = days[(dayPtr + tries) % days.length];
+
+            if (usedPlaceIds.has(loc.id)) continue;
+            if (!loc.suitableDays?.includes(day)) continue;
+
+            const rem = remainingHours[day] || 0;
+            if (rem <= 0) continue;
+            if (dur > rem) continue;
+
+            plan[day].places.push(loc);
+            plan[day].totalHours += dur;
+            remainingHours[day] -= dur;
+            usedPlaceIds.add(loc.id);
+
+            dayPtr = (dayPtr + tries + 1) % days.length;
+            placed = true;
+            break;
+        }
+
+        // إذا ما انحط بأي يوم (ما في وقت/مش مناسب) → تجاهليه
+        if (!placed) continue;
+    }
+
+    return plan;
+}
+
+
+// export function buildPatternBasedDailyPlan(tripRequest, categorized, scoredLocations) {
+//     const days = getDateStringsBetween(tripRequest.startDate, tripRequest.endDate);
+
+//     const plan = {};
+//     const remainingHours = {};
+//     const usedPlaceIds = new Set();
+
+//     // تهيئة الأيام
+//     days.forEach((day) => {
+//         plan[day] = { places: [], totalHours: 0 };
+//         remainingHours[day] = getTripHoursForDay(tripRequest, day);
+//     });
+
+//     // 🔁 نوزّع حسب النوع أولاً (هذا الفرق الجوهري)
+//     for (const [category, places] of Object.entries(categorized)) {
+//         if (!places || places.length === 0) continue;
+
+//         let placeIndex = 0;
+
+//         for (const day of days) {
+//             if (placeIndex >= places.length) break;
+
+//             const candidate = places.find(
+//                 (p, idx) =>
+//                     idx >= placeIndex &&
+//                     p.suitableDays?.includes(day) &&
+//                     p.estimatedTime <= remainingHours[day]
+//             );
+
+//             if (!candidate) continue;
+
+//             plan[day].places.push(candidate);
+//             plan[day].totalHours += candidate.estimatedTime;
+//             remainingHours[day] -= candidate.estimatedTime;
+//             usedPlaceIds.add(candidate.id); // ✅ مهم
+//             placeIndex++;
+
+//         }
+//     }
+
+//     // بعد التوزيع الأساسي
+//     //const allPlaces = Object.values(categorized).flat();
+//     const allPlaces = scoredLocations;
+
+
+//     // الأماكن اللي ما استُخدمت
+//     const unusedPlaces = allPlaces
+//         .filter((p) => !usedPlaceIds.has(p.id))
+//         .sort((a, b) => b.score - a.score);
+
+//     /* هذا اللوج رح يقولك:
+// هل فعلًا في أماكن غير مستخدمة؟
+// كم مدتها؟
+// لأي أيام بتنفع؟*/
+//     console.log(
+//         "🟠 Fallback unused places:",
+//         unusedPlaces.map(p => ({
+//             name: p.name,
+//             time: p.estimatedTime,
+//             days: p.suitableDays
+//         }))
+//     );
+
+
+//     for (const day of days) {
+
+//         let remaining = remainingHours[day];
+//         console.log(
+//             `📅 Fallback check for day ${day}, remaining hours: ${remaining}`
+//         );
+
+
+//         for (const loc of unusedPlaces) {
+//             if (
+//                 usedPlaceIds.has(loc.id) ||
+//                 !loc.suitableDays?.includes(day) ||
+//                 loc.estimatedTime > remaining
+//             ) {
+//                 continue;
+//             }
+
+//             console.log(
+//                 "🟢 Adding via fallback:",
+//                 loc.name,
+//                 "to day",
+//                 day,
+//                 "| time:",
+//                 loc.estimatedTime
+//             );
+
+//             plan[day].places.push(loc);
+//             plan[day].totalHours += loc.estimatedTime;
+//             remaining -= loc.estimatedTime;
+//             usedPlaceIds.add(loc.id); // ⭐
+
+//         }
+
+//         remainingHours[day] = remaining;
+//     }
+
+
+//     return plan;
+// }
+
+
+// export function runTripEngine(tripRequest, allLocations = LOCATIONS) {
+//     const filtered = filterLocations(tripRequest, allLocations);
+//     const scored = scoreLocations(tripRequest, filtered);
+//     //const selected = pickTopLocations(tripRequest, scored);
+
+//     const categorized = applyTripTypeRules(tripRequest, scored);
+//     const dailyPlan = buildPatternBasedDailyPlan(tripRequest, categorized, scored);
+
+//     return {
+//         allCandidates: filtered,
+//         scoredCandidates: scored,
+//         //selected, // هدول اللي فعليًا رح تبني منهم خطة الرحلة
+//         dailyPlan,
+//     };
+// }
+
+export function runTripEngine(tripRequest, allLocations, dayPattern = []) {
+    const safeLocations = Array.isArray(allLocations) ? allLocations : [];
+
+    const filtered = filterLocations(tripRequest, safeLocations);
     const scored = scoreLocations(tripRequest, filtered);
-    const selected = pickTopLocations(tripRequest, scored);
+
+    //const categorized = applyTripTypeRules(tripRequest, scored);\
+    const categorized = applyTripTypeRules(dayPattern, scored);
+    const dailyPlan = buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized, scored);
+
+
 
     return {
         allCandidates: filtered,
         scoredCandidates: scored,
-        selected, // هدول اللي فعليًا رح تبني منهم خطة الرحلة
+        dailyPlan,
     };
 }

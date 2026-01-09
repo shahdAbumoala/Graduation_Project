@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
     View,
     Text,
@@ -18,6 +18,12 @@ import ThemedHeaderSecond from "../../components/ThemedHeaderSecond";
 import ThemedViewSecond from "../../components/ThemedViewSecond";
 import ThemedContent from "../../components/ThemedContent";
 import { GOOGLE_API_KEY } from "../../config";
+import { useCities } from "../../hooks/useCities";
+import { useTripTypes } from "../../hooks/useTripTypes";
+import { useLocations } from "../../hooks/useLocations";
+
+
+
 
 /**
  * createPlan.jsx — updated with:
@@ -45,6 +51,8 @@ const DESTINATION_CITIES = [
     { id: "hebron", name: "Hebron", lat: 31.5326, lng: 35.0998 },
     { id: "bethlehem", name: "Bethlehem", lat: 31.7054, lng: 35.2024 },
 ];
+
+
 
 
 
@@ -99,7 +107,7 @@ const CreatePlan = () => {
 
     // أماكن المدينة اللي بنجيبها من Google Places
     const [cityPlaces, setCityPlaces] = useState([]);
-    const [placesLoading, setPlacesLoading] = useState(false);
+    //const [placesLoading, setPlacesLoading] = useState(false);
     const [placesError, setPlacesError] = useState(null);
 
     const [extraPlaces, setExtraPlaces] = useState([]); // أماكن جايه من search إضافي
@@ -176,6 +184,46 @@ const CreatePlan = () => {
 
 
 
+    const { cities, isLoading: citiesLoading, loadCities } = useCities();
+    const { tripTypes = [], isLoading: tripTypesLoading, fetchTripTypes } = useTripTypes();
+    const selectedTripTypeObj = (tripTypes ?? []).find(t => t.slug === tripType);
+
+    //const { locations: dbPlaces, isLoading: dbPlacesLoading, fetchLocations } = useLocations();
+    const {
+        locations: dbPlaces,
+        isLoading: dbPlacesLoading,
+        error: dbPlacesError,
+        fetchLocations,
+    } = useLocations();
+
+
+    const [googlePlacesLoading, setGooglePlacesLoading] = useState(false);
+
+
+    useEffect(() => {
+        loadCities();
+        fetchTripTypes();
+    }, [loadCities, fetchTripTypes]);
+
+    useEffect(() => {
+        console.log("tripTypes:", tripTypes);
+    }, [tripTypes]);
+
+
+
+    useEffect(() => {
+        if (!selectedCity?.id || !tripType) return;
+        fetchLocations({ cityId: selectedCity.id, tripType, limit: 60 });
+    }, [selectedCity?.id, tripType, fetchLocations]);
+
+    const filteredDbPlaces = useMemo(() => {
+        const q = placesSearch.trim().toLowerCase();
+        if (!q) return dbPlaces;
+        return dbPlaces.filter(p => (p.name || "").toLowerCase().includes(q));
+    }, [dbPlaces, placesSearch]);
+
+
+
     // // إظهار عدد الأماكن المسموح به لكل يوم في حال كانت الرحلة متعددة الأيام:
     // if (isMultiDay) {
     //     return (
@@ -214,8 +262,11 @@ const CreatePlan = () => {
     // const filteredCities = cities.filter((c) => c.toLowerCase().includes(destinationSearch.toLowerCase()));
     // const filteredPlaces = availablePlaces.filter((p) => p.toLowerCase().includes(placesSearch.toLowerCase()));
 
-    // فلترة المدن حسب البحث
-    const filteredCities = DESTINATION_CITIES.filter((c) =>
+    // // فلترة المدن حسب البحث
+    // const filteredCities = DESTINATION_CITIES.filter((c) =>
+    //     c.name.toLowerCase().includes(destinationSearch.toLowerCase())
+    // );
+    const filteredCities = cities.filter(c =>
         c.name.toLowerCase().includes(destinationSearch.toLowerCase())
     );
 
@@ -225,7 +276,7 @@ const CreatePlan = () => {
     );
 
     // الأماكن اللي رح نعرضها = نتايج الفلتر + الأماكن الإضافية من الماب
-    const visiblePlaces = [...filteredCityPlaces, ...extraPlaces];
+    //const visiblePlaces = [...filteredCityPlaces, ...extraPlaces];
 
 
     // تحميل الأماكن من Google Places للمدينة المختارة
@@ -307,7 +358,7 @@ const CreatePlan = () => {
 
     const loadPlacesForCity = async (city) => {
         try {
-            setPlacesLoading(true);
+            setGooglePlacesLoading(true);
             setPlacesError(null);
             setCityPlaces([]);
 
@@ -374,7 +425,7 @@ const CreatePlan = () => {
             console.log("Error loading city places", e);
             setPlacesError("Failed to load places for this city");
         } finally {
-            setPlacesLoading(false);
+            setGooglePlacesLoading(false);
         }
     };
 
@@ -383,7 +434,7 @@ const CreatePlan = () => {
         if (!city || !text.trim()) return;
 
         try {
-            setPlacesLoading(true);
+            setGooglePlacesLoading(true);
             setPlacesError(null);
 
             const query = `${text} in ${city.name}`;
@@ -412,7 +463,7 @@ const CreatePlan = () => {
             console.log("Error searching place in map", e);
             setPlacesError("Error searching in map");
         } finally {
-            setPlacesLoading(false);
+            setGooglePlacesLoading(false);
         }
     };
 
@@ -695,19 +746,34 @@ const CreatePlan = () => {
         if (!endDate) { alert("Please choose an end date."); return; }
         if (endDate < startDate) { alert("End date cannot be before start date."); return; }
 
-        // if (budgetMin && budgetMax && Number(budgetMax) <= Number(budgetMin)) {
-        //     alert("Maximum budget must be greater than minimum budget.");
-        //     return;
-        // }
 
         // Build tripDayTimes payload as ISO strings
-        const tripDaysPayload = {};
-        Object.keys(tripDayTimes).forEach((k) => {
-            tripDaysPayload[k] = {
-                start: tripDayTimes[k].start ? tripDayTimes[k].start.toISOString() : null,
-                end: tripDayTimes[k].end ? tripDayTimes[k].end.toISOString() : null,
-            };
-        });
+        // const tripDaysPayload = {};
+        // Object.keys(tripDayTimes).forEach((k) => {
+        //     tripDaysPayload[k] = {
+        //         start: tripDayTimes[k].start ? tripDayTimes[k].start.toISOString() : null,
+        //         end: tripDayTimes[k].end ? tripDayTimes[k].end.toISOString() : null,
+        //     };
+        // });
+
+        const hasAnyPerDayTime = Object.values(tripDayTimes || {}).some(
+            (v) => v?.start && v?.end
+        );
+
+        // إذا المستخدم ما حط أوقات لكل يوم، لا تبعتي tripDayTimes (خليه {})
+        // عشان الـ engine يستخدم tripStartTime/tripEndTime كـ default لكل الأيام
+        const tripDaysPayload = hasAnyPerDayTime
+            ? Object.fromEntries(
+                Object.entries(tripDayTimes).map(([k, v]) => [
+                    k,
+                    {
+                        start: v.start ? v.start.toISOString() : null,
+                        end: v.end ? v.end.toISOString() : null,
+                    },
+                ])
+            )
+            : {};
+
 
         const payload = {
             //destination,
@@ -845,7 +911,13 @@ const CreatePlan = () => {
                                 <TouchableOpacity
                                     key={city.id}
                                     style={styles.modalRow}
-                                    onPress={() => handleSelectDestination(city)}
+                                    onPress={() => handleSelectDestination({
+                                        id: city.id,
+                                        name: city.name,
+                                        lat: city.center_lat,
+                                        lng: city.center_lng
+                                    })}
+
                                 >
                                     <Text>{city.name}</Text>
                                 </TouchableOpacity>
@@ -1055,63 +1127,73 @@ const CreatePlan = () => {
                             <View style={{ padding: 20 }}>
                                 <Text>Please select a destination first.</Text>
                             </View>
-                        ) : placesLoading ? (
+                        ) : !tripType ? (
+                            <View style={{ padding: 20 }}>
+                                <Text>Please select trip type first.</Text>
+                            </View>
+                        ) : dbPlacesLoading ? (
                             <View style={{ padding: 20 }}>
                                 <ActivityIndicator size="small" color="#5B7357" />
                             </View>
-                        ) : placesError ? (
+                        ) : (dbPlacesError || placesError) ? (
                             <View style={{ padding: 20 }}>
-                                <Text style={{ color: "red" }}>{placesError}</Text>
+                                <Text style={{ color: "red" }}>{dbPlacesError || placesError}</Text>
                             </View>
                         ) : (
                             <ScrollView>
-                                {visiblePlaces.map((item) => {
-                                    const name = item.name;
-                                    return (
-                                        <TouchableOpacity
-                                            key={item.place_id}
-                                            style={styles.modalRow}
-                                            onPress={() => togglePreferredPlace({
+                                {filteredDbPlaces.map((item) => (
+                                    <TouchableOpacity
+                                        key={item.id}
+                                        style={styles.modalRow}
+                                        onPress={() =>
+                                            togglePreferredPlace({
                                                 name: item.name,
-                                                placeId: item.place_id,
-                                            })}
-                                        >
-                                            <View style={{ flex: 1 }}>
-                                                <Text>{item.name}</Text>
-                                                {item.vicinity && (
-                                                    <Text style={{ fontSize: 12, color: "#666" }}>
-                                                        {item.vicinity}
-                                                    </Text>
-                                                )}
-                                            </View>
+                                                // IMPORTANT: نخزن google_place_id عشان يطابق scoreLocations
+                                                placeId: item.googlePlaceId ?? item.google_place_id
+                                                ,
+                                                // اختياري: نخزن id كمان
+                                                locationId: item.id,
+                                            })
+                                        }
+                                    >
+                                        <View style={{ flex: 1 }}>
+                                            <Text>{item.name}</Text>
+                                            {item.category ? (
+                                                <Text style={{ fontSize: 12, color: "#666" }}>{item.category}</Text>
+                                            ) : null}
+                                        </View>
 
-                                            {/* ✅ شوفِ هل المكان مختار أساساً */}
-                                            {preferredPlaces.some((p) => p.placeId === item.place_id) && (
-                                                <Ionicons name="checkmark" size={18} color="#5B7357" />
-                                            )}
-                                        </TouchableOpacity>
-                                    );
-                                })}
+                                        {preferredPlaces.some((p) => p.placeId === item.google_place_id) && (
+                                            <Ionicons name="checkmark" size={18} color="#5B7357" />
+                                        )}
+                                    </TouchableOpacity>
+                                ))}
 
-                                {!visiblePlaces.length && (
+                                {!filteredDbPlaces.length && (
                                     <View style={{ padding: 20 }}>
-                                        <Text>No places found for this city/search.</Text>
+                                        <Text>No locations found for this city/trip type.</Text>
                                     </View>
                                 )}
                             </ScrollView>
-
                         )}
+
                     </Modal>
 
 
                     {/* Trip Type */}
                     <Text style={styles.label}>Trip Type</Text>
                     <TouchableOpacity style={styles.dropdown} onPress={() => setTripTypeModalVisible(true)}>
-                        <Text style={{ flex: 1 }}>{tripType || "Select trip type"}</Text>
+                        {/* <Text style={{ flex: 1 }}>{tripType || "Select trip type"}</Text> */}
+
+
+                        <Text style={{ flex: 1 }}>
+                            {selectedTripTypeObj?.name || "Select trip type"}
+                        </Text>
+
                         <Ionicons name="chevron-down" size={18} color="#5B7357" />
                     </TouchableOpacity>
 
-                    <Modal visible={tripTypeModalVisible} animationType="slide">
+                    {/* <Modal visible={tripTypeModalVisible} animationType="slide">
                         <View style={styles.modalHeader}>
                             <Text style={{ fontWeight: "600" }}>Trip Types</Text>
                             <TouchableOpacity onPress={() => setTripTypeModalVisible(false)} style={styles.modalClose}><Text>Close</Text></TouchableOpacity>
@@ -1123,7 +1205,38 @@ const CreatePlan = () => {
                                 </TouchableOpacity>
                             ))}
                         </ScrollView>
+                    </Modal> */}
+                    <Modal visible={tripTypeModalVisible} animationType="slide">
+                        <View style={styles.modalHeader}>
+                            <Text style={{ fontWeight: "600" }}>Trip Types</Text>
+                            <TouchableOpacity onPress={() => setTripTypeModalVisible(false)} style={styles.modalClose}>
+                                <Text>Close</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        {tripTypesLoading ? (
+                            <View style={{ padding: 20 }}>
+                                <Text>Loading...</Text>
+                            </View>
+                        ) : (
+                            <ScrollView>
+                                {tripTypes.map((item) => (
+                                    <TouchableOpacity
+                                        key={item.id}
+                                        style={styles.modalRow}
+                                        onPress={() => {
+                                            setTripType(item.slug);       // ✅ نخزن slug
+                                            setTripTypeModalVisible(false);
+                                        }}
+                                    >
+                                        <Text>{item.name}</Text>
+                                        {/* لو بدك عربي: <Text>{item.name_ar}</Text> */}
+                                    </TouchableOpacity>
+                                ))}
+                            </ScrollView>
+                        )}
                     </Modal>
+
 
                     {/* Transport Type */}
                     <Text style={styles.label}>Transportation (inside destination city)</Text>

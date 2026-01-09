@@ -27,7 +27,7 @@ export default function SignUp({ style, textStyle, children }) {
 
 
   const router = useRouter();
-  
+
   const colorScheme = useColorScheme()
   const theme = Colors[colorScheme] ?? Colors.light
 
@@ -36,12 +36,11 @@ export default function SignUp({ style, textStyle, children }) {
   const { t } = useTranslation(); // 👈 استدعاء الترجمة
 
 
-  
+
   // Handling the sign up
   const handleSignUp = async () => {
     // check if one of the fields is empty
-    if (!name || !email || !password || ! confirmedPassword)
-    {
+    if (!name || !email || !password || !confirmedPassword) {
       alert("Fill all requiered fields please");
       return;
     }
@@ -53,7 +52,8 @@ export default function SignUp({ style, textStyle, children }) {
     try {
       await createUserWithEmailAndPassword(auth, email, password);
       console.log('User account created & signed in!');
-      router.push("/home");
+      //router.push("/home");
+      router.push("./reports/ReportsHome");
     } catch (error) {
       if (error.code === 'auth/weak-password') {
         alert('The password is too weak.');

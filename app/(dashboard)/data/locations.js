@@ -210,6 +210,87 @@ export const LOCATIONS = [
     },
 
 
+
+    {
+        id: "ramallah_museum_palestinian_art",
+        cityId: "ramallah",
+        name: "Palestinian Museum",
+        category: "museum",
+        tripTypes: ["Historical", "Cultural"],
+        minCost: 0,
+        maxCost: 15,
+        recommendedFor: ["teens", "adults", "elders"],
+        googlePlaceId: "ChIJ_RAM_PALESTINIAN_MUSEUM",
+        lat: 31.939,
+        lng: 35.215,
+        estimatedTime: 2.5,
+        openHours: {
+            mon: { open: "10:00", close: "17:00" },
+            tue: { open: "10:00", close: "17:00" },
+            wed: { open: "10:00", close: "17:00" },
+            thu: { open: "10:00", close: "17:00" },
+            fri: { open: "10:00", close: "17:00" },
+            sat: { open: "10:00", close: "17:00" },
+            sun: { open: "10:00", close: "17:00" },
+        },
+        closedDays: [],
+        rating: 4.8,
+    },
+
+    {
+        id: "ramallah_ziryab_restaurant",
+        cityId: "ramallah",
+        name: "Ziryab Restaurant",
+        category: "restaurant",
+        tripTypes: ["Historical", "Cultural", "Food"],
+        minCost: 20,
+        maxCost: 60,
+        recommendedFor: ["adults", "elders"],
+        googlePlaceId: "ChIJ_RAM_ZIRYAB",
+        lat: 31.904,
+        lng: 35.203,
+        estimatedTime: 1.5,
+        openHours: {
+            mon: { open: "11:00", close: "22:00" },
+            tue: { open: "11:00", close: "22:00" },
+            wed: { open: "11:00", close: "22:00" },
+            thu: { open: "11:00", close: "22:00" },
+            fri: { open: "11:00", close: "22:00" },
+            sat: { open: "11:00", close: "22:00" },
+            sun: { open: "11:00", close: "22:00" },
+        },
+        closedDays: [],
+        rating: 4.3,
+    },
+
+
+    {
+        id: "ramallah_cafe_de_la_presse",
+        cityId: "ramallah",
+        name: "Café de la Presse",
+        category: "cafe",
+        tripTypes: ["Historical", "Cultural", "Food"],
+        minCost: 10,
+        maxCost: 30,
+        recommendedFor: ["adults"],
+        googlePlaceId: "ChIJ_RAM_PRESSE",
+        lat: 31.905,
+        lng: 35.204,
+        estimatedTime: 1,
+        openHours: {
+            mon: { open: "08:00", close: "21:00" },
+            tue: { open: "08:00", close: "21:00" },
+            wed: { open: "08:00", close: "21:00" },
+            thu: { open: "08:00", close: "21:00" },
+            fri: { open: "08:00", close: "21:00" },
+            sat: { open: "08:00", close: "21:00" },
+            sun: { open: "08:00", close: "21:00" },
+        },
+        closedDays: [],
+        rating: 4.2,
+    },
+
+
     // أماكن في مدينة نابلس
     {
         id: "nablus_old_market",
