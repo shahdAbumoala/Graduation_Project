@@ -42,7 +42,7 @@ export default function ThemedHeader({
     };
     const handleSignup = () => {
         if (onSignupPress) return onSignupPress();
-        router.push("../ForgotPassword");
+        router.push("../sign_up");
     };
 
     return (
@@ -134,19 +134,6 @@ export default function ThemedHeader({
                     color="#e7eee6ff"
                 />
             </TouchableOpacity> */}
-
-            <TouchableOpacity onPress={() => router.back()} style={[
-                { position: "absolute", top: 10 },
-                lang === "ar" ? { right: 10 } : { left: 10 }
-            ]}
-            >
-                <Ionicons
-                    name={lang === "ar" ? "chevron-forward" : "chevron-back"}
-                    size={24}
-                    color="#e7eee6ff"
-                />
-            </TouchableOpacity>
-
 
             {
                 showProfile ? (

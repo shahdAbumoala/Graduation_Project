@@ -1,0 +1,141 @@
+import React from "react";
+import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+
+export default function GuestProfile() {
+  const router = useRouter();
+
+  return (
+    <View style={styles.container}>
+
+      {/* Avatar */}
+      <View style={styles.avatar}>
+        <Ionicons name="person-outline" size={42} color="#fff" />
+      </View>
+
+      {/* Title */}
+      <Text style={styles.title}>Welcome!</Text>
+
+      {/* Subtitle */}
+      <Text style={styles.subtitle}>
+        Create an account or login to let you
+      </Text>
+
+      {/* Features */}
+      <View style={styles.featureCard}>
+        <Ionicons name="location-outline" size={22} color="#5B7357" />
+        <Text style={styles.featureText}>Save Your Trip Plans</Text>
+      </View>
+
+      <View style={styles.featureCard}>
+        <Ionicons name="clipboard-outline" size={22} color="#5B7357" />
+        <Text style={styles.featureText}>Participate in Surveys</Text>
+      </View>
+
+      <View style={styles.featureCard}>
+        <Ionicons name="heart-outline" size={22} color="#5B7357" />
+        <Text style={styles.featureText}>Save Your Favorite Locations</Text>
+      </View>
+
+      {/* Sign Up */}
+      <TouchableOpacity
+        style={styles.signupButton}
+        onPress={() => router.push("/sign_up")}
+      >
+        <Text style={styles.signupText}>Sign Up</Text>
+      </TouchableOpacity>
+
+      {/* Login */}
+      <TouchableOpacity
+        style={styles.loginButton}
+        onPress={() => router.push("/login")}
+      >
+        <Text style={styles.loginText}>Login</Text>
+      </TouchableOpacity>
+
+    </View>
+  );
+}
+const styles = StyleSheet.create({
+  container: {
+  flex: 1,
+  backgroundColor: "#fff",
+  padding: 20,
+  alignItems: "center",
+  justifyContent: "flex-start",
+  },
+
+  avatar: {
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    backgroundColor: "#5B7357",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 90,
+    marginBottom: 5
+  },
+
+  title: {
+    fontSize: 26,
+    fontWeight: "800",
+    marginBottom: 8
+  },
+
+  subtitle: {
+    textAlign: "center",
+    color: "#6B7280",
+    marginBottom: 24,
+    lineHeight: 20
+  },
+
+  featureCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#fff",
+    borderRadius: 14,
+    padding: 16,
+    width: "100%",
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: "#E5E7EB"
+  },
+
+  featureText: {
+    marginLeft: 12,
+    fontSize: 16,
+    fontWeight: "600"
+  },
+
+  signupButton: {
+    backgroundColor: "#4F6F46",
+    borderRadius: 14,
+    paddingVertical: 16,
+    width: "100%",
+    marginTop: 60,
+    alignItems: "center"
+  },
+
+  signupText: {
+    color: "#fff",
+    fontSize: 16,
+    fontWeight: "700"
+  },
+
+  loginButton: {
+    borderRadius: 14,
+    paddingVertical: 16,
+    width: "100%",
+    marginTop: 12,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#ff",
+    backgroundColor: "#fff"
+  },
+
+  loginText: {
+    fontSize: 16,
+    fontWeight: "600"
+  }
+});

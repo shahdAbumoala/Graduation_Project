@@ -1,88 +1,3 @@
-// import React, { useState } from "react";
-// import { StyleSheet, Text, TextInput, TouchableOpacity, useColorScheme, View, Dimensions, } from "react-native";
-// //import { Colors } from "../constants/Colors"
-// import { Colors } from "../../constants/Colors";
-
-// import { Ionicons } from "@expo/vector-icons";
-// import { ButtonStyles } from "../../constants/ButtonStyles";
-// import ThemedView from "../../components/ThemedView";
-// import ThemedText from "../../components/ThemedText";
-// import Spacer from "../../components/Spacer";
-// import ThemedButton from "../../components/ThemedButton";
-// import { textStyles } from "../../constants/textStyles"
-// import ThemedTextView from "../../components/ThemedTextView";
-// import ThemedViewSecond from "../../components/ThemedViewSecond";
-// import ThemedHeader from "../../components/ThemedHeader";
-// import ThemedContent from "../../components/ThemedContent";
-// import { Link } from 'expo-router';
-// import { useTranslation } from "react-i18next";
-// import { useLanguage } from '../../i18n/LanguageProvider';
-// import { useRouter } from "expo-router";
-
-
-
-
-
-// export default function Home({ style, textStyle, children }) {
-//     const [showPassword, setShowPassword] = useState(false);
-//     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
-//     const colorScheme = useColorScheme()
-//     const theme = Colors[colorScheme] ?? Colors.light
-
-//     const router = useRouter();
-
-//     //const { lang, setAppLanguage } = useContext(LanguageContext);
-//     const { lang, setAppLanguage } = useLanguage();
-//     const { t } = useTranslation(); //  استدعاء الترجمة
-
-//     return (
-//         <ThemedViewSecond style={{ flex: 1 }}
-//         // showProfileHeader={true}
-//         // profileName="Abdullah"
-//         // profileEmail="abdullah@gmail.com"
-//         // profileImage={require("../../assets/img/avatarImage.jpg")}
-//         // showSearch={true}
-//         // safe={true}
-//         >
-
-//             <ThemedHeader
-//                 showProfile={true}
-//                 profileName="Abdullah"
-//                 profileEmail="abdullah@gmail.com"
-//                 profileImage={require("../../assets/img/avatarImage.jpg")}
-//                 headerText={t("home")} // أو أي نص بدك ياه
-//             />
-
-
-//             {/* Content */}
-//             <ThemedContent style={{ flex: 1 }}>
-
-//                 <ThemedText style={[textStyles.title, { color: theme.homeTitle, marginTop: 8 }]}>{t("home_page_title")}</ThemedText>
-//                 <Spacer />
-
-//                 <ThemedText style={[textStyles.description, { color: theme.descriptionHome }]}>{t("home_page_description")}</ThemedText>
-//                 <Spacer />
-
-
-
-//             </ThemedContent>
-//         </ThemedViewSecond>
-//     );
-// }
-// /* <ThemedView
-//             showLogo={false}
-//             showText={true}
-//             textContent={t("reset_password_title")}
-//             showSearch={true}>
-
-//         </ThemedView>*/
-
-// const styles = StyleSheet.create({
-
-
-// });
-
 import React, { useState } from "react";
 import {
     StyleSheet,
@@ -114,9 +29,9 @@ import { useTranslation } from "react-i18next";
 import { useLanguage } from '../../i18n/LanguageProvider';
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context"; // كتبة react-native-safe-area-context لتضيفي padding يراعي الـ bottom area
+import { useAuth } from "../../context/authContext";
 
 const { width } = Dimensions.get("window");
-
 const PREMADE_DATA = [
     {
         id: "1",
@@ -158,20 +73,12 @@ const PREMADE_DATA = [
 
 
 export default function Home({ style, textStyle, children }) {
-    const [showPassword, setShowPassword] = useState(false);
-    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
+    const { user } = useAuth();
     const colorScheme = useColorScheme()
     const theme = Colors[colorScheme] ?? Colors.light
-
     const router = useRouter();
-
     const { lang, setAppLanguage } = useLanguage();
     const { t } = useTranslation();
-
-    //const [isUserLoggedIn, setIsUserLoggedIn] = useState(true);
-    const [isUserLoggedIn, setIsUserLoggedIn] = useState(false);
-
     const insets = useSafeAreaInsets();
 
 
@@ -244,13 +151,14 @@ export default function Home({ style, textStyle, children }) {
     return (
         <ThemedViewSecond style={{ flex: 1 }}>
             <ThemedHeader
-                showProfile={true}
-                profileName={t("profileName")}
-                profileEmail={t("profileEmail")}
-                profileImage={require("../../assets/img/avatarImage.jpg")}
-                headerText={t("home")}
-                showAuthLinks={!isUserLoggedIn}
-            />
+            showProfile={!!user}
+            profileName={user?.name}
+            profileEmail={user?.email}
+            profileImage={user ? require("../../assets/img/avatarImage.jpg") : null}
+            headerText={t("home")}
+            showAuthLinks={!user}
+        />
+
 
             <ThemedContent scrollable={false} style={{
                 flex: 1, paddingHorizontal: 16, paddingBottom: insets.bottom + 170, // تلقائي + مساحة إضافية للزر
