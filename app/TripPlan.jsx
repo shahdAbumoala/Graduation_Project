@@ -22,6 +22,8 @@ import { useLocations } from "../hooks/useLocations";
 import { GOOGLE_API_KEY } from "../config";
 import { useRouter } from "expo-router";
 import { useTripTypeRules } from "../hooks/useTripTypeRules";
+import { useCategories } from "../hooks/useCategories";
+
 
 
 
@@ -35,6 +37,9 @@ const TripPlan = () => {
     const [activeDayIndex, setActiveDayIndex] = useState(0);
     const { locations, isLoading: loadingLocations, fetchLocations } = useLocations();
     const { dayPattern, isLoading: loadingRules, fetchTripTypeRules } = useTripTypeRules();
+    const { categories, isLoading: loadingCategories, fetchCategories } = useCategories();
+
+
 
     useEffect(() => {
         console.log("LOCATIONS COUNT:", locations?.length);
@@ -42,30 +47,40 @@ const TripPlan = () => {
     }, [locations]);
 
 
+
     const normalizedLocations = useMemo(() => {
-        return (locations ?? []).map((p) => ({
-            id: p.id,
-            name: p.name ?? "",
+        return (locations ?? []).map((p) => {
+            const latVal = p.lat ?? p.latitude ?? null;
+            const lngVal = p.lng ?? p.longitude ?? null;
 
-            cityId: p.cityId ?? p.city_id ?? null,
-            googlePlaceId: p.googlePlaceId ?? p.google_place_id ?? null,
+            return {
+                id: p.id,
+                name: p.name ?? "",
 
-            category: p.category ?? null,
-            lat: Number(p.lat ?? p.latitude ?? 0),
-            lng: Number(p.lng ?? p.longitude ?? 0),
+                cityId: p.cityId ?? p.city_id ?? null,
+                googlePlaceId: p.googlePlaceId ?? p.google_place_id ?? null,
 
-            // ✅ لا تخليها 0 إذا كانت موجودة
-            estimatedTime: Number(p.estimatedTime ?? p.estimated_time ?? 0),
-            maxCost: Number(p.maxCost ?? p.max_cost ?? 0),
+                categoryId: p.categoryId ?? p.category_id ?? null,
+                categorySlug: p.categorySlug ?? p.category_slug ?? null,
+                categoryName: p.categoryName ?? p.category_name ?? null,
+                categoryNameAr: p.categoryNameAr ?? p.category_name_ar ?? null,
 
-            openHours: p.openHours ?? p.open_hours ?? null,
-            closedDays: p.closedDays ?? p.closed_days ?? [],
-            recommendedFor: p.recommendedFor ?? p.recommended_for ?? [],
-            tripTypes: p.tripTypes ?? p.trip_types ?? [],
+                lat: latVal != null ? Number(latVal) : null,
+                lng: lngVal != null ? Number(lngVal) : null,
 
-            rating: Number(p.rating ?? 0),
-        }));
+                estimatedTime: Number(p.estimatedTime ?? p.estimated_time ?? 0),
+                maxCost: Number(p.maxCost ?? p.max_cost ?? 0),
+
+                openHours: p.openHours ?? p.open_hours ?? null,
+                closedDays: p.closedDays ?? p.closed_days ?? [],
+                recommendedFor: p.recommendedFor ?? p.recommended_for ?? [],
+                tripTypes: p.tripTypes ?? p.trip_types ?? [],
+
+                rating: Number(p.rating ?? 0),
+            };
+        });
     }, [locations]);
+
 
     useEffect(() => {
         console.log("raw locations:", locations?.[0]);
@@ -103,21 +118,51 @@ const TripPlan = () => {
         fetchTripTypeRules(tripRequest.tripType);
     }, [tripRequest?.tripType, fetchTripTypeRules]);
 
+    useEffect(() => {
+        fetchCategories?.();
+    }, [fetchCategories]);
+
+    const dayPatternIds = useMemo(() => {
+        const list = Array.isArray(categories) ? categories : [];
+        const slugToId = new Map(list.map(c => [c.slug, c.id]));
+
+        const dp = Array.isArray(dayPattern) ? dayPattern : [];
+        return dp.map(rule => ({
+            ...rule,
+            categories: (rule.categories || [])
+                .map(v => {
+                    const s = String(v || "").trim();
+                    const lower = s.toLowerCase();
+                    // إذا كانت أصلاً id (uuid) ما تكسريها:
+                    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)) return s;
+                    return slugToId.get(lower) || null;
+                })
+                .filter(Boolean),
+        }));
+    }, [dayPattern, categories]);
+
+
+
 
     /* ===============================
        2) Run Trip Engine
        =============================== */
+
+
     // const engineResult = useMemo(() => {
     //     if (!tripRequest) return null;
-    //     return runTripEngine(tripRequest, LOCATIONS);
-    // }, [tripRequest]);
+    //     if (loadingLocations || loadingRules) return null;
+    //     if (!normalizedLocations.length) return null;
+
+    //     return runTripEngine(tripRequest, normalizedLocations, dayPattern);
+    // }, [tripRequest, normalizedLocations, loadingLocations, loadingRules, dayPattern]);
     const engineResult = useMemo(() => {
         if (!tripRequest) return null;
-        if (loadingLocations || loadingRules) return null;
+        if (loadingLocations || loadingRules || loadingCategories) return null;
         if (!normalizedLocations.length) return null;
 
-        return runTripEngine(tripRequest, normalizedLocations, dayPattern);
-    }, [tripRequest, normalizedLocations, loadingLocations, loadingRules, dayPattern]);
+        return runTripEngine(tripRequest, normalizedLocations, dayPatternIds);
+    }, [tripRequest, normalizedLocations, loadingLocations, loadingRules, loadingCategories, dayPatternIds]);
 
 
 
@@ -150,14 +195,16 @@ const TripPlan = () => {
                 );
 
                 for (const day of Object.keys(planCopy)) {
-                    const places = planCopy[day].places;
+                    const placesAll = planCopy[day].places || [];
+                    const places = placesAll.filter(p => p?.lat != null && p?.lng != null);
 
-                    if (!places || places.length < 2) continue;
+                    if (places.length < 2) {
+                        // اتركيها بدون polyline لكن خلي الأماكن كما هي للعرض
+                        continue;
+                    }
 
-                    const result = await optimizeDayRoute(
-                        places,
-                        GOOGLE_API_KEY
-                    );
+                    const result = await optimizeDayRoute(places, GOOGLE_API_KEY);
+
 
                     if (!isMounted) return; // ⛔ stop if unmounted
 
@@ -313,7 +360,7 @@ const TripPlan = () => {
     // ===============================
     // ⏳ Loading state (before UI)
     // ===============================
-    if (!tripRequest || loadingLocations || loadingRules || !engineResult || loadingRoutes || !finalPlan) {
+    if (!tripRequest || loadingLocations || loadingRules || loadingCategories || !engineResult || loadingRoutes || !finalPlan) {
         return (
             <View style={{ padding: 20 }}>
                 <Text>Calculating best routes...</Text>

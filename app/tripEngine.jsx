@@ -443,11 +443,18 @@ export function applyTripTypeRules(dayPattern, scoredLocations) {
         }
     }
 
+    // for (const loc of scoredLocations) {
+    //     if (buckets[loc.category]) {
+    //         buckets[loc.category].push(loc);
+    //     }
+    // }
     for (const loc of scoredLocations) {
-        if (buckets[loc.category]) {
-            buckets[loc.category].push(loc);
+        const cid = loc.categoryId;
+        if (cid && buckets[cid]) {
+            buckets[cid].push(loc);
         }
     }
+
 
     Object.keys(buckets).forEach((k) => {
         buckets[k].sort((a, b) => b.score - a.score);
@@ -694,6 +701,21 @@ export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized,
         remainingHours[day] = getTripHoursForDay(tripRequest, day);
     }
 
+    const avgPlace = estimateAvgPlaceHours(scoredLocations);
+    const ppd = tripRequest.placesPerDay || {};
+    const maxPlacesPerDay = {};
+
+    for (const day of days) {
+        const userVal = ppd?.[day];
+        if (userVal !== undefined && userVal !== null && userVal !== "") {
+            maxPlacesPerDay[day] = Math.max(0, Number(userVal) || 0);
+        } else {
+            const hours = remainingHours[day] || 0;
+            maxPlacesPerDay[day] = hours > 0 ? Math.max(1, Math.floor(hours / avgPlace)) : 0;
+        }
+    }
+
+
     // مؤشرات لكل category عشان نوزّع "الأفضل" على الأيام بالتتابع
     const idx = {};
     Object.keys(categorized || {}).forEach((cat) => (idx[cat] = 0));
@@ -737,10 +759,12 @@ export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized,
             const cats = Array.isArray(rule?.categories) ? rule.categories : [];
 
             for (let k = 0; k < need; k++) {
+                const dur = Number(picked.estimatedTime) || 0;
+                if ((maxPlacesPerDay[day] || 0) && plan[day].places.length >= maxPlacesPerDay[day]) break;
+
                 const picked = pickNextFromCats(day, cats);
                 if (!picked) break;
 
-                const dur = Number(picked.estimatedTime) || 0;
                 plan[day].places.push(picked);
                 plan[day].totalHours += dur;
                 remainingHours[day] -= dur;
@@ -771,6 +795,9 @@ export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized,
 
             if (usedPlaceIds.has(loc.id)) continue;
             if (!loc.suitableDays?.includes(day)) continue;
+
+            const cap = maxPlacesPerDay[day] || 0;
+            if (cap && plan[day].places.length >= cap) continue;
 
             const rem = remainingHours[day] || 0;
             if (rem <= 0) continue;
