@@ -62,10 +62,9 @@ export default function SignUp({ style, textStyle, children }) {
         email: credintial.user.email
       });
       console.log('User account created & signed in!');
-<<<<<<< HEAD
+
       //router.push("/home");
-=======
->>>>>>> 11a19785a34010b01bb16e3ff8c4d3e8fc308756
+
       router.push("./reports/ReportsHome");
     } catch (error) {
       if (error.code === 'auth/weak-password') {

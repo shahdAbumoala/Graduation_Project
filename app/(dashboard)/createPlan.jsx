@@ -690,6 +690,13 @@ const CreatePlan = () => {
                 next[k] = rec;
                 return next;
             });
+            // اختياري: إذا دخل per-day، صفّر global
+            setTripStartTime(null);
+            setTripEndTime(null);
+            // اختياري: إذا دخل global، صفّر per-day
+            setTripDayTimes({});
+
+
         } else {
             // single-day / busy
             applyForSingle(timeTarget);
@@ -740,11 +747,52 @@ const CreatePlan = () => {
 
     // Submit handler , Verify the data. Build the payload with all the information. payload : (object) It's all the information you've gathered/collected about the trip, organized and ready to send.
     //  Submit the data to the next TripPlan page.
+    const hasGlobalTime = () => !!(tripStartTime && tripEndTime);
+
+    const hasCompletePerDayTimes = () => {
+        if (!startDate || !endDate) return false;
+
+        const days = getDateStringsBetween(startDate, endDate);
+        if (!days.length) return false;
+
+        return days.every((dayKey) => {
+            const rec = tripDayTimes?.[dayKey];
+            return !!(rec?.start && rec?.end);
+        });
+    };
+
+    const validateTimeSelection = () => {
+        const globalOk = hasGlobalTime();
+        const perDayOk = hasCompletePerDayTimes();
+
+        // لازم واحدة منهم تكون صحيحة
+        if (!globalOk && !perDayOk) {
+            Alert.alert(
+                "Missing trip time",
+                "Please select either:\n• Global daily time (start & end), OR\n• Time for each day."
+            );
+            return false;
+        }
+
+        // (اختياري لكن أنصح به) منع الاثنين معاً حتى لا يصير تضارب
+        if (globalOk && perDayOk) {
+            Alert.alert(
+                "Choose one time mode",
+                "Please use either global time OR per-day times, not both."
+            );
+            return false;
+        }
+
+        return true;
+    };
+
     const onSubmit = () => {
         if (!destination) { alert("Please choose a destination city."); return; }
         if (!startDate) { alert("Please choose a start date."); return; }
         if (!endDate) { alert("Please choose an end date."); return; }
         if (endDate < startDate) { alert("End date cannot be before start date."); return; }
+        if (!validateTimeSelection()) return;
+
 
 
         // Build tripDayTimes payload as ISO strings
@@ -1158,14 +1206,22 @@ const CreatePlan = () => {
                                     >
                                         <View style={{ flex: 1 }}>
                                             <Text>{item.name}</Text>
-                                            {item.category ? (
-                                                <Text style={{ fontSize: 12, color: "#666" }}>{item.category}</Text>
+                                            {item.categoryName ? (
+                                                // <Text style={{ fontSize: 12, color: "#666" }}>{item.categoryName}</Text>
+                                                <Text style={{ fontSize: 12, color: "#666" }}>
+                                                    {item.categoryNameAr || item.categoryName || item.categorySlug || ""}
+                                                </Text>
+
+                                            ) : item.categorySlug ? (
+                                                <Text style={{ fontSize: 12, color: "#666" }}>{item.categorySlug}</Text>
                                             ) : null}
+
                                         </View>
 
-                                        {preferredPlaces.some((p) => p.placeId === item.google_place_id) && (
+                                        {preferredPlaces.some((p) => p.placeId === (item.googlePlaceId ?? item.google_place_id)) && (
                                             <Ionicons name="checkmark" size={18} color="#5B7357" />
                                         )}
+
                                     </TouchableOpacity>
                                 ))}
 
@@ -1225,7 +1281,10 @@ const CreatePlan = () => {
                                         key={item.id}
                                         style={styles.modalRow}
                                         onPress={() => {
-                                            setTripType(item.slug);       // ✅ نخزن slug
+                                            setTripType(item.slug);
+                                            setPreferredPlaces([]);
+                                            setPlacesSearch("");
+
                                             setTripTypeModalVisible(false);
                                         }}
                                     >
