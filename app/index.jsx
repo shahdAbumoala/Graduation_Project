@@ -22,7 +22,7 @@ const Splash = () => {
         }).start();
 
         const timeout = setTimeout(() => {
-            router.replace("/login");
+            router.replace("./(dashboard)/home");
         }, 5000);
 
         return () => clearTimeout(timeout);

@@ -1,86 +1,134 @@
+// Note to Shahd, the theme and language after sign up must be by default --> light and en
 import { auth } from '../firebaseConfig';
-import { createUserWithEmailAndPassword } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+} from 'firebase/auth';
 
-import React, { useState } from "react";
-import { StyleSheet, Text, TextInput, TouchableOpacity, useColorScheme, View } from "react-native";
-import { Colors } from "../constants/Colors"
-import { Ionicons } from "@expo/vector-icons";
+import React, { useState, useEffect } from "react";
+import {
+  StyleSheet,
+  Text,
+  useColorScheme,
+  View,
+  Alert,
+} from "react-native";
+
+import { Colors } from "../constants/Colors";
 import { ButtonStyles } from "../constants/ButtonStyles";
 import ThemedView from "../components/ThemedView";
 import ThemedText from "../components/ThemedText";
 import Spacer from "../components/Spacer";
 import ThemedButton from "../components/ThemedButton";
-import { textStyles } from "../constants/textStyles"
+import { textStyles } from "../constants/textStyles";
 import ThemedTextView from "../components/ThemedTextView";
 import { useTranslation } from "react-i18next";
 import { useLanguage } from '../i18n/LanguageProvider';
 import { Link } from 'expo-router';
 import { useRouter } from "expo-router";
 
-import { useSignUp } from "../hooks/authentication/useSignUp";
+/* PASSWORD STRENGTH RULES */
+const isStrongPassword = (password) => {
+  if (password.length < 8) return false;
+  return (
+    /[a-z]/.test(password) &&
+    /[A-Z]/.test(password) &&
+    /[0-9]/.test(password) &&
+    /[^A-Za-z0-9]/.test(password)
+  );
+};
 
-
-export default function SignUp({ style, textStyle, children }) {
-  const { signUp } = useSignUp();
-
-
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmedPassword, setConfirmedPassword] = useState('');
-
-
-
+export default function SignUp() {
   const router = useRouter();
-  
-  const colorScheme = useColorScheme()
-  const theme = Colors[colorScheme] ?? Colors.light
+  const colorScheme = useColorScheme();
+  const theme = Colors[colorScheme] ?? Colors.light;
 
-  //const { lang, setAppLanguage } = useContext(LanguageContext);
-  const { lang, setAppLanguage } = useLanguage();
-  const { t } = useTranslation(); // 👈 استدعاء الترجمة
-
+  const { lang } = useLanguage();
+  const { t } = useTranslation();
 
   
-  // Handling the sign up
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmedPassword, setConfirmedPassword] = useState("");
+  const [passwordStrong, setPasswordStrong] = useState(false);
+  const [indicatorColor, setIndicatorColor] = useState("idle");
+
+  /* INDICATOR COLORS */
+  const colors = {
+    idle: "#E0E0E0",
+    weak: "red",
+    strong: "#2ECC71",
+  };
+
+  /* PASSWORD HANDLING */
+  useEffect(() => {
+    if (password.length === 0) {
+      setIndicatorColor("idle");
+      setPasswordStrong(false);
+      return;
+    }
+
+    if (isStrongPassword(password)) {
+      setIndicatorColor("strong");
+      setPasswordStrong(true);
+    } else {
+      setIndicatorColor("weak");
+      setPasswordStrong(false);
+    }
+  }, [password]);
+
+  /* SIGN UP */
   const handleSignUp = async () => {
-    // check if one of the fields is empty
-    if (!name || !email || !password || ! confirmedPassword)
-    {
-      alert("Fill all requiered fields please");
+    if (!name || !email || !password || !confirmedPassword) {
+      Alert.alert("Error", "Fill all required fields");
       return;
     }
-    // check if the confirmedPassword matches the password
+    if (!passwordStrong) {
+      Alert.alert("Error", "Choose strong password");
+      return;
+    }
     if (password !== confirmedPassword) {
-      alert("Passwords do not match");
+      Alert.alert("Error", "The confirmed password does not match the password");
       return;
     }
+
     try {
-      const credintial = await createUserWithEmailAndPassword(auth, email, password);
-      await signUp({
-        firebase_uid: credintial.user.uid,
-        name,
-        email: credintial.user.email
+      const credential = await createUserWithEmailAndPassword(auth, email, password);
+      await sendEmailVerification(credential.user);
+
+      router.push({
+        pathname: "/verify-email",
+        params: { name, email },
       });
-      console.log('User account created & signed in!');
-      router.push("./reports/ReportsHome");
+
     } catch (error) {
-      if (error.code === 'auth/weak-password') {
-        alert('The password is too weak');
-      } else if (error.code === 'auth/email-already-in-use') {
-        alert('That email is already in use');
-      } else {
-        alert(error.message);
+      switch (error.code) {
+        case "auth/email-already-in-use":
+          Alert.alert("Error", "The email is in use");
+          break;
+        case "auth/invalid-email":
+          Alert.alert("Error", "Please enter a valid email");
+          break;
+        default:
+          Alert.alert("Error", "Something went wrong. Please try again.");
+          console.log(error);
       }
     }
   };
 
-
-
+  /* UI */
   return (
     <ThemedView>
-      <ThemedText style={[textStyles.title, { color: theme.title }]}>{t("signup_title")}</ThemedText>
-      <ThemedText style={[textStyles.subtitle, { color: theme.subtitle }]}>{t("signup_subtitle")}</ThemedText>
+
+      <ThemedText style={[textStyles.title, { color: theme.title }]}>
+        {t("signup_title")}
+      </ThemedText>
+
+      <ThemedText style={[textStyles.subtitle, { color: theme.subtitle }]}>
+        {t("signup_subtitle")}
+      </ThemedText>
+
       <Spacer />
 
       {/* Name */}
@@ -100,16 +148,29 @@ export default function SignUp({ style, textStyle, children }) {
         keyboardType="email-address"
       />
 
-      {/* Password */}
-      <ThemedTextView
-        label={t("password")}
-        placeholder={t("enter_password")}
-        value={password}
-        onChangeText={setPassword}
-        type="password"
-      />
+      {/* Password (WITH indicator) */}
+      <View style={styles.passwordRow}>
+        <View style={styles.inputWrapper}>
+          <ThemedTextView
+            label={t("password")}
+            placeholder={t("enter_password")}
+            value={password}
+            onChangeText={setPassword}
+            type="password"
+          />
+        </View>
 
-      {/* Confirm Password */}
+        <View style={styles.indicatorWrapper}>
+          <View
+            style={[
+              styles.circle,
+              { borderColor: colors[indicatorColor] },
+            ]}
+          />
+        </View>
+      </View>
+
+      {/* Confirm Password (NO indicator) */}
       <ThemedTextView
         placeholder={t("enter_password_again")}
         value={confirmedPassword}
@@ -117,89 +178,63 @@ export default function SignUp({ style, textStyle, children }) {
         type="confirmPassword"
       />
 
-      {/* Terms */}
-      <View style={styles.termsContainer}>
-        <Link href="/login" style={styles.link}><ThemedText style={{ color: "#777" }}>{t("terms")}</ThemedText></Link>
-        <Ionicons name="open-outline" size={16} color="#777" />
-      </View>
-
-
-      {/* Create Account Button */}
+      {/* Create Account */}
       <ThemedButton style={[ButtonStyles.primary]} onPress={handleSignUp}>
         <Text>{t("create_account")}</Text>
       </ThemedButton>
 
-
-      {/* Already have account */}
-      <View style={[styles.row, {
-        flexDirection: lang === "ar" ? "row-reverse" : "row",
-        alignItems: "center",
-        justifyContent: "center",
-      }]}>
-        <ThemedText style={{ color: theme.linktext, marginRight: lang === "ar" ? 0 : 5, marginLeft: lang === "ar" ? 5 : 0 }}>{t("already_have_account")}</ThemedText>
-
-        <Link href="/login"><ThemedText style={{ color: theme.title }}>{t("login")}</ThemedText></Link>
+      {/* Login */}
+      <View
+        style={[
+          styles.row,
+          { flexDirection: lang === "ar" ? "row-reverse" : "row" },
+        ]}
+      >
+        <ThemedText style={{ color: theme.linktext }}>
+          {t("already_have_account")}
+        </ThemedText>
+        <Link href="/login">
+          <ThemedText style={{ color: theme.title }}> {t("login")}</ThemedText>
+        </Link>
       </View>
+
     </ThemedView>
   );
 }
 
+/* STYLES */
 const styles = StyleSheet.create({
-
-  input: {
-    borderWidth: 1,
-    borderColor: "#ddd",
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 10,
-    fontSize: 14,
-  },
-
-
-  eyeIcon: {
-    paddingHorizontal: 10,
-  },
-  termsContainer: {
+  passwordRow: {
     flexDirection: "row",
-    justifyContent: "center",
     alignItems: "center",
-    marginVertical: 5,
-  },
-  termsText: {
-    color: "#777",
-    marginRight: 4,
-  },
-  button: {
-    backgroundColor: "#5E7550", // force button background to green
-  },
-  buttonText: {
-    color: "#ffffffff", // force button text to white
-    fontWeight: "bold",
-    fontSize: 16,
-  },
-  loginText: {
-    textAlign: "center",
-    marginTop: 15,
-    color: "#555",
-  },
-  loginLink: {
-    color: "#4F6F46",
-    fontWeight: "bold",
   },
 
+  inputWrapper: {
+    flex: 1,
+  },
+
+  indicatorWrapper: {
+    width: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  circle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 3,
+  },
 
   link: {
-    textAlign: 'center',
+    textAlign: "center",
     marginVertical: 7,
   },
 
   row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
+    width: "100%",
     marginTop: 20,
+    justifyContent: "center",
+    alignItems: "center",
   },
-
 });

@@ -18,6 +18,8 @@
     "expo": "~54.0.8",
     "expo-auth-session": "^7.0.8",
     "expo-constants": "~18.0.9",
+    "expo-image-manipulator": "~14.0.8",
+    "expo-image-picker": "~17.0.10",
     "expo-linking": "~8.0.1",
     "expo-localization": "~17.0.7",
     "expo-location": "~19.0.7",

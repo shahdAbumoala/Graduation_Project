@@ -7,27 +7,23 @@ export const useLogin = () => {
 
   const login = useCallback(async ({ firebase_uid }) => {
     try {
-      setError(null);
-
       const res = await fetch(`${API_URL}/authentication/login`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          firebase_uid,
-        }),
+        body: JSON.stringify({ firebase_uid }),
       });
 
       const json = await res.json();
-
       if (!res.ok) {
-        throw new Error(json.message || "Login failed");
+        throw new Error(json.message);
       }
       setData(json);
       return json;
 
     } catch (err) {
+      console.error("Login hook error:", err.message);
       setError(err.message);
       throw err;
     }

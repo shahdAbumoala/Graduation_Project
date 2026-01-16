@@ -7,8 +7,6 @@ export const useSignUp = () => {
 
   const signUp = useCallback(async ({ firebase_uid, name, email }) => {
     try {
-      setError(null);
-
       const res = await fetch(`${API_URL}/authentication/signup`, {
         method: "POST",
         headers: {
@@ -22,13 +20,14 @@ export const useSignUp = () => {
       });
 
       const json = await res.json();
-
       if (!res.ok) {
-        throw new Error(json.message || "Signup failed");
+        throw new Error(json.message);
       }
       setData(json);
       return json;
+
     } catch (err) {
+      console.error("Sign up hook error:", err.message);
       setError(err.message);
       throw err;
     }
