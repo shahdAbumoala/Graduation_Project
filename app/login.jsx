@@ -35,24 +35,25 @@ export default function Login({ style, textStyle }) {
 
   /* EMAIL & PASSWORD LOGIN */
   const handleLogin = async () => {
-    if (!email || !password) {
-      Alert.alert("Error", "Fill all required fields");
-      return;
-    }
+  if (!email || !password) {
+    Alert.alert("Error", "Fill all required fields");
+    return;
+  }
 
-    try {
-      await signInWithEmailAndPassword(auth, email, password);
-      // AuthContext will restore user automatically
-      router.replace("/home");
-    } catch (error) {
-      if (error.code === "auth/user-not-found" || error.code === "auth/wrong-password") {
-        Alert.alert("Error", "Invalid email or password");
-      } else {
-        Alert.alert("Error", "Something went wrong. Please try again.");
-        console.log(error);
-      }
-    }
-  };
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+
+    // AuthContext will restore user automatically
+    router.replace("/home");
+  } catch (error) {
+    if (error.code === "auth/invalid-credential") {
+    Alert.alert("Error", "Invalid email or password");
+    return;
+  }
+  Alert.alert("Error", "Something went wrong, try again later");
+}
+};
+
 
   /* GOOGLE LOGIN */
   const [request, response, promptAsync] =
