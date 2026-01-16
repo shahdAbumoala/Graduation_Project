@@ -40,12 +40,13 @@ const isStrongPassword = (password) => {
 
 export default function SignUp() {
   const router = useRouter();
-  const colorScheme = useColorScheme();
-  const theme = Colors[colorScheme] ?? Colors.light;
 
-  const { lang } = useLanguage();
-  const { t } = useTranslation();
+  const colorScheme = useColorScheme()
+  const theme = Colors[colorScheme] ?? Colors.light
 
+  //const { lang, setAppLanguage } = useContext(LanguageContext);
+  const { lang, setAppLanguage } = useLanguage();
+  const { t } = useTranslation(); // 👈 استدعاء الترجمة
   
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -78,14 +79,12 @@ export default function SignUp() {
     }
   }, [password]);
 
-  /* SIGN UP */
+
+  // Handling the sign up
   const handleSignUp = async () => {
+    // check if one of the fields is empty
     if (!name || !email || !password || !confirmedPassword) {
-      Alert.alert("Error", "Fill all required fields");
-      return;
-    }
-    if (!passwordStrong) {
-      Alert.alert("Error", "Choose strong password");
+      alert("Fill all requiered fields please");
       return;
     }
     if (password !== confirmedPassword) {
@@ -102,6 +101,8 @@ export default function SignUp() {
         params: { name, email },
       });
 
+      console.log('User account created & signed in!');
+      router.push("/home");
     } catch (error) {
       switch (error.code) {
         case "auth/email-already-in-use":
