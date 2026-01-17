@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import { View, Text, ScrollView, StyleSheet } from "react-native";
-import PieChartCard from "../../components/PieChartCard";
-import { useSurveyReports } from "../../hooks/reports/useSurveyReports";
+import PieChartCard from "../../../components/PieChartCard";
+import { useSurveyReports } from "../../../hooks/reports/useSurveyReports";
 
 export default function SurveyRelatedReport() {
   // Note: Lines from 8 to 12 give us the needed data

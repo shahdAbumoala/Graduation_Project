@@ -11,10 +11,28 @@ export const useSystemGrowth = () => {
   const fetchSystemGrowth = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${API_URL}/reports/growth`);
+
+      const res = await fetch(`${API_URL}/reports/growthReport`);
       const json = await res.json();
 
-      setGrowthData(json.growth);
+      /**
+       * Normalize growth data
+       * Ensures:
+       * - unique keys
+       * - readable labels
+       * - safe for charts & lists
+       */
+      const normalizedGrowth = json.growth.map((item, index) => ({
+        ...item,
+        id: item.year && item.month
+          ? `${item.year}-${item.month}`
+          : `${item.label}-${index}`, // fallback safety
+        label: item.year && item.monthName
+          ? `${item.monthName} ${item.year}`
+          : item.label
+      }));
+
+      setGrowthData(normalizedGrowth);
       setTotalUsers(json.totalUsers);
       setLastYearUsers(json.lastYearUsers);
       setLastMonthUsers(json.lastMonthUsers);

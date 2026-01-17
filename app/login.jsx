@@ -1,12 +1,19 @@
-import { auth } from '../firebaseConfig';
+import { auth } from "../firebaseConfig";
 import {
   signInWithEmailAndPassword,
   GoogleAuthProvider,
   signInWithCredential,
-} from 'firebase/auth';
-import * as Google from 'expo-auth-session/providers/google';
-import { makeRedirectUri } from 'expo-auth-session';
-import { StyleSheet, Text, View, useColorScheme, TouchableOpacity, Alert } from 'react-native';
+} from "firebase/auth";
+import * as Google from "expo-auth-session/providers/google";
+import { makeRedirectUri } from "expo-auth-session";
+import {
+  StyleSheet,
+  Text,
+  View,
+  useColorScheme,
+  TouchableOpacity,
+  Alert,
+} from "react-native";
 import React, { useState, useEffect } from "react";
 import { Colors } from "../constants/Colors";
 import { textStyles } from "../constants/textStyles";
@@ -16,16 +23,14 @@ import Spacer from "../components/Spacer";
 import ThemedButton from "../components/ThemedButton";
 import ThemedTextView from "../components/ThemedTextView";
 import { ButtonStyles } from "../constants/ButtonStyles";
-import { useLanguage } from '../i18n/LanguageProvider';
+import { useLanguage } from "../i18n/LanguageProvider";
 import { useTranslation } from "react-i18next";
-import { Link, useRouter } from 'expo-router';
+import { Link } from "expo-router";
 
-export default function Login({ style, textStyle }) {
+export default function Login() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-
-  const router = useRouter();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const googleButtonBorder = theme.googleButton;
@@ -33,29 +38,27 @@ export default function Login({ style, textStyle }) {
   const { lang } = useLanguage();
   const { t } = useTranslation();
 
-  /* EMAIL & PASSWORD LOGIN */
+  /* ================= EMAIL LOGIN ================= */
   const handleLogin = async () => {
-  if (!email || !password) {
-    Alert.alert("Error", "Fill all required fields");
-    return;
-  }
+    if (!email || !password) {
+      Alert.alert("Error", "Fill all required fields");
+      return;
+    }
 
-  try {
-    await signInWithEmailAndPassword(auth, email, password);
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      // ✅ NO REDIRECT HERE
+      // AuthContext handles everything
+    } catch (error) {
+      if (error.code === "auth/invalid-credential") {
+        Alert.alert("Error", "Invalid email or password");
+        return;
+      }
+      Alert.alert("Error", "Something went wrong, try again later");
+    }
+  };
 
-    // AuthContext will restore user automatically
-    router.replace("/home");
-  } catch (error) {
-    if (error.code === "auth/invalid-credential") {
-    Alert.alert("Error", "Invalid email or password");
-    return;
-  }
-  Alert.alert("Error", "Something went wrong, try again later");
-}
-};
-
-
-  /* GOOGLE LOGIN */
+  /* ================= GOOGLE LOGIN ================= */
   const [request, response, promptAsync] =
     Google.useIdTokenAuthRequest({
       clientId:
@@ -71,11 +74,8 @@ export default function Login({ style, textStyle }) {
         const { id_token } = response.params;
         const credential = GoogleAuthProvider.credential(id_token);
         await signInWithCredential(auth, credential);
-
-        // AuthContext will restore user automatically
-        router.replace("/home");
+        // ✅ AuthContext will redirect
       } catch (err) {
-        console.error("Error signing in with Google:", err);
         Alert.alert("Error", "Error signing in with Google");
       }
     };
@@ -83,11 +83,9 @@ export default function Login({ style, textStyle }) {
     handleGoogleLogin();
   }, [response]);
 
-
-  /* UI */
+  /* ================= UI ================= */
   return (
     <ThemedView showLogo={true}>
-
       <ThemedText style={[textStyles.title, { color: theme.title }]}>
         {t("login")}
       </ThemedText>
@@ -110,7 +108,7 @@ export default function Login({ style, textStyle }) {
         type="password"
       />
 
-      <ThemedButton style={[ButtonStyles.primary]} onPress={handleLogin}>
+      <ThemedButton style={ButtonStyles.primary} onPress={handleLogin}>
         <Text>{t("login")}</Text>
       </ThemedButton>
 
@@ -127,36 +125,33 @@ export default function Login({ style, textStyle }) {
         <View style={styles.divider} />
       </View>
 
-      {/* Google Login */}
+      {/* Google */}
       <TouchableOpacity
-        style={[styles.googleButton, { borderColor: googleButtonBorder }, style]}
+        style={[styles.googleButton, { borderColor: googleButtonBorder }]}
         onPress={() => promptAsync()}
       >
         <ThemedText
-          style={[styles.googleButtonText, { color: googleButtonBorder }, textStyle]}
+          style={[styles.googleButtonText, { color: googleButtonBorder }]}
         >
           {t("login_google")}
         </ThemedText>
       </TouchableOpacity>
 
-      {/* Create Account */}
+      {/* Sign up */}
       <View
         style={[
           styles.row,
           { flexDirection: lang === "ar" ? "row-reverse" : "row" },
         ]}
       >
-        <ThemedText style={{ color: theme.linktext }}>
-          {t("or")}
-        </ThemedText>
-
+        <ThemedText style={{ color: theme.linktext }}>{t("or")}</ThemedText>
         <Link href="/sign_up">
           <ThemedText style={{ color: theme.linktext }}>
-            {" "} {t("create_account")}
+            {" "}
+            {t("create_account")}
           </ThemedText>
         </Link>
       </View>
-
     </ThemedView>
   );
 }
@@ -164,38 +159,38 @@ export default function Login({ style, textStyle }) {
 /* ================= STYLES ================= */
 const styles = StyleSheet.create({
   link: {
-    textAlign: 'right',
+    textAlign: "right",
     marginVertical: 15,
   },
   dividerContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginVertical: 5,
   },
   divider: {
     flex: 1,
     height: 1,
-    backgroundColor: '#ccc',
+    backgroundColor: "#ccc",
   },
   orText: {
     marginHorizontal: 10,
-    color: '#777',
+    color: "#777",
   },
   googleButton: {
     borderWidth: 1,
     borderRadius: 10,
     paddingVertical: 12,
     marginTop: 20,
-    alignItems: 'center',
+    alignItems: "center",
   },
   googleButtonText: {
     fontSize: 14,
   },
   row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    width: "100%",
     marginTop: 20,
   },
 });

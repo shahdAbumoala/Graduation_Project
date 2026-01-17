@@ -6,7 +6,7 @@ export const useUsersActivity = () => {
 
   const fetchUsersActivity = useCallback(async () => {
     try {
-      const res = await fetch(`${API_URL}/reports/activity`);
+      const res = await fetch(`${API_URL}/reports/activityReport`);
       const json = await res.json();
       setActivityData(json);
     } catch (err) {

@@ -1,10 +1,8 @@
 import React from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text, StyleSheet, Dimensions } from "react-native";
 import Svg, { Path, Line, Text as SvgText } from "react-native-svg";
 
 export default function AreaChartCard({ title, data }) {
-
-  /* ===== SAFETY GUARD ===== */
   if (!data || data.length < 2) {
     return (
       <View style={styles.card}>
@@ -14,16 +12,15 @@ export default function AreaChartCard({ title, data }) {
     );
   }
 
-  const chartWidth = 320;
+  const screenWidth = Dimensions.get("window").width;
+  const chartWidth = screenWidth - 32; // responsive
   const chartHeight = 200;
   const padding = 30;
 
-  /* ===== SAFE NUMERIC VALUES ===== */
   const values = data.map(d => Number(d.value));
   const max = Math.max(...values);
   const stepX = (chartWidth - padding * 2) / (data.length - 1);
 
-  /* ===== LINE PATH ===== */
   const linePath = data
     .map((d, i) => {
       const x = padding + i * stepX;
@@ -31,7 +28,6 @@ export default function AreaChartCard({ title, data }) {
         chartHeight -
         padding -
         (values[i] / max) * (chartHeight - padding * 2);
-
       return `${i === 0 ? "M" : "L"} ${x} ${y}`;
     })
     .join(" ");
@@ -41,10 +37,9 @@ export default function AreaChartCard({ title, data }) {
       <Text style={styles.title}>{title}</Text>
 
       <Svg width={chartWidth} height={chartHeight}>
-        {/* GRID */}
         {[0, 1, 2, 3, 4].map(i => (
           <Line
-            key={i}
+            key={`grid-${i}`}
             x1={padding}
             y1={padding + (i * (chartHeight - padding * 2)) / 4}
             x2={chartWidth - padding}
@@ -54,7 +49,6 @@ export default function AreaChartCard({ title, data }) {
           />
         ))}
 
-        {/* AREA */}
         <Path
           d={`${linePath} L ${chartWidth - padding} ${
             chartHeight - padding
@@ -62,7 +56,6 @@ export default function AreaChartCard({ title, data }) {
           fill="#93C5FD"
         />
 
-        {/* LINE */}
         <Path
           d={linePath}
           fill="none"
@@ -70,10 +63,9 @@ export default function AreaChartCard({ title, data }) {
           strokeWidth={2}
         />
 
-        {/* X-AXIS LABELS */}
         {data.map((d, i) => (
           <SvgText
-            key={d.label}
+            key={d.id ?? `label-${i}`}
             x={padding + i * stepX}
             y={chartHeight - 8}
             fontSize="10"

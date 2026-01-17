@@ -6,7 +6,7 @@ export const useSurveyReports = () => {
 
   const fetchSurveyReports = useCallback(async () => {
     try {
-      const res = await fetch(`${API_URL}/reports/survey`);
+      const res = await fetch(`${API_URL}/reports/surveyReport`);
       const json = await res.json();
       setData(json);
     } catch (err) {
