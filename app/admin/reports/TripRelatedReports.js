@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import { View, Text, ScrollView, StyleSheet } from "react-native";
-import PieChartCard from "../../components/PieChartCard";
-import { useTripReports } from "../../hooks/reports/useTripReports";
+import PieChartCard from "../../../components/PieChartCard";
+import { useTripReports } from "../../../hooks/reports/useTripReports";
 
 const COLORS = [
   "#4F7CAC",
@@ -29,9 +29,10 @@ export default function TripRelatedReport() {
     );
   }
 
+  // ✅ CORRECT SHAPES
   const travelerTypes = data.travelerTypes || {};
-  const destinations = data.destinations || {};
-  const tripTypes = data.tripTypes || {};
+  const destinations = data.destinations || [];
+  const tripTypes = data.tripTypes || [];
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={{ paddingBottom: 30 }}>
@@ -40,11 +41,11 @@ export default function TripRelatedReport() {
       <View style={styles.statsRow}>
         <SummaryCard
           title="Trip Types"
-          value={Object.keys(tripTypes).length}
+          value={tripTypes.length}
         />
         <SummaryCard
           title="Destinations"
-          value={Object.keys(destinations).length}
+          value={destinations.length}
         />
         <SummaryCard
           title="Member Types"
@@ -52,7 +53,7 @@ export default function TripRelatedReport() {
         />
       </View>
 
-      {/* TRAVELER TYPES */}
+      {/* TRAVELER TYPES (OBJECT → entries) */}
       {Object.keys(travelerTypes).length > 0 && (
         <PieChartCard
           title="Member Types"
@@ -65,26 +66,26 @@ export default function TripRelatedReport() {
         />
       )}
 
-      {/* DESTINATIONS */}
-      {Object.keys(destinations).length > 0 && (
+      {/* DESTINATIONS (ARRAY → map) */}
+      {destinations.length > 0 && (
         <PieChartCard
           title="Destinations"
-          data={Object.entries(destinations).map(([k, v], i) => ({
-            label: k,
-            value: Number(v),
+          data={destinations.map((d, i) => ({
+            label: d.label,
+            value: Number(d.value),
             color: COLORS[i % COLORS.length],
             icon: "location"
           }))}
         />
       )}
 
-      {/* TRIP TYPES */}
-      {Object.keys(tripTypes).length > 0 && (
+      {/* TRIP TYPES (ARRAY → map) */}
+      {tripTypes.length > 0 && (
         <PieChartCard
           title="Trip Types"
-          data={Object.entries(tripTypes).map(([k, v], i) => ({
-            label: k,
-            value: Number(v),
+          data={tripTypes.map((t, i) => ({
+            label: t.label,
+            value: Number(t.value),
             color: COLORS[i % COLORS.length],
             icon: "briefcase"
           }))}
@@ -105,7 +106,7 @@ function SummaryCard({ title, value }) {
   );
 }
 
-// styles
+// styles (UNCHANGED)
 const styles = StyleSheet.create({
   page: {
     flex: 1,
@@ -148,3 +149,4 @@ const styles = StyleSheet.create({
     fontSize: 16
   }
 });
+

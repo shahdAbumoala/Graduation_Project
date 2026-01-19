@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import { View, Text, ScrollView, StyleSheet } from "react-native";
-import AreaChartCard from "../../components/AreaChartCard";
-import { useUsersActivity } from "../../hooks/reports/useUsersActivity";
+import AreaChartCard from "../../../components/AreaChartCard";
+import { useUsersActivity } from "../../../hooks/reports/useUsersActivity";
 
 
 function withMonthlyChange(data) {

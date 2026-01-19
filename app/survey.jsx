@@ -2,186 +2,388 @@ import React, { useState } from "react";
 import {
   View,
   Text,
-  StyleSheet,
+  ScrollView,
   TouchableOpacity,
-  ScrollView
+  StyleSheet,
+  Image,
+  StatusBar,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 
-export default function TripSurveyScreen() {
-  const [completed, setCompleted] = useState(null); // "yes" | "no"
+import { useProblemTypes } from "../hooks/useProblemTypes";
+
+/* ================= MOCK LOCATIONS (from trip plan later) ================= */
+
+const tripLocations = [
+  {
+    id: "1",
+    name: "Yasser Arafat Museum",
+    duration: "9:00 – 11:00",
+    image: "https://images.unsplash.com/photo-1580587771525-78b9dba3b914",
+  },
+  {
+    id: "2",
+    name: "Al-Manara Square",
+    duration: "11:00 – 13:00",
+    image: "https://images.unsplash.com/photo-1528909514045-2fa4ac7a08ba",
+  },
+  {
+    id: "3",
+    name: "Ramallah Old City",
+    duration: "13:00 – 15:00",
+    image: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee",
+  },
+];
+
+/* ================= MAIN ================= */
+
+export default function TripSurvey() {
+  const router = useRouter();
+
+  /* ===== State ===== */
+  const [tripCompleted, setTripCompleted] = useState(null);
   const [selectedProblems, setSelectedProblems] = useState([]);
+  const [locationRatings, setLocationRatings] = useState({});
+  const [publishTrip, setPublishTrip] = useState(false);
 
-  // later comes from system_settings.problem_types
-  const problems = ["Heavy Traffic", "Bad Weather"];
+  /* ===== Problems from DB ===== */
+  const { data: problemOptions, loading } = useProblemTypes();
 
-  const toggleProblem = (problem) => {
+  /* ===== Helpers ===== */
+
+  const toggleProblem = (id) => {
     setSelectedProblems((prev) =>
-      prev.includes(problem)
-        ? prev.filter(p => p !== problem)
-        : [...prev, problem]
+      prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]
     );
   };
 
+  const rateLocation = (id, rating) => {
+    setLocationRatings((prev) => ({
+      ...prev,
+      [id]: rating,
+    }));
+  };
+
+  /* ===== Submit rule: at least ONE answer ===== */
+  const canSubmit =
+    tripCompleted !== null ||
+    selectedProblems.length > 0 ||
+    Object.keys(locationRatings).length > 0 ||
+    publishTrip === true;
+
+  const handleSubmit = () => {
+    const surveyData = {
+      tripCompleted,
+      problems: selectedProblems,
+      locationRatings,
+      publishTrip,
+    };
+
+    console.log("Survey Data:", surveyData);
+
+    // TODO: send to backend
+    router.replace("/profile");
+  };
+
   return (
-    <ScrollView style={styles.container}>
-      
+    <View style={styles.container}>
+      {/* ===== STATUS BAR ===== */}
+      <StatusBar barStyle="light-content" backgroundColor="#4A6741" />
+
       {/* ===== HEADER ===== */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Trip Survey</Text>
       </View>
 
-      {/* ===== QUESTION 1 ===== */}
-      <Text style={styles.question}>Did you complete your trip plan?</Text>
+      {/* ===== CONTENT ===== */}
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* ---- Trip Completion ---- */}
+        <Text style={styles.sectionTitle}>
+          Did you finish your trip plan?
+        </Text>
 
-      <SurveyOption
-        label="Yes, I completed it"
-        icon="checkmark-circle"
-        color="#16A34A"
-        active={completed === "yes"}
-        onPress={() => setCompleted("yes")}
-      />
+        <OptionCard
+          label="Yes, I completed it"
+          active={tripCompleted === true}
+          icon="checkmark-circle-outline"
+          onPress={() => setTripCompleted(true)}
+        />
 
-      <SurveyOption
-        label="No, I didn't"
-        icon="close-circle"
-        color="#EF4444"
-        active={completed === "no"}
-        onPress={() => setCompleted("no")}
-      />
+        <OptionCard
+          label="No, I didn't"
+          active={tripCompleted === false}
+          icon="close-circle-outline"
+          onPress={() => setTripCompleted(false)}
+        />
 
-      {/* ===== QUESTION 2 (ONLY IF NOT COMPLETED) ===== */}
-      {completed === "no" && (
-        <>
-          <Text style={styles.question}>What problems did you face?</Text>
+        <Divider />
 
-          {problems.map(problem => (
-            <CheckboxItem
-              key={problem}
-              label={problem}
-              checked={selectedProblems.includes(problem)}
-              onPress={() => toggleProblem(problem)}
+        {/* ---- Problems ---- */}
+        <Text style={styles.sectionTitle}>Check the faced problems</Text>
+
+        {loading && <Text style={styles.loadingText}>Loading problems…</Text>}
+
+        {!loading &&
+          problemOptions.map((p) => (
+            <CheckboxRow
+              key={p.id}
+              label={p.label}
+              checked={selectedProblems.includes(p.id)}
+              onPress={() => toggleProblem(p.id)}
             />
           ))}
-        </>
-      )}
 
-      {/* ===== SUBMIT ===== */}
-      <TouchableOpacity style={styles.submitBtn}>
-        <Text style={styles.submitText}>Submit Survey</Text>
-      </TouchableOpacity>
-    </ScrollView>
+        <Divider />
+
+        {/* ---- Locations ---- */}
+        <Text style={styles.sectionTitle}>Rate Your Trip Locations</Text>
+
+        {tripLocations.map((loc, index) => (
+          <View key={loc.id} style={styles.locationCard}>
+            <Image source={{ uri: loc.image }} style={styles.locationImage} />
+
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{index + 1}</Text>
+            </View>
+
+            <View style={styles.locationContent}>
+              <Text style={styles.locationName}>{loc.name}</Text>
+
+              <View style={styles.timeRow}>
+                <Ionicons name="time-outline" size={16} color="#6B7280" />
+                <Text style={styles.timeText}>{loc.duration}</Text>
+              </View>
+
+              <View style={styles.rateRow}>
+                <Text style={styles.rateLabel}>Rate:</Text>
+                <View style={styles.starsRow}>
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <TouchableOpacity
+                      key={star}
+                      onPress={() => rateLocation(loc.id, star)}
+                    >
+                      <Ionicons
+                        name={
+                          (locationRatings[loc.id] || 0) >= star
+                            ? "star"
+                            : "star-outline"
+                        }
+                        size={26}
+                        color="#D1D5DB"
+                      />
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            </View>
+          </View>
+        ))}
+
+        <Divider />
+
+        {/* ---- Trip Visibility ---- */}
+        <Text style={styles.sectionTitle}>Trip Visibility</Text>
+
+        <CheckboxRow
+          label="Do you want to publish your trip?"
+          checked={publishTrip}
+          onPress={() => setPublishTrip(!publishTrip)}
+        />
+
+        <View style={{ height: 140 }} />
+      </ScrollView>
+
+      {/* ===== FOOTER ===== */}
+      <View style={styles.footer}>
+        <TouchableOpacity
+          style={styles.cancelBtn}
+          onPress={() => router.replace("/profile")}
+        >
+          <Text style={styles.footerText}>Cancel</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.submitBtn, !canSubmit && styles.disabled]}
+          disabled={!canSubmit}
+          onPress={handleSubmit}
+        >
+          <Text style={styles.submitText}>Submit</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }
 
 /* ================= COMPONENTS ================= */
 
-function SurveyOption({ label, icon, color, active, onPress }) {
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      style={[
-        styles.optionCard,
-        active && { borderColor: color, backgroundColor: `${color}10` }
-      ]}
-    >
-      <Ionicons name={icon} size={28} color={color} />
-      <Text style={styles.optionText}>{label}</Text>
-    </TouchableOpacity>
-  );
-}
+const OptionCard = ({ label, active, icon, onPress }) => (
+  <TouchableOpacity
+    style={[styles.optionCard, active && styles.activeCard]}
+    onPress={onPress}
+  >
+    <Ionicons
+      name={icon}
+      size={26}
+      color={active ? "#5F7F73" : "#9CA3AF"}
+    />
+    <Text style={styles.optionText}>{label}</Text>
+  </TouchableOpacity>
+);
 
-function CheckboxItem({ label, checked, onPress }) {
-  return (
-    <TouchableOpacity
-      style={[
-        styles.checkboxCard,
-        checked && styles.checkboxActive
-      ]}
-      onPress={onPress}
-    >
-      <Ionicons
-        name={checked ? "checkbox" : "square-outline"}
-        size={22}
-        color={checked ? "#2563EB" : "#6B7280"}
-      />
-      <Text style={styles.checkboxText}>{label}</Text>
-    </TouchableOpacity>
-  );
-}
+const CheckboxRow = ({ label, checked, onPress }) => (
+  <TouchableOpacity
+    style={[styles.checkboxRow, checked && styles.activeCard]}
+    onPress={onPress}
+  >
+    <View style={styles.checkbox}>
+      {checked && <Ionicons name="checkmark" size={14} color="#FFF" />}
+    </View>
+    <Text style={styles.checkboxText}>{label}</Text>
+  </TouchableOpacity>
+);
+
+const Divider = () => <View style={styles.divider} />;
 
 /* ================= STYLES ================= */
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F6F7FB"
-  },
+  container: { flex: 1, backgroundColor: "#F9FAFB" },
 
   header: {
-    backgroundColor: "#1D4ED8",
-    padding: 18
+    backgroundColor: "#5F7F73",
+    paddingTop: Platform.OS === "ios" ? 60 : StatusBar.currentHeight,
+    paddingBottom: 30,
+    paddingHorizontal: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
   },
-  headerTitle: {
-    color: "#fff",
-    fontSize: 20,
-    fontWeight: "800"
-  },
+  headerTitle: { color: "#FFF", fontSize: 24, fontWeight: "700" },
 
-  question: {
+  content: { padding: 30 },
+
+  sectionTitle: {
     fontSize: 18,
     fontWeight: "700",
-    margin: 16
+    marginBottom: 12,
+  },
+
+  loadingText: {
+    color: "#6B7280",
+    marginBottom: 10,
   },
 
   optionCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#fff",
-    padding: 16,
-    marginHorizontal: 16,
-    marginBottom: 12,
-    borderRadius: 14,
+    gap: 12,
+    padding: 18,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#E5E7EB"
+    borderColor: "#E5E7EB",
+    backgroundColor: "#FFF",
+    marginBottom: 12,
   },
-  optionText: {
-    marginLeft: 12,
-    fontSize: 16,
-    fontWeight: "600"
+  activeCard: {
+    borderColor: "#5F7F73",
+    backgroundColor: "#F1F5F3",
   },
+  optionText: { fontSize: 16 },
 
-  checkboxCard: {
+  checkboxRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#fff",
-    padding: 14,
-    marginHorizontal: 16,
-    marginBottom: 10,
-    borderRadius: 12,
+    gap: 12,
+    padding: 18,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#E5E7EB"
+    borderColor: "#E5E7EB",
+    backgroundColor: "#FFF",
+    marginBottom: 10,
   },
-  checkboxActive: {
-    borderColor: "#2563EB",
-    backgroundColor: "#EFF6FF"
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 4,
+    backgroundColor: "#111827",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  checkboxText: {
-    marginLeft: 12,
-    fontSize: 15,
-    fontWeight: "500"
+  checkboxText: { fontSize: 16 },
+
+  divider: {
+    height: 1,
+    backgroundColor: "#E5E7EB",
+    marginVertical: 20,
   },
 
-  submitBtn: {
-    backgroundColor: "#16A34A",
-    margin: 20,
-    padding: 16,
-    borderRadius: 14,
-    alignItems: "center"
+  locationCard: {
+    backgroundColor: "#FFF",
+    borderRadius: 20,
+    marginBottom: 16,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
   },
-  submitText: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "800"
-  }
+  locationImage: {
+    width: "100%",
+    height: 140,
+  },
+  badge: {
+    position: "absolute",
+    top: 12,
+    left: 12,
+    backgroundColor: "#5F7F73",
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeText: { color: "#FFF", fontWeight: "700" },
+
+  locationContent: { padding: 16 },
+  locationName: { fontSize: 16, fontWeight: "700", marginBottom: 6 },
+
+  timeRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  timeText: { color: "#6B7280" },
+
+  rateRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 10 },
+  rateLabel: { fontWeight: "600" },
+  starsRow: { flexDirection: "row", gap: 4 },
+
+  footer: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    gap: 12,
+    padding: 16,
+    backgroundColor: "#FFF",
+    borderTopWidth: 1,
+    borderColor: "#E5E7EB",
+  },
+  cancelBtn: {
+    flex: 1,
+    backgroundColor: "#E5E7EB",
+    padding: 14,
+    borderRadius: 14,
+    alignItems: "center",
+  },
+  submitBtn: {
+    flex: 1,
+    backgroundColor: "#5F7F73",
+    padding: 14,
+    borderRadius: 14,
+    alignItems: "center",
+  },
+  footerText: { fontWeight: "600" },
+  submitText: { color: "#FFF", fontWeight: "700" },
+  disabled: { opacity: 0.5 },
 });
