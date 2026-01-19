@@ -3,20 +3,20 @@ import { API_URL } from "../constants/api";
 
 export const useProblemTypes = () => {
   const [data, setData] = useState([]);
-  const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
 
   const fetchProblemTypes = useCallback(async () => {
     try {
       setLoading(true);
+      setError(null);
 
       const res = await fetch(`${API_URL}/survey/problems`);
       const json = await res.json();
 
       if (!res.ok) {
-        throw new Error(json.message);
+        throw new Error(json.message || "Failed to fetch problem types");
       }
-
       setData(json);
       return json;
 
@@ -34,5 +34,10 @@ export const useProblemTypes = () => {
     fetchProblemTypes();
   }, [fetchProblemTypes]);
 
-  return { data, error, loading, fetchProblemTypes };
+  return {
+    data,
+    loading,
+    error,
+    refetch: fetchProblemTypes,
+  };
 };

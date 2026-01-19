@@ -14,26 +14,29 @@ import { useRouter } from "expo-router";
 
 import { useProblemTypes } from "../hooks/useProblemTypes";
 
-/* ================= MOCK LOCATIONS (from trip plan later) ================= */
+/* ================= MOCK LOCATIONS (replace later from trip plan) ================= */
 
 const tripLocations = [
   {
     id: "1",
     name: "Yasser Arafat Museum",
     duration: "9:00 – 11:00",
-    image: "https://images.unsplash.com/photo-1580587771525-78b9dba3b914",
+    image:
+      "https://images.unsplash.com/photo-1580587771525-78b9dba3b914",
   },
   {
     id: "2",
     name: "Al-Manara Square",
     duration: "11:00 – 13:00",
-    image: "https://images.unsplash.com/photo-1528909514045-2fa4ac7a08ba",
+    image:
+      "https://images.unsplash.com/photo-1528909514045-2fa4ac7a08ba",
   },
   {
     id: "3",
     name: "Ramallah Old City",
     duration: "13:00 – 15:00",
-    image: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee",
+    image:
+      "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee",
   },
 ];
 
@@ -42,20 +45,22 @@ const tripLocations = [
 export default function TripSurvey() {
   const router = useRouter();
 
-  /* ===== State ===== */
+  /* ===== STATE ===== */
   const [tripCompleted, setTripCompleted] = useState(null);
   const [selectedProblems, setSelectedProblems] = useState([]);
   const [locationRatings, setLocationRatings] = useState({});
   const [publishTrip, setPublishTrip] = useState(false);
 
-  /* ===== Problems from DB ===== */
-  const { data: problemOptions, loading } = useProblemTypes();
+  /* ===== PROBLEMS FROM DB (ARRAY) ===== */
+  const { data: problemOptions, loading, error } = useProblemTypes();
 
-  /* ===== Helpers ===== */
+  /* ===== HELPERS ===== */
 
   const toggleProblem = (id) => {
     setSelectedProblems((prev) =>
-      prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]
+      prev.includes(id)
+        ? prev.filter((p) => p !== id)
+        : [...prev, id]
     );
   };
 
@@ -66,7 +71,7 @@ export default function TripSurvey() {
     }));
   };
 
-  /* ===== Submit rule: at least ONE answer ===== */
+  /* ===== SUBMIT RULE ===== */
   const canSubmit =
     tripCompleted !== null ||
     selectedProblems.length > 0 ||
@@ -76,7 +81,7 @@ export default function TripSurvey() {
   const handleSubmit = () => {
     const surveyData = {
       tripCompleted,
-      problems: selectedProblems,
+      problems: selectedProblems, // ✅ array of strings
       locationRatings,
       publishTrip,
     };
@@ -90,7 +95,7 @@ export default function TripSurvey() {
   return (
     <View style={styles.container}>
       {/* ===== STATUS BAR ===== */}
-      <StatusBar barStyle="light-content" backgroundColor="#4A6741" />
+      <StatusBar barStyle="light-content" backgroundColor="#5F7F73" />
 
       {/* ===== HEADER ===== */}
       <View style={styles.header}>
@@ -124,9 +129,21 @@ export default function TripSurvey() {
         <Divider />
 
         {/* ---- Problems ---- */}
-        <Text style={styles.sectionTitle}>Check the faced problems</Text>
+        <Text style={styles.sectionTitle}>
+          Check the faced problems
+        </Text>
 
-        {loading && <Text style={styles.loadingText}>Loading problems…</Text>}
+        {loading && (
+          <Text style={styles.loadingText}>
+            Loading problems…
+          </Text>
+        )}
+
+        {error && (
+          <Text style={styles.errorText}>
+            Failed to load problems
+          </Text>
+        )}
 
         {!loading &&
           problemOptions.map((p) => (
@@ -141,35 +158,55 @@ export default function TripSurvey() {
         <Divider />
 
         {/* ---- Locations ---- */}
-        <Text style={styles.sectionTitle}>Rate Your Trip Locations</Text>
+        <Text style={styles.sectionTitle}>
+          Rate Your Trip Locations
+        </Text>
 
         {tripLocations.map((loc, index) => (
           <View key={loc.id} style={styles.locationCard}>
-            <Image source={{ uri: loc.image }} style={styles.locationImage} />
+            <Image
+              source={{ uri: loc.image }}
+              style={styles.locationImage}
+            />
 
             <View style={styles.badge}>
-              <Text style={styles.badgeText}>{index + 1}</Text>
+              <Text style={styles.badgeText}>
+                {index + 1}
+              </Text>
             </View>
 
             <View style={styles.locationContent}>
-              <Text style={styles.locationName}>{loc.name}</Text>
+              <Text style={styles.locationName}>
+                {loc.name}
+              </Text>
 
               <View style={styles.timeRow}>
-                <Ionicons name="time-outline" size={16} color="#6B7280" />
-                <Text style={styles.timeText}>{loc.duration}</Text>
+                <Ionicons
+                  name="time-outline"
+                  size={16}
+                  color="#6B7280"
+                />
+                <Text style={styles.timeText}>
+                  {loc.duration}
+                </Text>
               </View>
 
               <View style={styles.rateRow}>
-                <Text style={styles.rateLabel}>Rate:</Text>
+                <Text style={styles.rateLabel}>
+                  Rate:
+                </Text>
                 <View style={styles.starsRow}>
                   {[1, 2, 3, 4, 5].map((star) => (
                     <TouchableOpacity
                       key={star}
-                      onPress={() => rateLocation(loc.id, star)}
+                      onPress={() =>
+                        rateLocation(loc.id, star)
+                      }
                     >
                       <Ionicons
                         name={
-                          (locationRatings[loc.id] || 0) >= star
+                          (locationRatings[loc.id] || 0) >=
+                          star
                             ? "star"
                             : "star-outline"
                         }
@@ -187,7 +224,9 @@ export default function TripSurvey() {
         <Divider />
 
         {/* ---- Trip Visibility ---- */}
-        <Text style={styles.sectionTitle}>Trip Visibility</Text>
+        <Text style={styles.sectionTitle}>
+          Trip Visibility
+        </Text>
 
         <CheckboxRow
           label="Do you want to publish your trip?"
@@ -208,11 +247,16 @@ export default function TripSurvey() {
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.submitBtn, !canSubmit && styles.disabled]}
+          style={[
+            styles.submitBtn,
+            !canSubmit && styles.disabled,
+          ]}
           disabled={!canSubmit}
           onPress={handleSubmit}
         >
-          <Text style={styles.submitText}>Submit</Text>
+          <Text style={styles.submitText}>
+            Submit
+          </Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -223,7 +267,10 @@ export default function TripSurvey() {
 
 const OptionCard = ({ label, active, icon, onPress }) => (
   <TouchableOpacity
-    style={[styles.optionCard, active && styles.activeCard]}
+    style={[
+      styles.optionCard,
+      active && styles.activeCard,
+    ]}
     onPress={onPress}
   >
     <Ionicons
@@ -237,11 +284,25 @@ const OptionCard = ({ label, active, icon, onPress }) => (
 
 const CheckboxRow = ({ label, checked, onPress }) => (
   <TouchableOpacity
-    style={[styles.checkboxRow, checked && styles.activeCard]}
+    style={[
+      styles.checkboxRow,
+      checked && styles.activeCard,
+    ]}
     onPress={onPress}
   >
-    <View style={styles.checkbox}>
-      {checked && <Ionicons name="checkmark" size={14} color="#FFF" />}
+    <View
+      style={[
+        styles.checkbox,
+        checked && styles.checkboxChecked,
+      ]}
+    >
+      {checked && (
+        <Ionicons
+          name="checkmark"
+          size={14}
+          color="#FFF"
+        />
+      )}
     </View>
     <Text style={styles.checkboxText}>{label}</Text>
   </TouchableOpacity>
@@ -256,14 +317,16 @@ const styles = StyleSheet.create({
 
   header: {
     backgroundColor: "#5F7F73",
-    paddingTop: Platform.OS === "ios" ? 60 : StatusBar.currentHeight,
+    paddingTop:
+      Platform.OS === "ios" ? 60 : StatusBar.currentHeight,
     paddingBottom: 30,
     paddingHorizontal: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
   },
-  headerTitle: { color: "#FFF", fontSize: 24, fontWeight: "700" },
+  headerTitle: {
+    color: "#FFF",
+    fontSize: 24,
+    fontWeight: "700",
+  },
 
   content: { padding: 30 },
 
@@ -273,10 +336,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
 
-  loadingText: {
-    color: "#6B7280",
-    marginBottom: 10,
-  },
+  loadingText: { color: "#6B7280" },
+  errorText: { color: "#DC2626" },
 
   optionCard: {
     flexDirection: "row",
@@ -310,9 +371,14 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 4,
-    backgroundColor: "#111827",
+    borderWidth: 2,
+    borderColor: "#9CA3AF",
     alignItems: "center",
     justifyContent: "center",
+  },
+  checkboxChecked: {
+    backgroundColor: "#5F7F73",
+    borderColor: "#5F7F73",
   },
   checkboxText: { fontSize: 16 },
 
@@ -330,10 +396,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#E5E7EB",
   },
-  locationImage: {
-    width: "100%",
-    height: 140,
-  },
+  locationImage: { width: "100%", height: 140 },
+
   badge: {
     position: "absolute",
     top: 12,
@@ -348,12 +412,25 @@ const styles = StyleSheet.create({
   badgeText: { color: "#FFF", fontWeight: "700" },
 
   locationContent: { padding: 16 },
-  locationName: { fontSize: 16, fontWeight: "700", marginBottom: 6 },
+  locationName: {
+    fontSize: 16,
+    fontWeight: "700",
+    marginBottom: 6,
+  },
 
-  timeRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  timeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
   timeText: { color: "#6B7280" },
 
-  rateRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 10 },
+  rateRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginTop: 10,
+  },
   rateLabel: { fontWeight: "600" },
   starsRow: { flexDirection: "row", gap: 4 },
 

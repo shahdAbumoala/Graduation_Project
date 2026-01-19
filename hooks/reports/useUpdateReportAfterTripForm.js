@@ -1,42 +1,55 @@
 import { useState } from "react";
-import { API_URL } from "../../constants/api";
+import { API_URL } from "../constants/api";
 
-export function useUpdateReportAfterTripForm() {
+export const useSubmitTripForm = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const submitTripReport = async ({
-    members,
+  const submitTripForm = async ({
+    memberType,
     cityId,
-    tripTypeId
+    tripTypeId,
   }) => {
     try {
       setLoading(true);
       setError(null);
 
-      const res = await fetch(`${API_URL}/reports/trip-form`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          members,
-          cityId,
-          tripTypeId
-        })
-      });
+      const res = await fetch(
+        `${API_URL}/reports/trip-form`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            members: memberType,
+            cityId,
+            tripTypeId,
+          }),
+        }
+      );
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message);
+      const json = await res.json();
 
-      return data;
+      if (!res.ok) {
+        throw new Error(json.message || "Failed to submit trip form");
+      }
+
+      return json;
+
     } catch (err) {
+      console.error("Submit trip form error:", err.message);
       setError(err.message);
       throw err;
+
     } finally {
       setLoading(false);
     }
   };
 
-  return { submitTripReport, loading, error };
-}
+  return {
+    submitTripForm,
+    loading,
+    error,
+  };
+};
