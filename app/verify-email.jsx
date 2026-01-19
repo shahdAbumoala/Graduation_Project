@@ -47,10 +47,10 @@ export default function VerifyEmail() {
 
       // Email verified, insert user into DB
       const userData = await signUp({
-  firebase_uid: user.uid,
-  name,
-  email,
-});
+        firebase_uid: user.uid,
+        name,
+        email,
+      });
 
       setUser({
         userId: userData.user_id,

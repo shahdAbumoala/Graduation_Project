@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -7,238 +7,406 @@ import {
   Image,
   ScrollView,
   Switch,
+  Modal,
+  TextInput,
+  Alert,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useNavigation } from "@react-navigation/native";
 import { useRouter } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
+import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
+import { sendPasswordResetEmail } from "firebase/auth";
+
+import { auth } from "../firebaseConfig";
+import { useAuth } from "../context/authContext";
 import { useLogout } from "../hooks/authentication/useLogout";
+import { useUpdateName } from "../hooks/editProfile/useUpdateName";
+import { useUpdateTheme } from "../hooks/editProfile/useUpdateTheme";
+import { useUpdateLanguage } from "../hooks/editProfile/useUpdateLanguage";
 
 export default function ProfileSetting() {
-  const { logout } = useLogout();
-  const navigation = useNavigation();
   const router = useRouter();
 
-  /* UI-only state */
-  const [isDark, setIsDark] = useState(true);
-  const [language, setLanguage] = useState("ar");
+  // 🔹 hooks MUST always run
+  const { user, setUser } = useAuth();
+  const { logout } = useLogout();
+  const { updateName } = useUpdateName();
+  const { updateTheme } = useUpdateTheme();
+  const { updateLanguage } = useUpdateLanguage();
+
+  // 🔹 local UI state (safe defaults)
+  const [profileImage, setProfileImage] = useState(null);
+  const [isDark, setIsDark] = useState(false);
+  const [language, setLanguage] = useState("en");
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [tempName, setTempName] = useState("");
+
+  // 🔹 sync when user becomes available
+  useEffect(() => {
+    if (!user) return;
+
+    setTempName(user.name);
+    setIsDark(user.theme === "dark");
+    setLanguage(user.language || "en");
+  }, [user]);
+
+  // 🔹 SAFE GUARD (NO early return)
+  if (!user) {
+    return <View style={{ flex: 1, backgroundColor: "#fff" }} />;
+  }
+
+  /* ================= ACTIONS ================= */
+
+  const pickImage = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert("Permission required", "Allow gallery access");
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 1,
+    });
+
+    if (result.canceled) return;
+
+    const compressed = await manipulateAsync(
+      result.assets[0].uri,
+      [{ resize: { width: 600 } }],
+      { compress: 0.7, format: SaveFormat.JPEG }
+    );
+
+    setProfileImage(compressed.uri);
+    // upload later
+  };
+
+  const handleSaveName = async () => {
+    if (!tempName.trim()) {
+      Alert.alert("Validation", "Name is required");
+      return;
+    }
+
+    await updateName({
+      user_id: user.userId,
+      name: tempName,
+    });
+
+    setUser((prev) => ({ ...prev, name: tempName }));
+    setEditOpen(false);
+  };
+
+  const handleThemeChange = async (value) => {
+    const theme = value ? "dark" : "light";
+    setIsDark(value);
+
+    await updateTheme({ user_id: user.userId, theme });
+    setUser((prev) => ({ ...prev, theme }));
+  };
+
+  const handleLanguageChange = async (lng) => {
+    setLanguage(lng);
+
+    await updateLanguage({ user_id: user.userId, language: lng });
+    setUser((prev) => ({ ...prev, language: lng }));
+  };
+
+  const handleResetPassword = async () => {
+    await sendPasswordResetEmail(auth, user.email);
+    Alert.alert("Success", "Password reset email sent.");
+  };
+
+  /* ================= UI ================= */
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      {/* Back */}
-      <TouchableOpacity
-        style={styles.backButton}
-        onPress={() => navigation.goBack()}
-      >
-        <Ionicons name="arrow-back" size={24} color="#5B654E" />
-      </TouchableOpacity>
-
-      {/* Title */}
-      <Text style={styles.title}>Profile Setting</Text>
-
-      {/* User Info */}
-      <View style={styles.profileCard}>
-        <Image
-          source={require("../assets/img/avatarImage.jpg")}
-          style={styles.profileImage}
-        />
-        <Text style={styles.profileName}>Abdullah Omar</Text>
-      </View>
-
-      {/* ⚙️ Settings */}
-      <View style={styles.settingsList}>
-        {/* Edit Profile */}
+    <>
+      <ScrollView contentContainerStyle={styles.container}>
+        {/* Back */}
         <TouchableOpacity
-          style={styles.settingItem}
-          onPress={() => router.push("/EditProfile")}
+          style={styles.backButton}
+          onPress={() => router.back()}
         >
-          <Text style={styles.settingText}>Edit Profile</Text>
+          <Ionicons name="arrow-back" size={24} color="#4B5D4A" />
         </TouchableOpacity>
 
-        {/* Reset Password */}
-        <TouchableOpacity
-          style={styles.settingItem}
-          onPress={() => router.push("/ForgotPassword")}
-        >
-          <Text style={styles.settingText}>Reset Password</Text>
+        <Text style={styles.title}>Profile Setting</Text>
+
+        {/* Profile Card */}
+        <View style={styles.profileCard}>
+          <View style={styles.avatarWrapper}>
+            <Image
+              source={
+                profileImage
+                  ? { uri: profileImage }
+                  : require("../assets/img/avatarImage.jpg")
+              }
+              style={styles.avatar}
+            />
+            <TouchableOpacity style={styles.cameraBtn} onPress={pickImage}>
+              <Ionicons name="camera" size={16} color="#4B5D4A" />
+            </TouchableOpacity>
+          </View>
+
+          <View style={{ flex: 1 }}>
+            <View style={styles.nameRow}>
+              <Text style={styles.name}>{user.name}</Text>
+              <TouchableOpacity onPress={() => setEditOpen(true)}>
+                <Ionicons name="pencil" size={16} color="#fff" />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.email}>{user.email}</Text>
+          </View>
+        </View>
+
+        {/* Settings */}
+        <View style={styles.settingsCard}>
+          <TouchableOpacity
+            style={styles.settingItem}
+            onPress={handleResetPassword}
+          >
+            <Text style={styles.settingText}>Reset Password</Text>
+          </TouchableOpacity>
+
+          <View style={styles.settingRow}>
+            <View>
+              <Text style={styles.settingText}>Appearance</Text>
+              <Text style={styles.subText}>
+                {isDark ? "Dark Mode" : "Light Mode"}
+              </Text>
+            </View>
+            <Switch
+              value={isDark}
+              onValueChange={handleThemeChange}
+              trackColor={{ false: "#E5E7EB", true: "#5F7161" }}
+            />
+          </View>
+
+          <View style={styles.settingRow}>
+            <View>
+              <Text style={styles.settingText}>Language</Text>
+              <Text style={styles.subText}>
+                {language === "ar" ? "Arabic" : "English"}
+              </Text>
+            </View>
+
+            <View style={styles.langGroup}>
+              {["en", "ar"].map((lng) => (
+                <TouchableOpacity
+                  key={lng}
+                  style={[
+                    styles.langBtn,
+                    language === lng && styles.langActive,
+                  ]}
+                  onPress={() => handleLanguageChange(lng)}
+                >
+                  <Text
+                    style={[
+                      styles.langText,
+                      language === lng && styles.langTextActive,
+                    ]}
+                  >
+                    {lng.toUpperCase()}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        </View>
+
+        {/* Logout */}
+        <TouchableOpacity style={styles.logoutBtn} onPress={logout}>
+          <Text style={styles.logoutText}>Logout</Text>
         </TouchableOpacity>
+      </ScrollView>
 
-        {/* 🌙 Appearance */}
-        <View style={styles.settingRow}>
-          <View>
-            <Text style={styles.settingTitle}>Appearance</Text>
-            <Text style={styles.settingSub}>
-              {isDark ? "Dark Mode" : "Light Mode"}
-            </Text>
-          </View>
+      {/* Edit Name Modal */}
+      <Modal transparent visible={editOpen} animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Edit Name</Text>
 
-          <Switch
-            value={isDark}
-            onValueChange={() => setIsDark(!isDark)}
-            trackColor={{ false: "#E5E7EB", true: "#5B7357" }}
-            thumbColor="#fff"
-          />
-        </View>
+            <TextInput
+              value={tempName}
+              onChangeText={setTempName}
+              style={styles.modalInput}
+              placeholder="Enter your name"
+            />
 
-        {/* 🌍 Language */}
-        <View style={[styles.settingRow, { borderBottomWidth: 0 }]}>
-          <View>
-            <Text style={styles.settingTitle}>Language</Text>
-            <Text style={styles.settingSub}>
-              {language === "ar" ? "Arabic" : "English"}
-            </Text>
-          </View>
-
-          <View style={styles.langGroup}>
-            <TouchableOpacity
-              style={[
-                styles.langButton,
-                language === "en" && styles.langActive,
-              ]}
-              onPress={() => setLanguage("en")}
-            >
-              <Text
-                style={[
-                  styles.langText,
-                  language === "en" && styles.langTextActive,
-                ]}
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => setEditOpen(false)}
               >
-                EN
-              </Text>
-            </TouchableOpacity>
+                <Text>Cancel</Text>
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[
-                styles.langButton,
-                language === "ar" && styles.langActive,
-              ]}
-              onPress={() => setLanguage("ar")}
-            >
-              <Text
-                style={[
-                  styles.langText,
-                  language === "ar" && styles.langTextActive,
-                ]}
+              <TouchableOpacity
+                style={styles.saveBtn}
+                onPress={handleSaveName}
               >
-                AR
-              </Text>
-            </TouchableOpacity>
+                <Text style={{ color: "#fff" }}>Save</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
-      </View>
-
-      {/* 🚪 Logout */}
-      <TouchableOpacity style={styles.logoutButton} onPress={logout}>
-        <Text style={styles.logoutText}>Logout</Text>
-      </TouchableOpacity>
-    </ScrollView>
+      </Modal>
+    </>
   );
 }
 
-/* STYLES */
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     backgroundColor: "#fff",
     paddingHorizontal: 20,
-    paddingTop: 50,
+    paddingTop: 140,     
+    paddingBottom: 20, 
   },
   backButton: {
     position: "absolute",
-    top: 50,
+    top: 70,
     left: 20,
-    zIndex: 10,
   },
   title: {
     textAlign: "center",
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: "600",
-    marginTop: 60,
+    marginBottom: 30,
   },
   profileCard: {
+    backgroundColor: "#5F7161",
+    borderRadius: 18,
+    padding: 16,
     flexDirection: "row",
-    backgroundColor: "#5B7357",
-    borderRadius: 10,
     alignItems: "center",
-    padding: 12,
-    marginTop: 30,
+    marginBottom: 20
   },
-  profileImage: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+  avatarWrapper: {
+    marginRight: 15,
   },
-  profileName: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "600",
-    marginLeft: 15,
+  avatar: {
+    width: 70,
+    height: 70,
+    borderRadius: 35,
   },
-  settingsList: {
+  cameraBtn: {
+    position: "absolute",
+    bottom: -2,
+    right: -2,
     backgroundColor: "#fff",
+    borderRadius: 16,
+    padding: 6,
+  },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  name: {
+    color: "#fff",
+    fontSize: 18,
+    fontWeight: "600",
+  },
+  email: {
+    color: "#E5E7EB",
+    marginTop: 2,
+  },
+  settingsCard: {
+    backgroundColor: "#fff",
+    borderRadius: 18,
     marginTop: 25,
-    borderRadius: 12,
     borderWidth: 1,
     borderColor: "#E5E7EB",
   },
   settingItem: {
-    paddingVertical: 16,
-    paddingHorizontal: 12,
+    padding: 16,
     borderBottomWidth: 1,
     borderColor: "#E5E7EB",
   },
-
   settingRow: {
+    padding: 16,
+    borderBottomWidth: 1,
+    borderColor: "#E5E7EB",
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 16,
-    paddingHorizontal: 12,
-    borderBottomWidth: 1,
-    borderColor: "#E5E7EB",
   },
-  settingTitle: {
-    fontSize: 16,
+  settingText: {
     fontWeight: "600",
-    color: "#111",
   },
-  settingSub: {
+  subText: {
+    color: "#6B7280",
     fontSize: 13,
-    color: "#5B7357",
-    marginTop: 2,
+    marginTop: 4,
   },
   langGroup: {
     flexDirection: "row",
+    gap: 8,
   },
-  langButton: {
-    paddingVertical: 6,
+  langBtn: {
     paddingHorizontal: 14,
-    borderRadius: 14,
+    paddingVertical: 6,
+    borderRadius: 16,
     backgroundColor: "#F3F4F6",
-    marginLeft: 6,
   },
   langActive: {
-    backgroundColor: "#5B7357",
+    backgroundColor: "#5F7161",
   },
   langText: {
-    fontSize: 13,
     fontWeight: "600",
     color: "#374151",
   },
   langTextActive: {
     color: "#fff",
   },
-
-  logoutButton: {
-    backgroundColor: "#5B7357",
-    borderRadius: 8,
-    paddingVertical: 14,
+  logoutBtn: {
+    backgroundColor: "#5F7161",
+    padding: 16,
+    borderRadius: 18,
     alignItems: "center",
     marginTop: 40,
-    marginBottom: 40,
   },
   logoutText: {
     color: "#fff",
-    fontSize: 16,
     fontWeight: "600",
+  },
+
+  /* Modal */
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    justifyContent: "center",
+    padding: 20,
+  },
+  modalCard: {
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    padding: 20,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: "600",
+    marginBottom: 10,
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    borderRadius: 8,
+    padding: 12,
+  },
+  modalActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 10,
+    marginTop: 15,
+  },
+  cancelBtn: {
+    padding: 10,
+  },
+  saveBtn: {
+    backgroundColor: "#5F7161",
+    padding: 10,
+    borderRadius: 8,
   },
 });

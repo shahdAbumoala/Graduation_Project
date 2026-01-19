@@ -7,10 +7,12 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  useColorScheme,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useAuth } from "../context/authContext";
+
+/* ================= MOCK DATA (TEMP) ================= */
 
 /* ================= REALISTIC MOCK DATA ================= */
 
@@ -76,38 +78,32 @@ const pendingSurveys = [
   { id: "10", name: "Jenin Historical Trip" },
 ];
 
-/* ================= CARD COMPONENT ================= */
+/* ================= CARD ================= */
 
 function HorizontalCard({ item }) {
-  const [saved, setSaved] = React.useState(true);
-
   return (
     <View style={styles.cardWrapper}>
       <View style={styles.card}>
         <Image source={{ uri: item.image }} style={styles.cardImage} />
-
-        <TouchableOpacity
-          style={styles.bookmark}
-          onPress={() => setSaved(!saved)}
-        >
-          <Ionicons
-            name={saved ? "bookmark" : "bookmark-outline"}
-            size={18}
-            color="#5B7357"
-          />
-        </TouchableOpacity>
       </View>
-
       <Text style={styles.cardText}>{item.name}</Text>
     </View>
   );
 }
 
-/* ================= MAIN SCREEN ================= */
+/* ================= MAIN ================= */
 
 export default function Profile() {
   const router = useRouter();
-  const colorScheme = useColorScheme();
+  const { user, loading } = useAuth();
+
+  /* Guards */
+  if (loading) return null;
+
+  if (!user) {
+    router.replace("/login");
+    return null;
+  }
 
   return (
     <View style={styles.container}>
@@ -115,7 +111,6 @@ export default function Profile() {
       <View style={styles.header}>
         <Text style={styles.headerTitle}>User Profile</Text>
 
-        {/* SETTINGS BUTTON */}
         <TouchableOpacity
           style={styles.menuButton}
           onPress={() => router.push("/ProfileSetting")}
@@ -130,8 +125,9 @@ export default function Profile() {
           <Ionicons name="person" size={42} color="#9CA3AF" />
         </View>
 
-        <Text style={styles.userName}>Abdallah Omar</Text>
-        <Text style={styles.userEmail}>abdallahomar@gmail.com</Text>
+        {/* ✅ REAL LOGGED-IN USER DATA */}
+        <Text style={styles.userName}>{user.name}</Text>
+        <Text style={styles.userEmail}>{user.email}</Text>
       </View>
 
       {/* ================= CONTENT ================= */}
@@ -161,8 +157,8 @@ export default function Profile() {
           />
         </Section>
 
-        {/* Saved Places */}
-        <Section title="Saved Places">
+        {/* Saved Locations */}
+        <Section title="Saved Locations">
           <FlatList
             horizontal
             data={savedPlaces}
@@ -194,7 +190,7 @@ export default function Profile() {
   );
 }
 
-/* ================= REUSABLE SECTION ================= */
+/* ================= SECTION ================= */
 
 function Section({ title, children }) {
   return (
@@ -250,7 +246,7 @@ const styles = StyleSheet.create({
   userName: {
     fontSize: 20,
     fontWeight: "700",
-    marginTop: 12,
+    marginTop: 2,
   },
   userEmail: {
     fontSize: 14,
@@ -262,6 +258,7 @@ const styles = StyleSheet.create({
   section: {
     paddingHorizontal: 20,
     marginBottom: 24,
+    marginTop: 15 
   },
   sectionTitle: {
     fontSize: 16,
@@ -283,14 +280,6 @@ const styles = StyleSheet.create({
   cardImage: {
     width: "100%",
     height: "100%",
-  },
-  bookmark: {
-    position: "absolute",
-    top: 8,
-    right: 8,
-    backgroundColor: "rgba(255,255,255,0.9)",
-    padding: 4,
-    borderRadius: 6,
   },
   cardText: {
     fontSize: 12,

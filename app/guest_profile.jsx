@@ -29,11 +29,6 @@ export default function GuestProfile() {
       </View>
 
       <View style={styles.featureCard}>
-        <Ionicons name="clipboard-outline" size={22} color="#5B7357" />
-        <Text style={styles.featureText}>Participate in Surveys</Text>
-      </View>
-
-      <View style={styles.featureCard}>
         <Ionicons name="heart-outline" size={22} color="#5B7357" />
         <Text style={styles.featureText}>Save Your Favorite Locations</Text>
       </View>

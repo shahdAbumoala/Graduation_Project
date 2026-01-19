@@ -59,8 +59,6 @@ export function AuthProvider({ children }) {
           email: userData.email,
           theme: userData.theme,
           language: userData.language,
-          points: userData.points,
-          level: userData.level,
           isBlocked: userData.is_blocked,
           blockedUntil: userData.blocked_until,
         };

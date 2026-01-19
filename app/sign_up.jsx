@@ -105,7 +105,7 @@ export default function SignUp() {
 
       await sendEmailVerification(credential.user);
 
-      // ✅ Go ONLY to verify-email
+      // Go to verify-email
       router.replace({
         pathname: "/verify-email",
         params: { name, email },
