@@ -80,7 +80,7 @@ export default function ProfileSetting() {
     );
 
     setProfileImage(compressed.uri);
-    // upload later
+    // from now the work for jenin
   };
 
   const handleSaveName = async () => {
