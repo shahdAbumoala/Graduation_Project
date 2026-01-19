@@ -1,6 +1,12 @@
 //import { LOCATIONS } from "./(dashboard)/data/locations";
 //import { TRIP_TYPE_RULES } from "./tripRules";
 
+const pad2 = (n) => String(n).padStart(2, "0");
+function localDateKey(d) {
+    const dt = new Date(d);
+    return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+}
+
 
 // 1) filterLocations.js
 export function filterLocations(tripRequest, allLocations) {
@@ -10,23 +16,69 @@ export function filterLocations(tripRequest, allLocations) {
         // if (loc.cityId !== tripRequest.destinationId) return false;
         if (loc.cityId !== tripRequest.destinationId) return acc;
 
+
         // 2) نوع الرحلة
         if (tripRequest.tripType && !loc.tripTypes.includes(tripRequest.tripType)) return acc;
 
-        // 3) العمر
-        const hasRecommended = Array.isArray(loc.recommendedFor) && loc.recommendedFor.length > 0;
+        // 3) recommended_for (DB tags)
+        const locTags = Array.isArray(loc.recommendedFor) ? loc.recommendedFor : [];
+        const userTag = (tripRequest.audienceTag || "").toLowerCase().trim();
 
-        let ageGroupMatch = true; // الافتراضي: مقبول
-        if (hasRecommended) {
-            ageGroupMatch = loc.recommendedFor.some((ageGroup) => {
-                if (ageGroup === "children" && tripRequest.members.children > 0) return true;
-                if (ageGroup === "teens" && tripRequest.members.teens > 0) return true;
-                if (ageGroup === "adults" && tripRequest.members.adults > 0) return true;
-                if (ageGroup === "elders" && tripRequest.members.elders > 0) return true;
-                return false;
-            });
+        if (userTag) {
+            // إذا المكان عنده tags، لازم يدعم الاختيار
+            // وإذا المكان tags فاضية، اعتبريه عام (اختياري)
+            const ok = locTags.length === 0 ? true : locTags.includes(userTag);
+            if (!ok) return acc;
         }
-        if (!ageGroupMatch) return acc;
+
+
+        // 3) العمر
+        // const hasRecommended = Array.isArray(loc.recommendedFor) && loc.recommendedFor.length > 0;
+
+        // let ageGroupMatch = true; // الافتراضي: مقبول
+        // if (hasRecommended) {
+        //     ageGroupMatch = loc.recommendedFor.some((ageGroup) => {
+        //         if (ageGroup === "children" && tripRequest.members.children > 0) return true;
+        //         if (ageGroup === "teens" && tripRequest.members.teens > 0) return true;
+        //         if (ageGroup === "adults" && tripRequest.members.adults > 0) return true;
+        //         if (ageGroup === "elders" && tripRequest.members.elders > 0) return true;
+        //         return false;
+        //     });
+        // }
+        // if (!ageGroupMatch) return acc;
+
+        const tags = Array.isArray(loc.recommendedFor) ? loc.recommendedFor : [];
+        const m = tripRequest.members || { children: 0, teens: 0, adults: 0, elders: 0 };
+
+        let audienceOk = true;
+
+        // إذا ما في tags بالمكان => لا تفلتره
+        if (tags.length > 0) {
+            // سياسة عملية:
+            // - إذا في أطفال => لازم المكان يدعم kids أو family
+            if ((m.children || 0) > 0) {
+                audienceOk = tags.includes("kids") || tags.includes("family");
+            }
+
+            // - إذا في كبار سن => لازم يدعم elderly أو family
+            if (audienceOk && (m.elders || 0) > 0) {
+                audienceOk = tags.includes("elderly") || tags.includes("family");
+            }
+
+            // - إذا ما في أطفال ولا كبار (عادة بالغين/مراهقين):
+            //   اعتبري solo/couples/friends/family كلها مناسبة
+            if (audienceOk && (m.children || 0) === 0 && (m.elders || 0) === 0) {
+                audienceOk =
+                    tags.includes("solo") ||
+                    tags.includes("couples") ||
+                    tags.includes("friends") ||
+                    tags.includes("family") ||
+                    tags.length === 0;
+            }
+        }
+
+        if (!audienceOk) return acc;
+
 
 
         // 4) مفتوح في أيام الرحلة (منطق الأيام)
@@ -98,7 +150,8 @@ function getLocationSuitableDays(tripRequest, loc) {
     start.setHours(0, 0, 0, 0);
     end.setHours(0, 0, 0, 0);
 
-    const makeDateKey = (d) => d.toISOString().slice(0, 10); // "YYYY-MM-DD"
+    //const makeDateKey = (d) => d.toISOString().slice(0, 10); // "YYYY-MM-DD"
+    const makeDateKey = (d) => localDateKey(d);
     const pad = (n) => (n < 10 ? "0" + n : "" + n);
 
     const suitableDays = [];
@@ -352,16 +405,30 @@ function getTripHoursForDay(tripRequest, dayKey) {
     return diffMs / (60 * 60 * 1000);
 }
 
+// function estimateAvgPlaceHours(locs) {
+//     const times = locs
+//         .map(l => Number(l.estimatedTime))
+//         .filter(t => Number.isFinite(t) && t > 0);
+
+//     if (!times.length) return 2;
+
+//     const avg = times.reduce((a, b) => a + b, 0) / times.length;
+//     return Math.min(4, Math.max(1, avg));
+// }
+
 function estimateAvgPlaceHours(locs) {
-    const times = locs
+    const timesMin = locs
         .map(l => Number(l.estimatedTime))
         .filter(t => Number.isFinite(t) && t > 0);
 
-    if (!times.length) return 2;
+    if (!timesMin.length) return 2;
 
-    const avg = times.reduce((a, b) => a + b, 0) / times.length;
-    return Math.min(4, Math.max(1, avg));
+    const avgMin = timesMin.reduce((a, b) => a + b, 0) / timesMin.length;
+    const avgHours = avgMin / 60;
+
+    return Math.min(4, Math.max(1, avgHours));
 }
+
 
 
 // helper: returns ["YYYY-MM-DD", ...] inclusive
@@ -374,7 +441,9 @@ function getDateStringsBetween(startISO, endISO) {
     const arr = [];
     const cur = new Date(s);
     while (cur <= e) {
-        arr.push(cur.toISOString().slice(0, 10));
+        //arr.push(cur.toISOString().slice(0, 10));
+        arr.push(localDateKey(cur));
+
         cur.setDate(cur.getDate() + 1);
     }
     return arr;
@@ -523,11 +592,11 @@ export function applyTripTypeRules(dayPattern, scoredLocations) {
 //                     if (usedLocationIds.has(loc.id)) continue;
 //                     if (!loc.suitableDays?.includes(day)) continue;
 
-//                     const duration = Number(loc.estimatedTime) || 0;
-//                     if (dailyPlan[day].totalHours + duration > dayHoursLimit) continue;
+//                     const durHoursation = Number(loc.estimatedTime) || 0;
+//                     if (dailyPlan[day].totalHours + durHoursation > dayHoursLimit) continue;
 
 //                     dailyPlan[day].places.push(loc);
-//                     dailyPlan[day].totalHours += duration;
+//                     dailyPlan[day].totalHours += durHoursation;
 //                     usedLocationIds.add(loc.id);
 //                     added++;
 //                 }
@@ -539,11 +608,11 @@ export function applyTripTypeRules(dayPattern, scoredLocations) {
 //             if (usedLocationIds.has(loc.id)) continue;
 //             if (!loc.suitableDays?.includes(day)) continue;
 
-//             const duration = Number(loc.estimatedTime) || 0;
-//             if (dailyPlan[day].totalHours + duration > dayHoursLimit) continue;
+//             const durHoursation = Number(loc.estimatedTime) || 0;
+//             if (dailyPlan[day].totalHours + durHoursation > dayHoursLimit) continue;
 
 //             dailyPlan[day].places.push(loc);
-//             dailyPlan[day].totalHours += duration;
+//             dailyPlan[day].totalHours += durHoursation;
 //             usedLocationIds.add(loc.id);
 //         }
 //     });
@@ -672,13 +741,13 @@ function findCentralStart(places) {
 //             if (usedPlaceIds.has(loc.id)) continue;
 //             if (!loc.suitableDays?.includes(day)) continue;
 
-//             const dur = Number(loc.estimatedTime) || 0;
-//             if (dur <= 0) continue;
-//             if (dur > remaining) continue;
+//             const durHours = Number(loc.estimatedTime) || 0;
+//             if (durHours <= 0) continue;
+//             if (durHours > remaining) continue;
 
 //             plan[day].places.push(loc);
-//             plan[day].totalHours += dur;
-//             remaining -= dur;
+//             plan[day].totalHours += durHours;
+//             remaining -= durHours;
 //             usedPlaceIds.add(loc.id);
 //         }
 
@@ -734,9 +803,11 @@ export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized,
                 if (usedPlaceIds.has(p.id)) continue;
                 if (!p.suitableDays?.includes(day)) continue;
 
-                const dur = Number(p.estimatedTime) || 0;
-                if (dur <= 0) continue;
-                if (dur > (remainingHours[day] || 0)) continue;
+                //const durHours = Number(p.estimatedTime) || 0;
+                const durHours = (Number(p.estimatedTime) || 0) / 60;
+                if (durHours <= 0) continue;
+                if (durHours > (remainingHours[day] || 0)) continue;
+
 
                 // ثبت المؤشر الجديد
                 idx[cat] = i;
@@ -757,19 +828,33 @@ export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized,
         for (const rule of (Array.isArray(dayPattern) ? dayPattern : [])) {
             const need = Math.max(0, Number(rule?.count) || 0);
             const cats = Array.isArray(rule?.categories) ? rule.categories : [];
-
             for (let k = 0; k < need; k++) {
-                const dur = Number(picked.estimatedTime) || 0;
                 if ((maxPlacesPerDay[day] || 0) && plan[day].places.length >= maxPlacesPerDay[day]) break;
 
                 const picked = pickNextFromCats(day, cats);
                 if (!picked) break;
 
+                const durHours = (Number(picked.estimatedTime) || 0) / 60;
                 plan[day].places.push(picked);
-                plan[day].totalHours += dur;
-                remainingHours[day] -= dur;
+                plan[day].totalHours += durHours;
+                remainingHours[day] -= durHours;
+
                 usedPlaceIds.add(picked.id);
             }
+
+
+            // for (let k = 0; k < need; k++) {
+            //     const durHours = Number(picked.estimatedTime) || 0;
+            //     if ((maxPlacesPerDay[day] || 0) && plan[day].places.length >= maxPlacesPerDay[day]) break;
+
+            //     const picked = pickNextFromCats(day, cats);
+            //     if (!picked) break;
+
+            //     plan[day].places.push(picked);
+            //     plan[day].totalHours += durHours;
+            //     remainingHours[day] -= durHours;
+            //     usedPlaceIds.add(picked.id);
+            // }
         }
     }
 
@@ -785,8 +870,8 @@ export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized,
     let dayPtr = 0;
 
     for (const loc of leftovers) {
-        const dur = Number(loc.estimatedTime) || 0;
-        if (dur <= 0) continue;
+        const durHours = (Number(loc.estimatedTime) || 0) / 60;
+        if (durHours <= 0) continue;
 
         let placed = false;
 
@@ -801,11 +886,11 @@ export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized,
 
             const rem = remainingHours[day] || 0;
             if (rem <= 0) continue;
-            if (dur > rem) continue;
+            if (durHours > rem) continue;
 
             plan[day].places.push(loc);
-            plan[day].totalHours += dur;
-            remainingHours[day] -= dur;
+            plan[day].totalHours += durHours;
+            remainingHours[day] -= durHours;
             usedPlaceIds.add(loc.id);
 
             dayPtr = (dayPtr + tries + 1) % days.length;

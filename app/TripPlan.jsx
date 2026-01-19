@@ -32,6 +32,15 @@ const TripPlan = () => {
 
     const { plan } = useLocalSearchParams();
 
+    const tripRequest = useMemo(() => {
+        try {
+            return plan ? JSON.parse(plan) : null;
+        } catch (e) {
+            console.error("❌ Failed to parse plan:", e);
+            return null;
+        }
+    }, [plan]);
+
     const [finalPlan, setFinalPlan] = useState(null);
     const [loadingRoutes, setLoadingRoutes] = useState(true);
     const [activeDayIndex, setActiveDayIndex] = useState(0);
@@ -41,17 +50,137 @@ const TripPlan = () => {
 
 
 
-    useEffect(() => {
-        console.log("LOCATIONS COUNT:", locations?.length);
-        console.log("LOCATIONS NAMES:", (locations || []).map(l => l.name));
-    }, [locations]);
 
+
+
+
+    // ====== helpers: parse Postgres array formats safely ======
+    function parsePgTextArray(v) {
+        if (!v) return [];
+        if (Array.isArray(v)) return v.filter(Boolean).map(String);
+
+        // Sometimes Postgres arrays come as string: "{solo,couples,family}"
+        if (typeof v === "string") {
+            const s = v.trim();
+            if (s.startsWith("{") && s.endsWith("}")) {
+                const inner = s.slice(1, -1).trim();
+                if (!inner) return [];
+                return inner
+                    .split(",")
+                    .map(x => x.trim())
+                    .map(x => x.replace(/^"|"$/g, "")) // remove surrounding quotes if exist
+                    .filter(Boolean);
+            }
+
+            // Fallback: comma-separated
+            if (s.includes(",")) {
+                return s.split(",").map(x => x.trim()).filter(Boolean);
+            }
+            return s ? [s] : [];
+        }
+
+        return [];
+    }
+
+    // Normalize recommended_for tags to lower-case canonical tags
+    function normalizeAudienceTags(v) {
+        const arr = parsePgTextArray(v);
+        return arr.map(x => String(x).trim().toLowerCase()).filter(Boolean);
+    }
+
+    // Normalize closed_days to ['mon','tue',...]
+    function normalizeClosedDays(v) {
+        const arr = normalizeAudienceTags(v); // reuse lowercasing parser
+        const allowed = new Set(["sun", "mon", "tue", "wed", "thu", "fri", "sat"]);
+        return arr.filter(d => allowed.has(d));
+    }
+
+    const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+    const pad2 = (n) => String(n).padStart(2, "0");
+    function hm(hour, minute = 0) {
+        return `${pad2(hour)}:${pad2(minute)}`;
+    }
+
+    /**
+     * Normalize open_hours from DB:
+     * - If already in { mon: {open:'HH:MM', close:'HH:MM'}, ... } => return as-is
+     * - If Google Places format: { periods: [{open:{day,hour,minute}, close:{day,hour,minute}}, ...] }
+     *   => convert to mon/tue.. with open/close strings.
+     */
+    function normalizeOpenHours(openHoursRaw) {
+        if (!openHoursRaw) return null;
+
+        // In case API already returns parsed object.
+        const oh = openHoursRaw;
+
+        // If already in engine-friendly shape (mon/tue...)
+        const looksEngineLike =
+            typeof oh === "object" &&
+            oh !== null &&
+            Object.keys(oh).some(k => DAY_KEYS.includes(k));
+
+        if (looksEngineLike) {
+            // Ensure open/close are strings "HH:MM"
+            const out = {};
+            for (const k of DAY_KEYS) {
+                const rec = oh[k];
+                if (!rec) continue;
+                const open = rec.open;
+                const close = rec.close;
+                if (typeof open === "string" && typeof close === "string") {
+                    out[k] = { open, close };
+                }
+            }
+            return Object.keys(out).length ? out : null;
+        }
+
+        // Google Places shape (periods array)
+        if (typeof oh === "object" && oh !== null && Array.isArray(oh.periods)) {
+            const out = {}; // { mon: {open:'07:15', close:'19:00'}, ... }
+
+            for (const p of oh.periods) {
+                const o = p?.open;
+                const c = p?.close;
+
+                if (!o || typeof o.day !== "number" || typeof o.hour !== "number") continue;
+
+                const dayKey = DAY_KEYS[o.day]; // 0=sun ... 6=sat
+                const openStr = hm(o.hour, o.minute || 0);
+
+                // Sometimes close can be missing (open 24h or not provided)
+                let closeStr = "23:59";
+                if (c && typeof c.day === "number" && typeof c.hour === "number") {
+                    // If close.day differs (overnight), keep close time only (engine compares within same day anyway)
+                    closeStr = hm(c.hour, c.minute || 0);
+                }
+
+                // If multiple periods per day, choose earliest open and latest close (simple robust rule)
+                if (!out[dayKey]) {
+                    out[dayKey] = { open: openStr, close: closeStr };
+                } else {
+                    const prev = out[dayKey];
+
+                    // compare strings "HH:MM" lexicographically works because padded
+                    if (openStr < prev.open) prev.open = openStr;
+                    if (closeStr > prev.close) prev.close = closeStr;
+                }
+            }
+
+            return Object.keys(out).length ? out : null;
+        }
+
+        return null;
+    }
 
 
     const normalizedLocations = useMemo(() => {
         return (locations ?? []).map((p) => {
             const latVal = p.lat ?? p.latitude ?? null;
             const lngVal = p.lng ?? p.longitude ?? null;
+
+            const openHoursNorm = normalizeOpenHours(p.openHours ?? p.open_hours);
+            const closedDaysNorm = normalizeClosedDays(p.closedDays ?? p.closed_days);
 
             return {
                 id: p.id,
@@ -71,15 +200,44 @@ const TripPlan = () => {
                 estimatedTime: Number(p.estimatedTime ?? p.estimated_time ?? 0),
                 maxCost: Number(p.maxCost ?? p.max_cost ?? 0),
 
-                openHours: p.openHours ?? p.open_hours ?? null,
-                closedDays: p.closedDays ?? p.closed_days ?? [],
-                recommendedFor: p.recommendedFor ?? p.recommended_for ?? [],
-                tripTypes: p.tripTypes ?? p.trip_types ?? [],
+                // ✅ normalized open hours for engine
+                openHours: openHoursNorm,
 
+                // ✅ normalize closed days to ['mon','tue',...]
+                // If DB has none, we can derive from openHours:
+                closedDays:
+                    closedDaysNorm.length
+                        ? closedDaysNorm
+                        : openHoursNorm
+                            ? DAY_KEYS.filter(d => !openHoursNorm[d]) // missing hours => closed
+                            : [],
+
+                // ✅ IMPORTANT: use DB audience tags
+                recommendedFor: normalizeAudienceTags(p.recommendedFor ?? p.recommended_for),
+
+                //tripTypes: p.tripTypes ?? p.trip_types ?? [],
+                tripTypes: normalizeAudienceTags(p.tripTypes ?? p.trip_types),
                 rating: Number(p.rating ?? 0),
             };
         });
     }, [locations]);
+
+    useEffect(() => {
+        console.log("LOCATIONS COUNT:", locations?.length);
+        console.log("LOCATIONS NAMES:", (locations || []).map(l => l.name));
+        if (!locations?.length) return;
+        console.log("TripPlan first raw:", locations[0]);
+        console.log("TripPlan first normalized cityId:", normalizedLocations?.[0]?.cityId);
+    }, [locations, normalizedLocations]);
+
+    useEffect(() => {
+        if (!normalizedLocations?.length) return;
+        console.log("normalized recommendedFor:", normalizedLocations[0].recommendedFor);
+        console.log("normalized tripTypes:", normalizedLocations[0].tripTypes);
+        console.log("normalized openHours:", normalizedLocations[0].openHours);
+    }, [normalizedLocations]);
+
+
 
 
     useEffect(() => {
@@ -91,14 +249,7 @@ const TripPlan = () => {
     /* ===============================
        1) Parse payload from CreatePlan
        =============================== */
-    const tripRequest = useMemo(() => {
-        try {
-            return plan ? JSON.parse(plan) : null;
-        } catch (e) {
-            console.error("❌ Failed to parse plan:", e);
-            return null;
-        }
-    }, [plan]);
+
 
 
 

@@ -54,6 +54,16 @@ const DESTINATION_CITIES = [
 
 
 
+const AUDIENCE_TAGS = ["solo", "couples", "friends", "family", "kids", "elderly"];
+
+const AUDIENCE_LABELS = {
+    solo: "Solo",
+    couples: "Couples",
+    friends: "Friends",
+    family: "Family",
+    kids: "Kids",
+    elderly: "Elderly",
+};
 
 
 
@@ -75,14 +85,27 @@ const formatDateKey = (d) => {
 };
 const formatDisplayDate = (d) => {
     if (!d) return null;
-    const dt = new Date(d);
-    return dt.toISOString().slice(0, 10);
+    //const dt = new Date(d);
+    //return dt.toISOString().slice(0, 10);
+    return formatDateKey(d);
 };
 const formatTimeDisplay = (d) => {
     if (!d) return null;
     const dt = new Date(d);
     return dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 };
+
+const combineDateWithTime = (dateObj, timeObj) => {
+    const d = new Date(dateObj);
+    d.setHours(timeObj.getHours(), timeObj.getMinutes(), 0, 0);
+    return d;
+};
+
+const parseDayKeyToLocalDate = (dayKey) => {
+    const [y, m, d] = dayKey.split("-").map(Number);
+    return new Date(y, m - 1, d, 0, 0, 0, 0); // Local midnight
+};
+
 
 const generateTimeOptions = () => {
     const arr = [];
@@ -101,6 +124,10 @@ const timeOptions = generateTimeOptions();
 
 const CreatePlan = () => {
     const router = useRouter();
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
+
+    const [audienceTag, setAudienceTag] = useState("");
 
     // المدينة المختارة (object من DESTINATION_CITIES)
     const [selectedCity, setSelectedCity] = useState(null);
@@ -128,20 +155,42 @@ const CreatePlan = () => {
     const [transportType, setTransportType] = useState("");
     const [transportModalVisible, setTransportModalVisible] = useState(false);
 
-    const [members, setMembers] = useState({
-        children: 0,
-        teens: 0,
-        adults: 0,
-        elders: 0,
-    });
+    // const [members, setMembers] = useState({
+    //     children: 0,
+    //     teens: 0,
+    //     adults: 0,
+    //     elders: 0,
+    // });
 
-    //Increase/decrease in the number of members.
-    const adjustMembers = (type, change) => {
-        setMembers((prev) => ({
-            ...prev,
-            [type]: Math.max(0, prev[type] + change),
-        }));
+    // //Increase/decrease in the number of members.
+    // const adjustMembers = (type, change) => {
+    //     setMembers((prev) => ({
+    //         ...prev,
+    //         [type]: Math.max(0, prev[type] + change),
+    //     }));
+    // };
+
+    const AUDIENCE_TAGS = ["solo", "couples", "friends", "family", "kids", "elderly"];
+
+    const [audienceTags, setAudienceTags] = useState([]); // array of selected tags
+
+    const toggleAudienceTag = (tag) => {
+        setAudienceTags((prev) => {
+            if (prev.includes(tag)) return prev.filter((x) => x !== tag);
+            return [...prev, tag];
+        });
     };
+
+    const AUDIENCE_LABELS = {
+        solo: "Solo",
+        couples: "Couples",
+        friends: "Friends",
+        family: "Family",
+        kids: "Kids",
+        elderly: "Elderly",
+    };
+
+
 
     //const [budgetMin, setBudgetMin] = useState("");
     const [budgetMax, setBudgetMax] = useState("");
@@ -204,6 +253,9 @@ const CreatePlan = () => {
         loadCities();
         fetchTripTypes();
     }, [loadCities, fetchTripTypes]);
+
+
+
 
     useEffect(() => {
         console.log("tripTypes:", tripTypes);
@@ -518,7 +570,8 @@ const CreatePlan = () => {
         const arr = [];
         let cur = new Date(s);
         while (cur <= e) {
-            arr.push(cur.toISOString().slice(0, 10)); // YYYY-MM-DD
+            // arr.push(cur.toISOString().slice(0, 10)); // YYYY-MM-DD
+            arr.push(formatDateKey(cur));
             cur.setDate(cur.getDate() + 1);
         }
         return arr;
@@ -534,7 +587,8 @@ const CreatePlan = () => {
         const arr = [];
         let cur = new Date(s);
         while (cur < e) { // exclude last day, because night belongs to the day start->next
-            arr.push(cur.toISOString().slice(0, 10));
+            // arr.push(cur.toISOString().slice(0, 10));
+            arr.push(formatDateKey(cur));
             cur.setDate(cur.getDate() + 1);
         }
         return arr;
@@ -626,32 +680,80 @@ const CreatePlan = () => {
     const onSelectTime = (timeDate) => {
         if (!timeTarget) { setTimeModalVisible(false); return; }
 
-        const applyForSingle = (start, endSetter) => {
-            // when selecting start, ensure end >= start+30min; adjust
-            if (start === "tripStartTime") {
-                const chosenStart = timeDate;
-                setTripStartTime(chosenStart);
+        // const applyForSingle = (start, endSetter) => {
+        //     // when selecting start, ensure end >= start+30min; adjust
+        //     if (start === "tripStartTime") {
+        //         // const chosenStart = timeDate;
+        //         // setTripStartTime(chosenStart);
+        //         if (!startDate) { Alert.alert("Missing date", "Please select start date first."); setTimeModalVisible(false); return; }
+        //         const chosenStart = combineDateWithTime(startDate, timeDate);
+        //         setTripStartTime(chosenStart);
+
+        //         if (tripEndTime) {
+        //             const minEnd = new Date(chosenStart.getTime() + MIN_DIFF_MS);
+        //             if (tripEndTime.getTime() < minEnd.getTime()) {
+        //                 // auto-adjust end
+        //                 setTripEndTime(minEnd);
+        //                 Alert.alert("Note", "Trip end adjusted to be at least 30 minutes after start.");
+        //             }
+        //         }
+        //     } else if (start === "tripEndTime") {
+        //         // when picking end, ensure end >= tripStartTime + 30min
+        //         if (tripStartTime) {
+        //             const minEnd = new Date(tripStartTime.getTime() + MIN_DIFF_MS);
+        //             if (timeDate.getTime() < minEnd.getTime()) {
+        //                 Alert.alert("Invalid time", "End time must be at least 30 minutes after start time.");
+        //                 setTimeModalVisible(false);
+        //                 return;
+        //             }
+        //         }
+        //         //setTripEndTime(timeDate);
+        //         if (!startDate) { Alert.alert("Missing date", "Please select start date first."); setTimeModalVisible(false); return; }
+        //         const chosenEnd = combineDateWithTime(startDate, timeDate);
+        //         setTripEndTime(chosenEnd);
+
+        //     }
+        // };
+
+        const applyForSingle = (target, pickedTimeOnly) => {
+            if (!startDate) { Alert.alert("Missing date", "Select start date first."); return { ok: false }; }
+
+            const picked = combineDateWithTime(startDate, pickedTimeOnly);
+
+            if (target === "tripStartTime") {
+                setTripStartTime(picked);
+
                 if (tripEndTime) {
-                    const minEnd = new Date(chosenStart.getTime() + MIN_DIFF_MS);
+                    const minEnd = new Date(picked.getTime() + MIN_DIFF_MS);
                     if (tripEndTime.getTime() < minEnd.getTime()) {
-                        // auto-adjust end
                         setTripEndTime(minEnd);
                         Alert.alert("Note", "Trip end adjusted to be at least 30 minutes after start.");
                     }
                 }
-            } else if (start === "tripEndTime") {
-                // when picking end, ensure end >= tripStartTime + 30min
+
+                // إذا اخترت global، امسح per-day لتجنب التضارب
+                setTripDayTimes({});
+                return { ok: true };
+            }
+
+            if (target === "tripEndTime") {
                 if (tripStartTime) {
                     const minEnd = new Date(tripStartTime.getTime() + MIN_DIFF_MS);
-                    if (timeDate.getTime() < minEnd.getTime()) {
+                    if (picked.getTime() < minEnd.getTime()) {
                         Alert.alert("Invalid time", "End time must be at least 30 minutes after start time.");
-                        setTimeModalVisible(false);
-                        return;
+                        return { ok: false };
                     }
                 }
-                setTripEndTime(timeDate);
+                setTripEndTime(picked);
+
+                // إذا اخترت global، امسح per-day لتجنب التضارب
+                setTripDayTimes({});
+                return { ok: true };
             }
+
+            return { ok: true };
         };
+
 
         // day-specific
         if (typeof timeTarget === "string" && timeTarget.startsWith("tripStartDay_")) {
@@ -660,10 +762,15 @@ const CreatePlan = () => {
                 const next = { ...(prev || {}) };
                 const rec = next[k] || { start: null, end: null };
                 // set start
-                rec.start = timeDate;
+                // rec.start = timeDate;
+                const baseDay = parseDayKeyToLocalDate(k);
+                rec.start = combineDateWithTime(baseDay, timeDate);
+
                 // if end exists and less than start+30 => adjust end
                 if (rec.end) {
-                    const minEnd = new Date(timeDate.getTime() + MIN_DIFF_MS);
+                    //const minEnd = new Date(timeDate.getTime() + MIN_DIFF_MS);
+                    const minEnd = new Date(rec.start.getTime() + MIN_DIFF_MS);
+
                     if (rec.end.getTime() < minEnd.getTime()) {
                         rec.end = minEnd;
                         Alert.alert("Note", `End for ${k} adjusted to be at least 30 minutes after start.`);
@@ -672,6 +779,9 @@ const CreatePlan = () => {
                 next[k] = rec;
                 return next;
             });
+            setTripStartTime(null);
+            setTripEndTime(null);
+
         } else if (typeof timeTarget === "string" && timeTarget.startsWith("tripEndDay_")) {
             const k = timeTarget.replace("tripEndDay_", "");
             setTripDayTimes((prev) => {
@@ -686,7 +796,10 @@ const CreatePlan = () => {
                         return next;
                     }
                 }
-                rec.end = timeDate;
+                // rec.end = timeDate;
+                const baseDay = parseDayKeyToLocalDate(k);
+                rec.end = combineDateWithTime(baseDay, timeDate);
+
                 next[k] = rec;
                 return next;
             });
@@ -694,12 +807,14 @@ const CreatePlan = () => {
             setTripStartTime(null);
             setTripEndTime(null);
             // اختياري: إذا دخل global، صفّر per-day
-            setTripDayTimes({});
+            // setTripDayTimes({});
 
 
         } else {
             // single-day / busy
-            applyForSingle(timeTarget);
+            // applyForSingle(timeTarget);
+            const res = applyForSingle(timeTarget, timeDate);
+            if (!res.ok) { setTimeModalVisible(false); return; }
         }
 
         setTimeModalVisible(false);
@@ -786,7 +901,7 @@ const CreatePlan = () => {
         return true;
     };
 
-    const onSubmit = () => {
+    const onSubmit = async () => {
         if (!destination) { alert("Please choose a destination city."); return; }
         if (!startDate) { alert("Please choose a start date."); return; }
         if (!endDate) { alert("Please choose an end date."); return; }
@@ -822,37 +937,96 @@ const CreatePlan = () => {
             )
             : {};
 
+        if (!audienceTag) {
+            Alert.alert("Missing selection", "Please choose who the trip is recommended for.");
+            return;
+        }
 
-        const payload = {
-            //destination,
-            destinationId: selectedCity?.id,
-            destinationName: selectedCity?.name,
-            preferredPlaces,  // array of { name, placeId } like {name: "Ibrahimi Mosque", placeId: "abc123" },
-            tripType,
-            transportType,
-            members,
-            //budgetMin: budgetMin || null,
-            // budgetMax: budgetMax || null,
-            budgetMax: budgetMax ? Number(budgetMax) : null,
-            startDate: startDate?.toISOString(),
-            endDate: endDate?.toISOString(),
-            tripStartTime: tripStartTime ? tripStartTime.toISOString() : null,
-            tripEndTime: tripEndTime ? tripEndTime.toISOString() : null,
-            tripDayTimes: tripDaysPayload,
-            numPlaces: numPlaces ? Number(numPlaces) : null,
-            wantHotel,
-            hotelNights: hotelNights ? Number(hotelNights) : null,
-            selectedNights: selectedNightKeys, // which nights user chose
-            placesPerDay, // no of locations in day
-        };
+        setIsSubmitting(true);
 
-        // console.log("Submitting Plan:", payload);
-        console.log("Submitting Plan:\n", JSON.stringify(payload, null, 2));
 
-        router.push({
-            pathname: "/TripPlan",
-            params: { plan: JSON.stringify(payload) },
-        });
+
+
+        // const payload = {
+        //     //destination,
+        //     destinationId: selectedCity?.id,
+        //     destinationName: selectedCity?.name,
+        //     preferredPlaces,  // array of { name, placeId } like {name: "Ibrahimi Mosque", placeId: "abc123" },
+        //     tripType,
+        //     transportType,
+        //     // members,
+        //     audienceTag: audienceTag || null,
+        //     //budgetMin: budgetMin || null,
+        //     // budgetMax: budgetMax || null,
+        //     budgetMax: budgetMax ? Number(budgetMax) : null,
+        //     startDate: startDate?.toISOString(),
+        //     endDate: endDate?.toISOString(),
+        //     tripStartTime: tripStartTime ? tripStartTime.toISOString() : null,
+        //     tripEndTime: tripEndTime ? tripEndTime.toISOString() : null,
+        //     tripDayTimes: tripDaysPayload,
+        //     numPlaces: numPlaces ? Number(numPlaces) : null,
+        //     wantHotel,
+        //     hotelNights: hotelNights ? Number(hotelNights) : null,
+        //     selectedNights: selectedNightKeys, // which nights user chose
+        //     placesPerDay, // no of locations in day
+        // };
+
+        // // console.log("Submitting Plan:", payload);
+        // console.log("Submitting Plan:\n", JSON.stringify(payload, null, 2));
+
+        // router.push({
+        //     pathname: "/TripPlan",
+        //     params: { plan: JSON.stringify(payload) },
+        // });
+        try {
+            const hasAnyPerDayTime = Object.values(tripDayTimes || {}).some(
+                (v) => v?.start && v?.end
+            );
+
+            const tripDaysPayload = hasAnyPerDayTime
+                ? Object.fromEntries(
+                    Object.entries(tripDayTimes).map(([k, v]) => [
+                        k,
+                        {
+                            start: v.start ? v.start.toISOString() : null,
+                            end: v.end ? v.end.toISOString() : null,
+                        },
+                    ])
+                )
+                : {};
+
+            const payload = {
+                destinationId: selectedCity?.id,
+                destinationName: selectedCity?.name,
+                preferredPlaces,
+                tripType,
+                transportType,
+                audienceTag: audienceTag || null,
+                budgetMax: budgetMax ? Number(budgetMax) : null,
+                startDate: startDate?.toISOString(),
+                endDate: endDate?.toISOString(),
+                tripStartTime: tripStartTime ? tripStartTime.toISOString() : null,
+                tripEndTime: tripEndTime ? tripEndTime.toISOString() : null,
+                tripDayTimes: tripDaysPayload,
+                numPlaces: numPlaces ? Number(numPlaces) : null,
+                wantHotel,
+                hotelNights: hotelNights ? Number(hotelNights) : null,
+                selectedNights: selectedNightKeys,
+                placesPerDay,
+            };
+
+            console.log("Submitting Plan:\n", JSON.stringify(payload, null, 2));
+
+            router.push({
+                pathname: "/TripPlan",
+                params: { plan: JSON.stringify(payload) },
+            });
+        } finally {
+            // مهم: لا تطفيه مباشرة لأنه ممكن يختفي قبل ما تنتقل الصفحة
+            // خلي TripPlan يطفي loading تبعها. هون نخليه true لحد ما تتغير الشاشة.
+            // لكن لو بتحبي تطفيه بعد 500ms:
+            // setTimeout(() => setIsSubmitting(false), 500);
+        }
     };
 
     // Date strings for per-day UI
@@ -866,6 +1040,40 @@ const CreatePlan = () => {
             <ThemedHeaderSecond showProfile={true} profileName="Fill Trip Form" />
 
             <ThemedContent scrollable={true} style={styles.content}>
+                {isSubmitting && (
+                    <View
+                        style={{
+                            position: "absolute",
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            backgroundColor: "rgba(0,0,0,0.25)",
+                            justifyContent: "center",
+                            alignItems: "center",
+                            zIndex: 999,
+                        }}
+                    >
+                        <View
+                            style={{
+                                padding: 18,
+                                borderRadius: 14,
+                                backgroundColor: "#fff",
+                                minWidth: 260,
+                                alignItems: "center",
+                            }}
+                        >
+                            <ActivityIndicator size="large" color="#5B7357" />
+                            <Text style={{ marginTop: 12, fontSize: 16, fontWeight: "600" }}>
+                                جاري تجهيز البلان...
+                            </Text>
+                            <Text style={{ marginTop: 6, fontSize: 13, color: "#666", textAlign: "center" }}>
+                                قد يستغرق الأمر بضع ثوانٍ
+                            </Text>
+                        </View>
+                    </View>
+                )}
+
                 {/* add paddingBottom so buttons won't be hidden behind tabs */}
                 <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
 
@@ -976,7 +1184,7 @@ const CreatePlan = () => {
 
 
                     {/* Members */}
-                    <Text style={styles.label}>Trip Members:</Text>
+                    {/* <Text style={styles.label}>Trip Members:</Text>
                     {[
                         ["Children", "children", "(1-12)"],
                         ["Teenagers", "teens", "(13-19)"],
@@ -1001,7 +1209,42 @@ const CreatePlan = () => {
                                 </TouchableOpacity>
                             </View>
                         </View>
-                    ))}
+                    ))} */}
+                    <Text style={styles.label}>Recommended For (choose one)</Text>
+
+                    <View style={{ marginTop: 6 }}>
+                        {AUDIENCE_TAGS.map((tag) => {
+                            const selected = audienceTag === tag;
+
+                            return (
+                                <TouchableOpacity
+                                    key={tag}
+                                    style={[styles.modalRow, { justifyContent: "flex-start" }]}
+                                    onPress={() => setAudienceTag(tag)}
+                                >
+                                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                                        <Ionicons
+                                            name={selected ? "radio-button-on" : "radio-button-off"}
+                                            size={20}
+                                            color="#5B7357"
+                                        />
+                                        <Text>{AUDIENCE_LABELS[tag]}</Text>
+                                    </View>
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
+
+                    {!!audienceTag && (
+                        <TouchableOpacity
+                            onPress={() => setAudienceTag("")}
+                            style={{ marginTop: 8, alignSelf: "flex-start" }}
+                        >
+                            <Text style={{ color: "#5B7357", fontWeight: "600" }}>Clear selection</Text>
+                        </TouchableOpacity>
+                    )}
+
+
 
                     {/* Budget
                     <Text style={styles.label}>Budget Limits (min - max)</Text>
@@ -1507,16 +1750,16 @@ const styles = StyleSheet.create({
         color: "#333",
         fontSize: 14,
     },
-    memberRow: {
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
-        marginVertical: 6,
-    },
-    memberLabel: {
-        fontSize: 14,
-        color: "#333",
-    },
+    // memberRow: {
+    //     flexDirection: "row",
+    //     justifyContent: "space-between",
+    //     alignItems: "center",
+    //     marginVertical: 6,
+    // },
+    // memberLabel: {
+    //     fontSize: 14,
+    //     color: "#333",
+    // },
     ageRange: {
         fontSize: 11,
         color: "#666",
@@ -1534,12 +1777,12 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         alignItems: "center",
     },
-    memberCount: {
-        fontSize: 14,
-        color: "#333",
-        width: 24,
-        textAlign: "center",
-    },
+    // memberCount: {
+    //     fontSize: 14,
+    //     color: "#333",
+    //     width: 24,
+    //     textAlign: "center",
+    // },
     dropdown: {
         flexDirection: "row",
         alignItems: "center",
