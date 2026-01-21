@@ -11,8 +11,8 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useAuth } from "../context/authContext";
+import { usePendingSurveys } from "../hooks/surveys/needed_data/usePendingSurveys";
 
-/* ================= MOCK DATA (TEMP) ================= */
 
 /* ================= REALISTIC MOCK DATA ================= */
 
@@ -73,11 +73,6 @@ const savedPlaces = [
   },
 ];
 
-const pendingSurveys = [
-  { id: "9", name: "Ramallah City Tour" },
-  { id: "10", name: "Jenin Historical Trip" },
-];
-
 /* ================= CARD ================= */
 
 function HorizontalCard({ item }) {
@@ -96,6 +91,12 @@ function HorizontalCard({ item }) {
 export default function Profile() {
   const router = useRouter();
   const { user, loading } = useAuth();
+
+  /* REAL pending surveys from backend */
+  const {
+    data: pendingSurveys,
+    loading: loadingSurveys,
+  } = usePendingSurveys(user?.userId);
 
   /* Guards */
   if (loading) return null;
@@ -125,7 +126,6 @@ export default function Profile() {
           <Ionicons name="person" size={42} color="#9CA3AF" />
         </View>
 
-        {/* ✅ REAL LOGGED-IN USER DATA */}
         <Text style={styles.userName}>{user.name}</Text>
         <Text style={styles.userEmail}>{user.email}</Text>
       </View>
@@ -168,22 +168,40 @@ export default function Profile() {
           />
         </Section>
 
-        {/* Pending Surveys */}
+        {/* ================= Pending Surveys ================= */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Pending Surveys</Text>
 
-          {pendingSurveys.map((survey) => (
-            <TouchableOpacity
-              key={survey.id}
-              style={styles.surveyCard}
-              onPress={() => router.push("/survey")}
-            >
-              <Text style={styles.surveyTitle}>{survey.name}</Text>
-              <Text style={styles.surveySubtitle}>
-                Complete your survey
-              </Text>
-            </TouchableOpacity>
-          ))}
+          {loadingSurveys && (
+            <Text style={{ color: "#6B7280" }}>
+              Loading pending surveys...
+            </Text>
+          )}
+
+          {!loadingSurveys && pendingSurveys.length === 0 && (
+            <Text style={{ color: "#6B7280" }}>
+              No pending surveys 🎉
+            </Text>
+          )}
+
+          {!loadingSurveys &&
+            pendingSurveys.map((survey) => (
+              <TouchableOpacity
+                key={survey.id}
+                style={styles.surveyCard}
+                onPress={() =>
+                  router.push({
+                    pathname: "/survey",
+                    params: { planId: survey.id, cityID: survey.city_id, tripType: survey.trip_type_slug },
+                  })
+                }
+              >
+                <Text style={styles.surveyTitle}>{survey.name}</Text>
+                <Text style={styles.surveySubtitle}>
+                  Complete your survey
+                </Text>
+              </TouchableOpacity>
+            ))}
         </View>
       </ScrollView>
     </View>
@@ -204,30 +222,17 @@ function Section({ title, children }) {
 /* ================= STYLES ================= */
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#fff",
-  },
+  container: { flex: 1, backgroundColor: "#fff" },
 
-  /* Header */
   header: {
     height: 160,
     backgroundColor: "#5B7357",
     justifyContent: "center",
     alignItems: "center",
   },
-  headerTitle: {
-    color: "#fff",
-    fontSize: 18,
-    fontWeight: "700",
-  },
-  menuButton: {
-    position: "absolute",
-    top: 50,
-    right: 20,
-  },
+  headerTitle: { color: "#fff", fontSize: 18, fontWeight: "700" },
+  menuButton: { position: "absolute", top: 50, right: 20 },
 
-  /* Profile */
   profileSection: {
     alignItems: "center",
     marginTop: -50,
@@ -243,22 +248,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  userName: {
-    fontSize: 20,
-    fontWeight: "700",
-    marginTop: 2,
-  },
-  userEmail: {
-    fontSize: 14,
-    color: "#6B7280",
-    marginTop: 4,
-  },
+  userName: { fontSize: 20, fontWeight: "700" },
+  userEmail: { fontSize: 14, color: "#6B7280" },
 
-  /* Sections */
   section: {
     paddingHorizontal: 20,
     marginBottom: 24,
-    marginTop: 15 
+    marginTop: 15,
   },
   sectionTitle: {
     fontSize: 16,
@@ -266,28 +262,16 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
 
-  /* Cards */
-  cardWrapper: {
-    marginRight: 14,
-    width: 110,
-  },
+  cardWrapper: { marginRight: 14, width: 110 },
   card: {
     width: 110,
     height: 110,
     borderRadius: 18,
     overflow: "hidden",
   },
-  cardImage: {
-    width: "100%",
-    height: "100%",
-  },
-  cardText: {
-    fontSize: 12,
-    textAlign: "center",
-    marginTop: 6,
-  },
+  cardImage: { width: "100%", height: "100%" },
+  cardText: { fontSize: 12, textAlign: "center", marginTop: 6 },
 
-  /* Surveys */
   surveyCard: {
     backgroundColor: "#F0F5F3",
     borderWidth: 1,
@@ -296,10 +280,7 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 10,
   },
-  surveyTitle: {
-    fontWeight: "600",
-    fontSize: 14,
-  },
+  surveyTitle: { fontWeight: "600", fontSize: 14 },
   surveySubtitle: {
     fontSize: 12,
     color: "#5B7357",
