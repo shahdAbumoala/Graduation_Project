@@ -126,7 +126,7 @@ export default function ProfileSetting() {
         {/* Back */}
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.back()}
+          onPress={() => router.replace("/(dashboard)/profile")}
         >
           <Ionicons name="arrow-back" size={24} color="#4B5D4A" />
         </TouchableOpacity>

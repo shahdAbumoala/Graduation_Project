@@ -6,7 +6,7 @@ export const useSurveyLocations = (planId) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const fetchLocations = useCallback(async () => {
+  const fetchSurveyLocations = useCallback(async () => {
     if (!planId) return;
 
     try {
@@ -18,13 +18,15 @@ export const useSurveyLocations = (planId) => {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ plan_id: planId }),
+        body: JSON.stringify({
+          plan_id: planId,
+        }),
       });
 
       const json = await res.json();
 
       if (!res.ok) {
-        throw new Error(json.message || "Failed to fetch locations");
+        throw new Error(json.message || "Failed to fetch survey locations");
       }
 
       setData(json);
@@ -37,8 +39,13 @@ export const useSurveyLocations = (planId) => {
   }, [planId]);
 
   useEffect(() => {
-    fetchLocations();
-  }, [fetchLocations]);
+    fetchSurveyLocations();
+  }, [fetchSurveyLocations]);
 
-  return { data, loading, error };
+  return {
+    data,
+    loading,
+    error,
+    refetch: fetchSurveyLocations,
+  };
 };

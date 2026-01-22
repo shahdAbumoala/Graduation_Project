@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -16,13 +16,17 @@ import { useRouter, useLocalSearchParams } from "expo-router";
 
 import { useProblemTypes } from "../hooks/surveys/needed_data/useProblemTypes";
 import { useSurveyLocations } from "../hooks/surveys/needed_data/useSurveyLocations";
+
 import { useUpdateLocationsRating } from "../hooks/surveys/useUpdateLocationsRating";
 import { usePublishTripPlan } from "../hooks/surveys/usePublishTripPlan";
-
 import { useUpdateAnsweredSurveys } from "../hooks/surveys/useUpdateAnsweredSurveys";
 import { useUpdateFinishedTrips } from "../hooks/surveys/useUpdateFinishedTrips";
 import { useUpdateProblemsInReports } from "../hooks/surveys/useUpdateProblemsInReports";
 import { useMarkSurveyAsAnswered } from "../hooks/surveys/useMarkSurveyAsAnswered";
+
+import { API_URL } from "../constants/api";
+
+/* ================= MAIN ================= */
 
 export default function TripSurvey() {
   const router = useRouter();
@@ -36,16 +40,14 @@ export default function TripSurvey() {
   const [tripTitle, setTripTitle] = useState("");
   const [titleError, setTitleError] = useState(false);
 
-  /* ===== HOOKS ===== */
+  /* ===== DATA HOOKS ===== */
   const { data: problemOptions } = useProblemTypes();
   const { data: locations, loading: locationsLoading } =
     useSurveyLocations(planId);
 
-  const { updateLocationsRating, loading: ratingLoading } =
-    useUpdateLocationsRating();
-  const { publishTripPlan, loading: publishLoading } =
-    usePublishTripPlan();
-
+  /* ===== ACTION HOOKS ===== */
+  const { updateLocationsRating } = useUpdateLocationsRating();
+  const { publishTripPlan } = usePublishTripPlan();
   const { updateAnsweredSurveys } = useUpdateAnsweredSurveys();
   const { updateFinishedTrips } = useUpdateFinishedTrips();
   const { updateProblemsInReports } = useUpdateProblemsInReports();
@@ -53,10 +55,10 @@ export default function TripSurvey() {
 
   /* ===== DEFAULT TITLE ===== */
   useEffect(() => {
-    if (publishTrip && tripTitle === "") {
+    if (publishTrip && !tripTitle) {
       setTripTitle(`${cityID}_${tripType} trip plan`);
     }
-  }, [publishTrip, cityID, tripType]);
+  }, [publishTrip]);
 
   /* ===== HELPERS ===== */
   const toggleProblem = (id) => {
@@ -75,30 +77,31 @@ export default function TripSurvey() {
     Object.keys(locationRatings).length > 0 ||
     publishTrip;
 
+  const getLocationImage = (loc) => {
+    if (loc.photo_url) return loc.photo_url;
+    if (loc.photo_reference)
+      return `${API_URL}/photos?ref=${loc.photo_reference}&maxWidth=800`;
+    return "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee";
+  };
+
   /* ===== SUBMIT ===== */
   const handleSubmit = async () => {
-    // 1️⃣ Update location ratings
     if (Object.keys(locationRatings).length > 0) {
       await updateLocationsRating(locationRatings);
     }
 
-    // 2️⃣ Update reports answered surveys
     await updateAnsweredSurveys();
 
-    // 3️⃣ Update reports finished trips
     if (tripCompleted !== null) {
       await updateFinishedTrips(tripCompleted);
     }
 
-    // 4️⃣ Update reports problems
     if (selectedProblems.length > 0) {
       await updateProblemsInReports(selectedProblems);
     }
 
-    // 5️⃣ Mark survey as answered
     await markSurveyAsAnswered(planId);
 
-    // 6️⃣ Publish trip
     if (publishTrip) {
       if (!tripTitle.trim()) {
         setTitleError(true);
@@ -107,23 +110,25 @@ export default function TripSurvey() {
       await publishTripPlan(planId, tripTitle);
     }
 
-    router.replace("/registered_profile");
+    router.replace("/(dashboard)/profile")
   };
-
 
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 80 : 0}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={90}
     >
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#5F7F73" />
 
         {/* HEADER */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Trip Survey</Text>
+          <View style={styles.headerInner}>
+            <Text style={styles.headerTitle}>Trip Survey</Text>
+          </View>
         </View>
+
 
         {/* CONTENT */}
         <ScrollView
@@ -131,10 +136,8 @@ export default function TripSurvey() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Trip Completion */}
-          <Text style={styles.sectionTitle}>
-            Did you finish your trip plan?
-          </Text>
+          {/* Trip Completed */}
+          <Text style={styles.sectionTitle}>Did you finish your trip plan?</Text>
 
           <OptionCard
             label="Yes, I completed it"
@@ -173,9 +176,7 @@ export default function TripSurvey() {
             locations.map((loc, index) => (
               <View key={loc.location_id} style={styles.locationCard}>
                 <Image
-                  source={{
-                    uri: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee",
-                  }}
+                  source={{ uri: getLocationImage(loc) }}
                   style={styles.locationImage}
                 />
 
@@ -242,11 +243,11 @@ export default function TripSurvey() {
             </>
           )}
 
-          {/* FOOTER INSIDE SCROLL */}
+          {/* Footer buttons inside scroll */}
           <View style={styles.footer}>
             <TouchableOpacity
               style={styles.cancelBtn}
-              onPress={() => router.replace("/registered_profile")}
+              onPress={() => router.replace("/(dashboard)/profile")}
             >
               <Text style={styles.footerText}>Cancel</Text>
             </TouchableOpacity>
@@ -254,12 +255,9 @@ export default function TripSurvey() {
             <TouchableOpacity
               style={[
                 styles.submitBtn,
-                (!canSubmit ||
-                  ratingLoading ||
-                  publishLoading) &&
-                  styles.disabled,
+                !canSubmit && styles.disabled,
               ]}
-              disabled={!canSubmit || ratingLoading || publishLoading}
+              disabled={!canSubmit}
               onPress={handleSubmit}
             >
               <Text style={styles.submitText}>Submit</Text>
@@ -307,16 +305,26 @@ const Divider = () => <View style={styles.divider} />;
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F9FAFB" },
-
   header: {
-    backgroundColor: "#5F7F73",
-    paddingTop: Platform.OS === "ios" ? 60 : StatusBar.currentHeight,
-    paddingBottom: 30,
-    paddingHorizontal: 16,
-  },
-  headerTitle: { color: "#FFF", fontSize: 24, fontWeight: "700" },
+  backgroundColor: "#5B7357",
+  paddingTop: Platform.OS === "ios" ? 30 : StatusBar.currentHeight,
+  height: Platform.OS === "ios" ? 110 : 100,
+},
 
-  content: { padding: 30, paddingBottom: 20 },
+headerInner: {
+  flex: 1,
+  justifyContent: "center",
+  alignItems: "center",
+},
+
+headerTitle: {
+  color: "#FFF",
+  fontSize: 24,
+  fontWeight: "700",
+},
+
+
+  content: { padding: 30 },
 
   sectionTitle: { fontSize: 18, fontWeight: "700", marginBottom: 12 },
 
@@ -360,7 +368,7 @@ const styles = StyleSheet.create({
   },
   checkboxText: { fontSize: 16 },
 
-  divider: { height: 1, backgroundColor: "#c8cdd7", marginVertical: 25 },
+  divider: { height: 1, backgroundColor: "#E5E7EB", marginVertical: 24 },
 
   locationCard: {
     backgroundColor: "#FFF",
@@ -383,6 +391,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   badgeText: { color: "#FFF", fontWeight: "700" },
+
   locationContent: { padding: 16 },
   locationName: { fontSize: 16, fontWeight: "700", marginBottom: 6 },
 
@@ -403,8 +412,8 @@ const styles = StyleSheet.create({
   footer: {
     flexDirection: "row",
     gap: 12,
-    marginTop: 40,
-    marginBottom: 25
+    marginTop: 30,
+    marginBottom: 30,
   },
   cancelBtn: {
     flex: 1,
@@ -424,3 +433,4 @@ const styles = StyleSheet.create({
   submitText: { color: "#FFF", fontWeight: "700" },
   disabled: { opacity: 0.5 },
 });
+
