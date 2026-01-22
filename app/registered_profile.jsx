@@ -217,7 +217,7 @@ export default function Profile() {
                   onPress={() =>
                     router.push({
                       pathname: "/DetailsPage",
-                      params: { locationId: item.id, returnTo: "/registered_profile" },
+                      params: { locationId: item.id, returnTo: "/(dashboard)/profile" },
                     })
                   }
                 >

@@ -60,8 +60,8 @@ export default function DetailsPage() {
     }
 
     // If we came from Profile: go back to profile explicitly
-    if (returnTo === "/registered_profile") {
-      router.replace("/registered_profile");
+    if (returnTo === "/(dashboard)/profile") {
+      router.replace("/(dashboard)/profile");
       return;
     }
 
