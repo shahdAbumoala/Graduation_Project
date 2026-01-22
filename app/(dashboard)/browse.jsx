@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -9,8 +9,10 @@ import {
   ActivityIndicator,
   TextInput,
   Keyboard,
+  ScrollView,
+  Modal,
+  Pressable,
 } from "react-native";
-import * as Location from "expo-location";
 import { Ionicons } from "@expo/vector-icons";
 import { Colors } from "../../constants/Colors";
 import ThemedViewSecond from "../../components/ThemedViewSecond";
@@ -20,44 +22,146 @@ import ThemedText from "../../components/ThemedText";
 import Spacer from "../../components/Spacer";
 import { textStyles } from "../../constants/textStyles";
 import { useRouter } from "expo-router";
+import { API_URL } from "../../constants/api";
+import { useLocalSearchParams } from "expo-router";
 import { GOOGLE_API_KEY } from "../../config";
-import { API_URL } from "../../constants/api"; // ✅ adjust if your path is different
+
 
 export default function Browse() {
   const theme = Colors.light;
   const router = useRouter();
+  const params = useLocalSearchParams();
 
-  const [location, setLocation] = useState(null);
-  const [places, setPlaces] = useState({});
-  const [loading, setLoading] = useState(true);
+  const cityParam =
+  typeof params.city === "string"
+    ? params.city
+    : Array.isArray(params.city)
+    ? params.city[0]
+    : null;
 
-  // Search
+  const buildGooglePhotoUrl = (photoRef, maxWidth = 400) => {
+  if (!photoRef) return null;
+
+  // ✅ NEW Places API v1 format: "places/.../photos/..."
+  if (photoRef.startsWith("places/")) {
+    // This returns an image (or a redirect to the image)
+    return `https://places.googleapis.com/v1/${photoRef}/media?maxWidthPx=${maxWidth}&key=${GOOGLE_API_KEY}`;
+  }
+
+  // ✅ OLD Places API format: just the "AcnlK..." photoreference
+  return `https://maps.googleapis.com/maps/api/place/photo?maxwidth=${maxWidth}&photoreference=${encodeURIComponent(
+    photoRef
+  )}&key=${GOOGLE_API_KEY}`;
+};
+
+const getLocationImage = (loc) => {
+  if (!loc) return null;
+
+  if (loc.photo_source === "admin" && loc.photo_url) {
+    // make sure it's https (http can appear blank on Android)
+    const safeUrl = loc.photo_url.startsWith("http://")
+      ? loc.photo_url.replace("http://", "https://")
+      : loc.photo_url;
+
+    return { uri: safeUrl };
+  }
+
+  if (loc.photo_source === "google" && loc.photo_reference) {
+    const uri = buildGooglePhotoUrl(loc.photo_reference, 400);
+    return uri ? { uri } : null;
+  }
+
+  return null;
+};
+  
+
+  // ---- Search / selection ----
   const [searchQuery, setSearchQuery] = useState("");
   const [errorMsg, setErrorMsg] = useState(null);
 
-  // Cities dropdown (DB)
+  // ---- Cities dropdown (DB) ----
   const [cities, setCities] = useState([]);
   const [filteredCities, setFilteredCities] = useState([]);
   const [showCityDropdown, setShowCityDropdown] = useState(false);
   const [citiesLoading, setCitiesLoading] = useState(false);
 
-  // Filters
+  // ---- Selected city ----
+  const [selectedCity, setSelectedCity] = useState(null);
+
+  // ---- Sections from DB ----
+  // { restaurants: [], parks: [], museums: [], cafes: [], other: [] }
+  const [sections, setSections] = useState({
+    restaurants: [],
+    parks: [],
+    museums: [],
+    cafes: [],
+    other: [],
+  });
+
+  const [loading, setLoading] = useState(false);
+
+  // ---- Category filter ----
+  // null | "restaurants" | "parks" | "museums" | "cafes" | "other"
   const [selectedCategory, setSelectedCategory] = useState(null);
 
+  // ---- More modal ----
+  const [showMoreModal, setShowMoreModal] = useState(false);
+
+  const [didRestoreCity, setDidRestoreCity] = useState(false);
+
+
+  // ✅ 4 main categories (UI)
   const categories = [
-    { id: "1", name: "Hotels", icon: "bed-outline", type: "lodging" },
-    { id: "2", name: "Restaurants", icon: "restaurant-outline", type: "restaurant" },
-    { id: "3", name: "Parks", icon: "leaf-outline", type: "park" },
-    { id: "4", name: "Museums", icon: "business-outline", type: "museum" },
+    { id: "restaurant", label: "Restaurants", icon: "restaurant-outline", key: "restaurants" },
+    { id: "parks", label: "Parks", icon: "leaf-outline", key: "parks" },
+    { id: "museums", label: "Museums", icon: "business-outline", key: "museums" },
+    { id: "cafes", label: "Cafes", icon: "cafe-outline", key: "cafes" },
   ];
 
-  // ---------- Cities from DB ----------
+  const titleMap = {
+    restaurants: "Restaurants",
+    parks: "Parks",
+    museums: "Museums",
+    cafes: "Cafes",
+    other: "Other",
+  };
+
+  // Your real slugs (from DB)
+  const ALL_CATEGORIES = [
+    { slug: "kids_activities", label: "Kids Activities", icon: "happy-outline" },
+    { slug: "spa", label: "Spa", icon: "flower-outline" },
+    { slug: "religious", label: "Religious Site", icon: "moon-outline" },
+    { slug: "museum", label: "Museum", icon: "business-outline" },
+    { slug: "nightlife", label: "Nightlife", icon: "wine-outline" },
+    { slug: "historic", label: "Historic Site", icon: "time-outline" },
+    { slug: "hiking", label: "Hiking & Trails", icon: "walk-outline" },
+    { slug: "lodging", label: "Lodging", icon: "bed-outline" },
+    { slug: "beach", label: "Beach", icon: "sunny-outline" },
+    { slug: "art_gallery", label: "Art Gallery", icon: "color-palette-outline" },
+    { slug: "market", label: "Market", icon: "basket-outline" },
+    { slug: "park", label: "Nature & Parks", icon: "leaf-outline" },
+    { slug: "restaurant", label: "Restaurant", icon: "restaurant-outline" },
+    { slug: "theater", label: "Theater", icon: "film-outline" },
+    { slug: "landmark", label: "Landmark", icon: "location-outline" },
+    { slug: "shopping", label: "Shopping", icon: "bag-outline" },
+    { slug: "cafe", label: "Cafe", icon: "cafe-outline" },
+    { slug: "entertainment", label: "Entertainment", icon: "sparkles-outline" },
+    { slug: "cultural_center", label: "Cultural Center", icon: "people-outline" },
+  ];
+
+  const MAIN_SLUGS = ["restaurant", "park", "museum", "cafe"];
+  const MORE_CATEGORIES = useMemo(
+    () => ALL_CATEGORIES.filter((c) => !MAIN_SLUGS.includes(c.slug)),
+    []
+  );
+
+  // -------------------- Cities from DB --------------------
   const fetchCitiesFromDB = async () => {
     try {
       setCitiesLoading(true);
       const res = await fetch(`${API_URL}/browse/cities`);
       if (!res.ok) throw new Error("Failed to fetch cities");
-      const data = await res.json(); // [{id,name,name_ar,...}, ...]
+      const data = await res.json();
       setCities(data);
       setFilteredCities(data);
     } catch (err) {
@@ -70,8 +174,6 @@ export default function Browse() {
 
   const handleSearchFocus = async () => {
     setShowCityDropdown(true);
-
-    // lazy-load once
     if (cities.length === 0) {
       await fetchCitiesFromDB();
     } else {
@@ -84,7 +186,6 @@ export default function Browse() {
     setShowCityDropdown(true);
 
     const q = text.trim().toLowerCase();
-
     if (!q) {
       setFilteredCities(cities);
       return;
@@ -92,112 +193,219 @@ export default function Browse() {
 
     const filtered = cities.filter((c) => {
       const en = (c.name || "").toLowerCase();
-      const ar = (c.name_ar || "");
+      const ar = c.name_ar || "";
       return en.startsWith(q) || ar.startsWith(text.trim());
     });
 
     setFilteredCities(filtered);
   };
 
-  const handleCitySelect = (city) => {
-    setSearchQuery(city.name);
-    setShowCityDropdown(false);
-    setErrorMsg(null);
-    Keyboard.dismiss();
-
-    // ✅ Keep your existing behavior (Google Geocode)
-    // (If you want to use DB center_lat/center_lng instead, tell me and I’ll switch it)
-    setTimeout(() => handleSearch(), 0);
-  };
-
-  // ---------- Location ----------
-  useEffect(() => {
-    (async () => {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") {
-        setErrorMsg("Location permission denied.");
-        setLoading(false);
-        return;
-      }
-      const loc = await Location.getCurrentPositionAsync({});
-      setLocation(loc.coords);
-    })();
-  }, []);
-
-  // Fetch nearby places when location updates
-  useEffect(() => {
-    if (location) fetchAllNearbyPlaces(location);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location]);
-
-  const fetchAllNearbyPlaces = async (coords) => {
-    setLoading(true);
-    const results = {};
-    try {
-      for (let cat of categories) {
-        const url = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${coords.latitude},${coords.longitude}&radius=3000&type=${cat.type}&key=${GOOGLE_API_KEY}`;
-        const res = await fetch(url);
-        const data = await res.json();
-        results[cat.name] = data.results ? data.results.slice(0, 6) : [];
-      }
-      setPlaces(results);
-      setErrorMsg(null);
-    } catch (err) {
-      console.error("fetchAllNearbyPlaces error:", err);
-      setErrorMsg("Error fetching nearby places");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Search a city (Google Geocode)
-  const handleSearch = async () => {
-    if (!searchQuery.trim()) return;
-
+  // -------------------- Fetch city sections from DB --------------------
+  const fetchCitySections = async (cityName) => {
     try {
       setLoading(true);
       setErrorMsg(null);
 
-      const geoUrl = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(
-        searchQuery
-      )}&key=${GOOGLE_API_KEY}`;
+      const res = await fetch(
+        `${API_URL}/browse/city-sections?city=${encodeURIComponent(cityName)}&limit=6`
+      );
+      const data = await res.json();
 
-      const geoRes = await fetch(geoUrl);
-      const geoJson = await geoRes.json();
+      if (!res.ok) throw new Error(data?.message || "Failed to load city locations");
 
-      if (!geoJson.results?.length) {
-        setErrorMsg("City not found");
-        setLoading(false);
-        return;
-      }
-
-      const loc = geoJson.results[0].geometry.location;
-      setLocation({ latitude: loc.lat, longitude: loc.lng });
-      await fetchAllNearbyPlaces({ latitude: loc.lat, longitude: loc.lng });
+      setSections({
+        restaurants: data?.sections?.restaurants || [],
+        parks: data?.sections?.parks || [],
+        museums: data?.sections?.museums || [],
+        cafes: data?.sections?.cafes || [],
+        other: data?.sections?.other || [],
+      });
     } catch (err) {
-      console.error("handleSearch error:", err);
-      setErrorMsg("Search failed");
+      console.error("fetchCitySections error:", err);
+      setSections({ restaurants: [], parks: [], museums: [], cafes: [], other: [] });
+      setErrorMsg(err.message || "Failed to load city locations");
     } finally {
       setLoading(false);
     }
   };
 
-  const handlePlacePress = (place) => {
+  const handleCitySelect = async (city) => {
+    setSelectedCity(city);
+    setSearchQuery(city.name);
+    setShowCityDropdown(false);
+    setSelectedCategory(null);
+    setErrorMsg(null);
+    Keyboard.dismiss();
+
+    await fetchCitySections(city.name);
+  };
+
+  // prevent searching random cities like California:
+  const handleSearch = async () => {
+    const q = searchQuery.trim();
+    if (!q) return;
+
+    const match = cities.find(
+      (c) => (c.name || "").toLowerCase() === q.toLowerCase() || (c.name_ar || "") === q
+    );
+
+    if (!match) {
+      setErrorMsg("Please select a city from the list.");
+      setShowCityDropdown(true);
+      return;
+    }
+
+    await handleCitySelect(match);
+  };
+
+  // -------------------- Location press --------------------
+  const handlePlacePress = (loc) => {
     router.push({
       pathname: "/DetailsPage",
-      params: { placeId: place.place_id },
+      params: { 
+        locationId: loc.id,
+        returnTo: "/browse",
+        city: selectedCity?.name || "",
+      },
     });
   };
 
-  // Filter logic
-  const handleCategorySelect = (categoryName) => {
-    setSelectedCategory((prev) => (prev === categoryName ? null : categoryName));
+  // -------------------- "See all" press --------------------
+  const handleSeeAllPress = (sectionKey) => {
+    if (!selectedCity) return;
+
+    router.push({
+      pathname: "/CategoryResults",
+      params: {
+        city: selectedCity.name,
+        section: sectionKey, // restaurants/parks/museums/cafes/other
+        title: titleMap[sectionKey] || sectionKey,
+      },
+    });
   };
 
-  const displayedPlaces = selectedCategory
-    ? { [selectedCategory]: places[selectedCategory] || [] }
-    : places;
+  // -------------------- Category filter logic --------------------
+  const handleCategorySelect = (key) => {
+    setSelectedCategory((prev) => (prev === key ? null : key));
+  };
 
+  const displayedSections = useMemo(() => {
+    if (!selectedCategory) return sections;
+    return { [selectedCategory]: sections[selectedCategory] || [] };
+  }, [sections, selectedCategory]);
+
+  useEffect(() => {
+    fetchCitiesFromDB();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+    // ✅ Restore city when coming back from CategoryResults
+  useEffect(() => {
+  if (!cityParam) return;
+  if (didRestoreCity) return;
+  if (!cities || cities.length === 0) return;
+
+  const match = cities.find(
+    (c) =>
+      (c.name || "").toLowerCase() === cityParam.toLowerCase() ||
+      c.id === cityParam
+  );
+
+  if (!match) return;
+
+  setDidRestoreCity(true);
+  handleCitySelect(match);
+
+  // ✅ clear params so it won't keep snapping back later
+  router.replace("/browse");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cityParam, cities, didRestoreCity]);
+
+
+  // -------------------- Dropdown list  --------------------
+  const renderDropdownList = () => {
+    if (!showCityDropdown) return null;
+
+    return (
+      <View style={styles.dropdown}>
+        {citiesLoading ? (
+          <ActivityIndicator style={{ padding: 12 }} />
+        ) : filteredCities.length === 0 ? (
+          <Text style={styles.dropdownEmpty}>No matching cities</Text>
+        ) : (
+          <ScrollView
+            style={{ maxHeight: 220 }}
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled={true}
+          >
+            {filteredCities.map((item) => (
+              <TouchableOpacity
+                key={item.id}
+                style={styles.dropdownItem}
+                onPress={() => handleCitySelect(item)}
+              >
+                <Ionicons name="location-outline" size={18} color="#4B6A50" />
+                <Text style={styles.dropdownText}>
+                  {item.name}
+                  {item.name_ar ? `  •  ${item.name_ar}` : ""}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        )}
+      </View>
+    );
+  };
+
+  // -------------------- More Modal --------------------
+  const renderMoreModal = () => (
+    <Modal
+      visible={showMoreModal}
+      transparent
+      animationType="slide"
+      onRequestClose={() => setShowMoreModal(false)}
+    >
+      <Pressable style={styles.modalBackdrop} onPress={() => setShowMoreModal(false)} />
+
+      <View style={styles.bottomSheet}>
+        <View style={styles.sheetHeader}>
+          <Text style={styles.sheetTitle}>More Categories</Text>
+          <TouchableOpacity onPress={() => setShowMoreModal(false)}>
+            <Ionicons name="close" size={22} color="#333" />
+          </TouchableOpacity>
+        </View>
+
+        {!selectedCity ? (
+          <Text style={styles.sheetHint}>Select a city first.</Text>
+        ) : (
+          <ScrollView style={{ maxHeight: 420 }} keyboardShouldPersistTaps="handled">
+            {MORE_CATEGORIES.map((cat) => (
+              <TouchableOpacity
+                key={cat.slug}
+                style={styles.sheetItem}
+                onPress={() => {
+                  setShowMoreModal(false);
+                  router.push({
+                    pathname: "/CategoryResults",
+                    params: {
+                      city: selectedCity.name,
+                      categorySlug: cat.slug,
+                      title: cat.label,
+                    },
+                  });
+                }}
+              >
+                <Ionicons name={cat.icon} size={20} color="#4B6A50" />
+                <Text style={styles.sheetItemText}>{cat.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        )}
+      </View>
+    </Modal>
+  );
+
+  // -------------------- UI --------------------
   return (
     <ThemedViewSecond style={{ flex: 1 }}>
       <ThemedHeader
@@ -235,33 +443,7 @@ export default function Browse() {
             </TouchableOpacity>
           </View>
 
-          {showCityDropdown && (
-            <View style={styles.dropdown}>
-              {citiesLoading ? (
-                <ActivityIndicator style={{ padding: 12 }} />
-              ) : filteredCities.length === 0 ? (
-                <Text style={styles.dropdownEmpty}>No matching cities</Text>
-              ) : (
-                <FlatList
-                  data={filteredCities}
-                  keyExtractor={(item) => item.id}
-                  keyboardShouldPersistTaps="handled"
-                  renderItem={({ item }) => (
-                    <TouchableOpacity
-                      style={styles.dropdownItem}
-                      onPress={() => handleCitySelect(item)}
-                    >
-                      <Ionicons name="location-outline" size={18} color="#4B6A50" />
-                      <Text style={styles.dropdownText}>
-                        {item.name}
-                        {item.name_ar ? `  •  ${item.name_ar}` : ""}
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                />
-              )}
-            </View>
-          )}
+          {renderDropdownList()}
         </View>
 
         {/* Categories / Filters */}
@@ -272,7 +454,7 @@ export default function Browse() {
 
         <View style={styles.categoryContainer}>
           {categories.map((item) => {
-            const isSelected = selectedCategory === item.name;
+            const isSelected = selectedCategory === item.key;
             return (
               <TouchableOpacity
                 key={item.id}
@@ -280,7 +462,7 @@ export default function Browse() {
                   styles.categoryItem,
                   isSelected && { backgroundColor: theme.iconColorFocused },
                 ]}
-                onPress={() => handleCategorySelect(item.name)}
+                onPress={() => handleCategorySelect(item.key)}
               >
                 <Ionicons
                   name={item.icon}
@@ -296,12 +478,27 @@ export default function Browse() {
                     },
                   ]}
                 >
-                  {item.name}
+                  {item.label}
                 </Text>
               </TouchableOpacity>
             );
           })}
+
+          {/* More button (Bottom Sheet) */}
+          <TouchableOpacity style={styles.moreItem} onPress={() => setShowMoreModal(true)}>
+            <Ionicons name="apps-outline" size={28} color={theme.iconColorFocused} />
+            <Text style={[textStyles.subtitle, { marginTop: 4, color: theme.iconColorFocused }]}>
+              More
+            </Text>
+          </TouchableOpacity>
         </View>
+
+        {/* Empty state hint */}
+        {!selectedCity && !loading && !errorMsg ? (
+          <Text style={{ color: "#777", textAlign: "center", marginTop: 16 }}>
+            Select a city to start browsing.
+          </Text>
+        ) : null}
 
         {loading ? (
           <ActivityIndicator
@@ -315,54 +512,73 @@ export default function Browse() {
           </Text>
         ) : (
           <>
-            {Object.entries(displayedPlaces).map(([category, list]) => (
-              <View key={category}>
-                <Spacer size={20} />
-                <ThemedText style={[textStyles.listTitle, { color: theme.homeTitle }]}>
-                  Top {category}
-                </ThemedText>
-                <Spacer size={10} />
+            {/* Dynamic sections */}
+            {Object.entries(displayedSections).map(([sectionKey, list]) => {
+              if (!list || list.length === 0) return null;
 
-                <FlatList
-                  data={list}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  keyExtractor={(item) => item.place_id}
-                  renderItem={({ item }) => (
-                    <TouchableOpacity style={styles.card} onPress={() => handlePlacePress(item)}>
-                      {item.photos ? (
+              return (
+                <View key={sectionKey}>
+                  <Spacer size={20} />
+                  <ThemedText style={[textStyles.listTitle, { color: theme.homeTitle }]}>
+                    Top {titleMap[sectionKey] || sectionKey}
+                  </ThemedText>
+                  <Spacer size={10} />
+
+                  <FlatList
+                    data={list}
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    keyExtractor={(item) => item.id}
+                    renderItem={({ item }) => {
+                      const img = getLocationImage(item);
+                      return (
+                      <TouchableOpacity style={styles.card} onPress={() => handlePlacePress(item)}>
                         <Image
-                          source={{
-                            uri: `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${item.photos[0].photo_reference}&key=${GOOGLE_API_KEY}`,
-                          }}
+                          source={img || require("../../assets/img/no-image.png")}
                           style={styles.cardImage}
                         />
-                      ) : (
-                        <Image
-                          source={require("../../assets/img/no-image.png")}
-                          style={styles.cardImage}
-                        />
-                      )}
-
-                      <Text style={[textStyles.subtitle, { color: theme.subText }]} numberOfLines={1}>
-                        {item.name}
-                      </Text>
-                      <Text
-                        style={[textStyles.body, { color: theme.placeholderTextColor }]}
-                        numberOfLines={1}
+                        <Text
+                          style={[textStyles.subtitle, { color: theme.subText }]}
+                          numberOfLines={1}
+                        >
+                          {item.name}
+                        </Text>
+                        <Text
+                          style={[textStyles.body, { color: theme.placeholderTextColor }]}
+                          numberOfLines={1}
+                        >
+                          ⭐ {item.rating ?? "N/A"}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                    }}
+                    ListFooterComponent={
+                      <TouchableOpacity
+                        style={[styles.card, styles.seeAllCard]}
+                        onPress={() => handleSeeAllPress(sectionKey)}
+                        activeOpacity={0.85}
                       >
-                        ⭐ {item.rating || "N/A"}
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                />
-              </View>
-            ))}
+                        <View style={styles.seeAllInner}>
+                          <Ionicons
+                            name="arrow-forward-circle-outline"
+                            size={36}
+                            color="#4B6A50"
+                          />
+                          <Text style={styles.seeAllText}>See all</Text>
+                        </View>
+                      </TouchableOpacity>
+                    }
+                  />
+                </View>
+              );
+            })}
           </>
         )}
 
         <Spacer size={30} />
       </ThemedContent>
+
+      {renderMoreModal()}
     </ThemedViewSecond>
   );
 }
@@ -438,6 +654,19 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
     marginBottom: 12,
   },
+  moreItem: {
+    width: "22%",
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    alignItems: "center",
+    paddingVertical: 10,
+    elevation: 2,
+    shadowColor: "#000",
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    marginBottom: 12,
+  },
+
   card: {
     width: 160,
     backgroundColor: "#fff",
@@ -453,7 +682,71 @@ const styles = StyleSheet.create({
     width: "100%",
     height: 100,
   },
+
+  // ✅ See all card
+  seeAllCard: {
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  seeAllInner: {
+    height: 100,
+    width: "100%",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  seeAllText: {
+    marginTop: 8,
+    color: "#4B6A50",
+    fontSize: 14,
+    fontWeight: "600",
+  },
+
+  // ✅ Bottom sheet / modal
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.35)",
+  },
+  bottomSheet: {
+    backgroundColor: "#fff",
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 18,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    elevation: 10,
+  },
+  sheetHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 10,
+  },
+  sheetTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#333",
+  },
+  sheetHint: {
+    color: "#777",
+    paddingVertical: 12,
+    textAlign: "center",
+  },
+  sheetItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "#eee",
+  },
+  sheetItemText: {
+    color: "#333",
+    fontSize: 14,
+  },
 });
+
+
+
 
 
 // import React, { useEffect, useState } from "react";
