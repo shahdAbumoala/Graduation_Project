@@ -62,6 +62,7 @@ export function AuthProvider({ children }) {
           language: userData.language,
           isBlocked: userData.is_blocked,
           blockedUntil: userData.blocked_until,
+          profile_image: userData.profile_image,
         };
 
         setUser(restoredUser);

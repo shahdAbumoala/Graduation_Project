@@ -154,7 +154,11 @@ export default function Home({ style, textStyle, children }) {
             showProfile={!!user}
             profileName={user?.name}
             profileEmail={user?.email}
-            profileImage={user ? require("../../assets/img/avatarImage.jpg") : null}
+            profileImage={
+                user?.profile_image
+                    ? { uri: user.profile_image }
+                    : require("../../assets/img/avatarImage.jpg")
+                }
             headerText={t("home")}
             showAuthLinks={!user}
         />
