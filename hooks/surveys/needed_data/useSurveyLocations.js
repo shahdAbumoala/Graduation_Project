@@ -1,51 +1,39 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { API_URL } from "../../../constants/api";
 
-export const useSurveyLocations = (planId) => {
+export function useSurveyLocations(planId) {
   const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const fetchSurveyLocations = useCallback(async () => {
+  useEffect(() => {
     if (!planId) return;
 
-    try {
-      setLoading(true);
-      setError(null);
+    const fetchLocations = async () => {
+      try {
+        setLoading(true);
 
-      const res = await fetch(`${API_URL}/survey/locations`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          plan_id: planId,
-        }),
-      });
+        const res = await fetch(`${API_URL}/survey/locations`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ plan_id: planId }),
+        });
 
-      const json = await res.json();
+        if (!res.ok) {
+          throw new Error("Failed to fetch survey locations");
+        }
 
-      if (!res.ok) {
-        throw new Error(json.message || "Failed to fetch survey locations");
+        const json = await res.json();
+        setData(json);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
       }
+    };
 
-      setData(json);
-    } catch (err) {
-      console.error("useSurveyLocations error:", err.message);
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
+    fetchLocations();
   }, [planId]);
 
-  useEffect(() => {
-    fetchSurveyLocations();
-  }, [fetchSurveyLocations]);
-
-  return {
-    data,
-    loading,
-    error,
-    refetch: fetchSurveyLocations,
-  };
-};
+  return { data, loading, error };
+}

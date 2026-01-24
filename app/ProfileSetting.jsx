@@ -115,7 +115,7 @@ export default function ProfileSetting() {
 
   const handleResetPassword = async () => {
     await sendPasswordResetEmail(auth, user.email);
-    Alert.alert("Success", "Password reset email sent.");
+    Alert.alert("Success", "Password reset email sent!");
   };
 
   /* ================= UI ================= */
