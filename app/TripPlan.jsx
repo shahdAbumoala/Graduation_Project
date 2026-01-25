@@ -23,12 +23,13 @@ import { GOOGLE_API_KEY } from "../config";
 import { useRouter } from "expo-router";
 import { useTripTypeRules } from "../hooks/useTripTypeRules";
 import { useCategories } from "../hooks/useCategories";
-
-
+import { useAuth } from "../context/authContext";
 
 
 const TripPlan = () => {
     const router = useRouter();
+    const { user, setUser, loading } = useAuth();
+
 
     const { plan } = useLocalSearchParams();
 
@@ -44,6 +45,7 @@ const TripPlan = () => {
     const [finalPlan, setFinalPlan] = useState(null);
     const [loadingRoutes, setLoadingRoutes] = useState(true);
     const [activeDayIndex, setActiveDayIndex] = useState(0);
+    const [savingPlan, setSavingPlan] = useState(false);
     const { locations, isLoading: loadingLocations, fetchLocations } = useLocations();
     const { dayPattern, isLoading: loadingRules, fetchTripTypeRules } = useTripTypeRules();
     const { categories, isLoading: loadingCategories, fetchCategories } = useCategories();
@@ -200,10 +202,9 @@ const TripPlan = () => {
                 estimatedTime: Number(p.estimatedTime ?? p.estimated_time ?? 0),
                 maxCost: Number(p.maxCost ?? p.max_cost ?? 0),
 
-                // ✅ normalized open hours for engine
                 openHours: openHoursNorm,
 
-                // ✅ normalize closed days to ['mon','tue',...]
+                //  normalize closed days to ['mon','tue',...]
                 // If DB has none, we can derive from openHours:
                 closedDays:
                     closedDaysNorm.length
@@ -212,12 +213,15 @@ const TripPlan = () => {
                             ? DAY_KEYS.filter(d => !openHoursNorm[d]) // missing hours => closed
                             : [],
 
-                // ✅ IMPORTANT: use DB audience tags
+                //  IMPORTANT: use DB audience tags
                 recommendedFor: normalizeAudienceTags(p.recommendedFor ?? p.recommended_for),
 
                 //tripTypes: p.tripTypes ?? p.trip_types ?? [],
                 tripTypes: normalizeAudienceTags(p.tripTypes ?? p.trip_types),
                 rating: Number(p.rating ?? 0),
+
+                coverPhotoUrl: p.coverPhotoUrl ?? p.cover_photo_url ?? null,
+                coverPhotoReference: p.coverPhotoReference ?? p.cover_photo_reference ?? null,
             };
         });
     }, [locations]);
@@ -299,14 +303,6 @@ const TripPlan = () => {
        2) Run Trip Engine
        =============================== */
 
-
-    // const engineResult = useMemo(() => {
-    //     if (!tripRequest) return null;
-    //     if (loadingLocations || loadingRules) return null;
-    //     if (!normalizedLocations.length) return null;
-
-    //     return runTripEngine(tripRequest, normalizedLocations, dayPattern);
-    // }, [tripRequest, normalizedLocations, loadingLocations, loadingRules, dayPattern]);
     const engineResult = useMemo(() => {
         if (!tripRequest) return null;
         if (loadingLocations || loadingRules || loadingCategories) return null;
@@ -351,18 +347,24 @@ const TripPlan = () => {
 
                     if (places.length < 2) {
                         // اتركيها بدون polyline لكن خلي الأماكن كما هي للعرض
+                        planCopy[day].polyline = planCopy[day].polyline || "";
+                        planCopy[day].legDurationsMin = [];
                         continue;
                     }
 
                     const result = await optimizeDayRoute(places, GOOGLE_API_KEY);
 
 
-                    if (!isMounted) return; // ⛔ stop if unmounted
+                    if (!isMounted) return; //  stop if unmounted
 
                     planCopy[day].places = result.orderedPlaces;
-                    planCopy[day].polyline = result.polyline;
+                    planCopy[day].polyline = result.polyline || "";
                     planCopy[day].distance = result.distance;
                     planCopy[day].duration = result.duration;
+                    planCopy[day].legDurationsMin = result.legDurationsMin || [];
+                    planCopy[day].polyline = result.polyline || "";
+                    planCopy[day].legDurationsMin = result.legDurationsMin || [];
+
                 }
 
                 if (isMounted) {
@@ -390,16 +392,7 @@ const TripPlan = () => {
     /* ===============================
        4) Extract trip days
        =============================== */
-    // const days = useMemo(() => {
-    //     if (!engineResult) return [];
-    //     const map = {};
-    //     engineResult.selected.forEach((loc) => {
-    //         loc.suitableDays?.forEach((d) => {
-    //             map[d] = true;
-    //         });
-    //     });
-    //     return Object.keys(map);
-    // }, [engineResult]);
+
 
     const days = useMemo(() => {
         if (!finalPlan) return [];
@@ -409,57 +402,102 @@ const TripPlan = () => {
 
     const activeDay = days[activeDayIndex];
 
+    useEffect(() => {
+        if (!finalPlan) return;
+
+        const dayKey = Object.keys(finalPlan).sort()[0];
+        const firstPlace = finalPlan?.[dayKey]?.places?.[0];
+
+        console.log("FIRST DAY KEY:", dayKey);
+        console.log("FIRST PLACE IN DAY:", firstPlace);
+        console.log("FIRST PLACE KEYS:", firstPlace ? Object.keys(firstPlace) : null);
+    }, [finalPlan]);
+
     /* ===============================
        5) Build day schedule for UI
        =============================== */
-    // const dayLocations = useMemo(() => {
-    //     if (!engineResult || !activeDay) return [];
 
-    //     const list = engineResult.selected
-    //         .filter((loc) => loc.suitableDays?.includes(activeDay))
-    //         .map((loc, index) => {
-    //             const startHour = 9 + index * 2;
 
-    //             return {
-    //                 id: loc.id,
-    //                 time: `${startHour}:00`,
-    //                 name: loc.name,
-    //                 duration: `${startHour}:00 – ${startHour + loc.estimatedTime}:00`,
-    //                 image: require("../assets/img/ramallah.jpg"), // placeholder
-    //                 transport: "car",
-    //                 distance: "—",
-    //             };
-    //         });
+    function toMinutes(h, m) {
+        return h * 60 + m;
+    }
+    function minutesToHHMM(total) {
+        const h = Math.floor(total / 60);
+        const m = total % 60;
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${pad(h)}:${pad(m)}`;
+    }
 
-    //     console.log(`📅 Schedule for ${activeDay}:`, list);
-    //     return list;
-    // }, [engineResult, activeDay]);
+    // يحول ISO إلى وقت محلي (حسب جهاز المستخدم)
+    function getLocalHM(isoString) {
+        const d = new Date(isoString);
+        return { h: d.getHours(), m: d.getMinutes() };
+    }
+
+
+    const DEFAULT_IMG = Image.resolveAssetSource(require("../assets/img/ramallah.jpg")).uri;
 
     const dayLocations = useMemo(() => {
         if (!finalPlan || !activeDay) return [];
 
         const places = finalPlan[activeDay]?.places || [];
 
-        return places.map((loc, index) => {
-            const startHour = 9 + index * 2;
+        // ناخذ وقت البداية والنهاية من tripRequest (وبشكل محلي)
+        const { h: startH, m: startM } = tripRequest?.tripStartTime
+            ? getLocalHM(tripRequest.tripStartTime)
+            : { h: 10, m: 0 }; // fallback
+
+        const { h: endH, m: endM } = tripRequest?.tripEndTime
+            ? getLocalHM(tripRequest.tripEndTime)
+            : { h: 17, m: 0 }; // fallback
+
+        let cursor = toMinutes(startH, startM);
+        const endLimit = toMinutes(endH, endM);
+
+        const travelBuffer = 15; // دقائق انتقال تقديرية بين الأماكن
+
+        return places.map((loc) => {
+            const estMin = Number(loc.estimatedTime) || 60; // estimatedTime بالدقائق
+            const startStr = minutesToHHMM(cursor);
+
+            const finish = cursor + estMin;
+            const finishStr = minutesToHHMM(finish);
+
+            const exceeds = finish > endLimit;
+
+            // جهزي المؤشر للمكان التالي
+            cursor = finish + travelBuffer;
+
+            const imageUrl =
+                loc.coverPhotoUrl
+                    ? loc.coverPhotoUrl
+                    : loc.coverPhotoReference
+                        ? `https://wallet-api-l77z.onrender.com/api/photos?ref=${encodeURIComponent(
+                            loc.coverPhotoReference
+                        )}&maxWidth=800`
+                        : DEFAULT_IMG;
 
             return {
                 id: loc.id,
-                time: `${startHour}:00`,
+                time: startStr,
                 name: loc.name,
-                duration: `${startHour}:00 – ${startHour + loc.estimatedTime}:00`,
-                image: require("../assets/img/ramallah.jpg"),
+                duration: `${startStr} – ${finishStr}`,
+                imageUrl,
                 transport: "car",
                 distance: "—",
+                exceedsTimeWindow: exceeds, // اختياري للاستعراض/التلوين
             };
         });
-    }, [finalPlan, activeDay]);
+    }, [finalPlan, activeDay, tripRequest]);
+
 
 
 
     /* ===============================
        6) UI render helpers
        =============================== */
+
+
     const renderItem = ({ item, index }) => (
         <View style={styles.row}>
             {/* Left column */}
@@ -475,11 +513,7 @@ const TripPlan = () => {
                 {index < dayLocations.length - 1 && (
                     <View style={styles.transportBlock}>
                         <Ionicons
-                            name={
-                                item.transport === "bicycle"
-                                    ? "bicycle-outline"
-                                    : "car-outline"
-                            }
+                            name={item.transport === "bicycle" ? "bicycle-outline" : "car-outline"}
                             size={18}
                             color="#4A6741"
                         />
@@ -490,9 +524,16 @@ const TripPlan = () => {
 
             {/* Card */}
             <View style={styles.card}>
-                <Image source={item.image} style={styles.image} />
+                <Image
+                    source={{ uri: item.imageUrl }}
+                    style={styles.image}
+                    onError={() => console.log("Image failed:", item.imageUrl)}
+                />
+
+
                 <View style={styles.cardBody}>
                     <Text style={styles.place}>{item.name}</Text>
+
                     <View style={styles.details}>
                         <Ionicons name="time-outline" size={14} color="#777" />
                         <Text style={styles.duration}>{item.duration}</Text>
@@ -507,7 +548,6 @@ const TripPlan = () => {
     );
 
 
-
     // ===============================
     // ⏳ Loading state (before UI)
     // ===============================
@@ -517,6 +557,118 @@ const TripPlan = () => {
                 <Text>Calculating best routes...</Text>
             </View>
         );
+    }
+
+
+
+
+    // async function onSavePlan() {
+    //     try {
+    //         setSavingPlan(true);
+
+    //         // لازم تجيبي firebase uid من auth عندك
+    //         // const user_id  = user?.uid || user?.userID || user?.firebase_uid;
+    //         const user_id = user.userId
+
+    //         console.log("AUTH user object:", user);
+    //         console.log("user_id  to send:", user_id);
+
+
+
+
+    //         if (!user_id) {
+    //             alert("You need to login first.");
+    //             return;
+    //         }
+
+    //         const res = await fetch("https://wallet-api-l77z.onrender.com/api/saved_trip_plans", {
+    //             method: "POST",
+    //             headers: {
+    //                 "Content-Type": "application/json",
+    //                 "firebase-uid": user_id,
+    //             },
+    //             body: JSON.stringify({
+    //                 title: `${tripRequest?.destinationName || tripRequest?.destinationId} - ${tripRequest?.tripType}`,
+    //                 answeredSurvey: false,
+    //                 published: false,
+    //                 tripRequest,
+    //                 finalPlan,
+    //             }),
+    //         });
+
+    //         const data = await res.json();
+    //         if (!res.ok) throw new Error(data?.message || "Failed to save plan");
+
+    //         alert("Plan saved successfully!");
+    //     } catch (e) {
+    //         alert(e.message);
+    //     } finally {
+    //         setSavingPlan(false);
+    //     }
+    // }
+
+    async function onSavePlan() {
+        try {
+            setSavingPlan(true);
+
+            // ✅ نفس طريقتك: لازم نستخدم user.userId
+            const user_id = user?.userId;            // DB user_id
+            const firebase_uid = user?.firebase_uid; // Firebase uid
+
+            console.log("AUTH user object:", user);
+            console.log("user_id:", user_id);
+            console.log("firebase_uid:", firebase_uid);
+
+            if (!user_id || !firebase_uid) {
+                alert("You need to login first.");
+                return;
+            }
+
+            console.log("AUTH user object:", user);
+            console.log("user_id to send:", user_id);
+            console.log("firebase_uid to send:", firebase_uid);
+
+            // ✅ مهم: أحيانًا user بتكون null لثواني لأنه authContext لسه بعمل restore
+            if (loading) {
+                alert("Loading your account... try again in a moment.");
+                return;
+            }
+
+            if (!user_id) {
+                alert("You need to login first.");
+                return;
+            }
+
+            const res = await fetch("https://wallet-api-l77z.onrender.com/api/saved_trip_plans", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+
+                    // ✅ هذا اللي بدك إياه: معرّف المستخدم من DB
+                    "user-id": String(user_id),
+
+                    // ✅ إذا باك-إندك ما زال يعتمد على firebase_uid لأي سبب (middleware/lookup)، خليها كمان
+                    // ...(firebase_uid ? { "firebase-uid": firebase_uid } : {}),
+                    "firebase-uid": String(firebase_uid),
+                },
+                body: JSON.stringify({
+                    title: `${tripRequest?.destinationName || tripRequest?.destinationId} - ${tripRequest?.tripType}`,
+                    answeredSurvey: false,
+                    published: false,
+                    tripRequest,
+                    finalPlan,
+                }),
+            });
+
+            const data = await res.json();
+            if (!res.ok) throw new Error(data?.message || "Failed to save plan");
+
+            alert("Plan saved successfully!");
+        } catch (e) {
+            alert(e.message);
+        } finally {
+            setSavingPlan(false);
+        }
     }
 
 
@@ -546,12 +698,7 @@ const TripPlan = () => {
                                 <Text style={styles.dayDate}>{day}</Text>
                             </TouchableOpacity>
                         ))}
-                        {/* <Ionicons
-                            name="map-outline"
-                            size={20}
-                            color="#4A6741"
-                            style={{ marginLeft: 5 }}
-                        /> */}
+
 
                         <TouchableOpacity
                             onPress={() => {
@@ -574,29 +721,6 @@ const TripPlan = () => {
                             <Ionicons name="map-outline" size={20} color="#4A6741" />
                         </TouchableOpacity>
 
-                        {/* <TouchableOpacity
-                            onPress={() => {
-                                const dayKey = activeDay;
-                                const planForDay = finalPlan?.[dayKey];
-
-                                router.push({
-                                    pathname: "/TripMap",
-                                    params: {
-                                        day: dayKey,
-                                        planForDay: JSON.stringify(planForDay),
-                                    },
-                                });
-                            }}
-                        >
-                            <Ionicons
-                                name="map-outline"
-                                size={20}
-                                color="#4A6741"
-                                style={{ marginLeft: 5 }}
-                            />
-                        </TouchableOpacity> */}
-
-
                     </View>
 
                     {/* ===== Column headers ===== */}
@@ -612,6 +736,23 @@ const TripPlan = () => {
                         keyExtractor={(i) => i.id}
                         showsVerticalScrollIndicator={false}
                     />
+
+                    <TouchableOpacity
+                        onPress={onSavePlan}
+                        disabled={savingPlan}
+                        style={{
+                            backgroundColor: "#4A6741",
+                            paddingVertical: 14,
+                            borderRadius: 12,
+                            marginTop: 12,
+                            opacity: savingPlan ? 0.7 : 1,
+                        }}
+                    >
+                        <Text style={{ color: "#fff", textAlign: "center", fontWeight: "700" }}>
+                            {savingPlan ? "Saving..." : "Save this plan"}
+                        </Text>
+                    </TouchableOpacity>
+
                 </View>
             </ThemedContent>
         </ThemedViewSecond>

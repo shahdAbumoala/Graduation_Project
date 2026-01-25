@@ -161,9 +161,13 @@ function getLocationSuitableDays(tripRequest, loc) {
         const dayOfWeek = d.toLocaleString("en-us", { weekday: "short" }).toLowerCase();
 
         const openHour = loc.openHours && loc.openHours[dayOfWeek];
-        if (!openHour) continue; // هذا اليوم المكان ما له openHours
+        //if (!openHour) continue;
+        if (!openHour) { // if null
+            if (loc.closedDays?.includes(dayOfWeek)) continue;
+            suitableDays.push(dateKey);
+            continue;
+        }
 
-        // نحدد وقت الرحلة لهذا اليوم
         let dayStartStr = null;
         let dayEndStr = null;
 
@@ -207,7 +211,8 @@ function getLocationSuitableDays(tripRequest, loc) {
 }
 
 function ratingScoreNormalized(loc, weight = 2) {
-    const r = loc.rating ?? 0;     // 0..5 (لو null/undefined يصير 0)
+    const r = loc.rating ?? 2;
+    // 0..5 (لو null/undefined يصير 0)
     const rating01 = r / 5;        // 0..1
     return rating01 * weight;      // 0..weight
 }
