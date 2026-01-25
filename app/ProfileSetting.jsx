@@ -24,6 +24,12 @@ import { useUpdateName } from "../hooks/editProfile/useUpdateName";
 import { useUpdateTheme } from "../hooks/editProfile/useUpdateTheme";
 import { useUpdateLanguage } from "../hooks/editProfile/useUpdateLanguage";
 
+import { uploadToCloudinary } from "../utils/cloudinary";
+import { useUpdateProfileImage } from "../hooks/editProfile/useUpdateProfileImage";
+import { useLocalSearchParams } from "expo-router";
+
+
+
 export default function ProfileSetting() {
   const router = useRouter();
 
@@ -33,6 +39,10 @@ export default function ProfileSetting() {
   const { updateName } = useUpdateName();
   const { updateTheme } = useUpdateTheme();
   const { updateLanguage } = useUpdateLanguage();
+
+  const { updateProfileImage } = useUpdateProfileImage();
+  const { returnTo } = useLocalSearchParams();
+
 
   // 🔹 local UI state (safe defaults)
   const [profileImage, setProfileImage] = useState(null);
@@ -49,6 +59,9 @@ export default function ProfileSetting() {
     setTempName(user.name);
     setIsDark(user.theme === "dark");
     setLanguage(user.language || "en");
+    // show saved image if exists
+    setProfileImage(user.profile_image || null);
+
   }, [user]);
 
   // 🔹 SAFE GUARD (NO early return)
@@ -59,6 +72,7 @@ export default function ProfileSetting() {
   /* ================= ACTIONS ================= */
 
   const pickImage = async () => {
+  try {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
       Alert.alert("Permission required", "Allow gallery access");
@@ -79,9 +93,28 @@ export default function ProfileSetting() {
       { compress: 0.7, format: SaveFormat.JPEG }
     );
 
+    // show immediately (optional)
     setProfileImage(compressed.uri);
-    // from now the work for jenin
-  };
+
+    // upload to cloudinary
+    const imageUrl = await uploadToCloudinary(compressed.uri);
+
+    // save to DB
+    await updateProfileImage({
+      user_id: user.userId,
+      profile_image: imageUrl,
+    });
+
+    // update UI permanently
+    setProfileImage(imageUrl);
+    setUser((prev) => ({ ...prev, profile_image: imageUrl }));
+
+    Alert.alert("Success", "Profile photo updated!");
+  } catch (err) {
+    Alert.alert("Error", err.message);
+  }
+};
+
 
   const handleSaveName = async () => {
     if (!tempName.trim()) {
@@ -126,10 +159,17 @@ export default function ProfileSetting() {
         {/* Back */}
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.back()}
+          onPress={() =>
+            router.push(
+              typeof returnTo === "string"
+                ? returnTo
+                : "/(dashboard)/profile"
+            )
+          }
         >
           <Ionicons name="arrow-back" size={24} color="#4B5D4A" />
         </TouchableOpacity>
+
 
         <Text style={styles.title}>Profile Setting</Text>
 

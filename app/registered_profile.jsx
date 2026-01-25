@@ -162,8 +162,13 @@ export default function Profile() {
       {/* ================= PROFILE INFO ================= */}
       <View style={styles.profileSection}>
         <View style={styles.avatar}>
-          <Ionicons name="person" size={42} color="#9CA3AF" />
+          {user?.profile_image ? (
+            <Image source={{ uri: user.profile_image }} style={styles.avatarImage} />
+          ) : (
+            <Ionicons name="person" size={42} color="#9CA3AF" />
+          )}
         </View>
+
 
         <Text style={styles.userName}>{user.name}</Text>
         <Text style={styles.userEmail}>{user.email}</Text>
@@ -363,4 +368,10 @@ const styles = StyleSheet.create({
     color: "#5B7357",
     marginTop: 4,
   },
+  avatarImage: {
+  width: "100%",
+  height: "100%",
+  borderRadius: 50,
+},
+
 });
