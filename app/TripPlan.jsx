@@ -25,6 +25,10 @@ import { useTripTypeRules } from "../hooks/useTripTypeRules";
 import { useCategories } from "../hooks/useCategories";
 import { useAuth } from "../context/authContext";
 
+import { scheduleTripReminder, computeTripStartDateTime } from "../utils/notifications";
+import { Alert } from "react-native";
+
+
 
 const TripPlan = () => {
     const router = useRouter();
@@ -607,7 +611,7 @@ const TripPlan = () => {
     //     }
     // }
 
-    async function onSavePlan() {
+    async function onConfirmPlan() {
         try {
             setSavingPlan(true);
 
@@ -639,7 +643,7 @@ const TripPlan = () => {
                 return;
             }
 
-            const res = await fetch("https://wallet-api-l77z.onrender.com/api/saved_trip_plans", {
+            const res = await fetch("https://wallet-api-l77z.onrender.com/api/confirmed-trip-plans", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -660,10 +664,57 @@ const TripPlan = () => {
                 }),
             });
 
-            const data = await res.json();
-            if (!res.ok) throw new Error(data?.message || "Failed to save plan");
+            console.log("STATUS:", res.status);
+            console.log("URL:", res.url);
+            console.log("CONTENT-TYPE:", res.headers.get("content-type"));
 
-            alert("Plan saved successfully!");
+
+            const text = await res.text();   // 👈 read raw response
+            let data;
+
+            try {
+            data = JSON.parse(text);       // 👈 try to parse JSON
+            } catch {
+            throw new Error("Server returned non-JSON: " + text.slice(0, 80));
+            }
+
+            //const data = await res.json();
+            if (!res.ok) throw new Error(data?.message || "Failed to confirm plan");
+
+            // 2) Ask user if they want reminders (GOOD UX)
+            Alert.alert(
+            "Reminder",
+            "Do you want a notification 1 day before your trip?",
+            [
+                { text: "No thanks", style: "cancel" },
+                {
+                text: "Yes",
+                onPress: async () => {
+                    // tripId from backend if available, else fallback:
+                    const tripId = data?.id || data?.saved_trip_plan_id || "trip";
+
+                    const tripStart = computeTripStartDateTime(tripRequest);
+
+                    const notifId = await scheduleTripReminder({
+                    tripId,
+                    destinationName: tripRequest?.destinationName,
+                    tripStartDateTime: tripStart,
+                    });
+
+                    if (!notifId) {
+                    Alert.alert(
+                        "Couldn’t schedule reminder",
+                        "Notifications are disabled or the reminder time is already in the past."
+                    );
+                    } else {
+                    Alert.alert("Done ✅", "Reminder scheduled for 1 day before your trip.");
+                    }
+                },
+                },
+            ]
+            );
+
+            alert("Plan confirmed successfully!");
         } catch (e) {
             alert(e.message);
         } finally {
@@ -738,7 +789,7 @@ const TripPlan = () => {
                     />
 
                     <TouchableOpacity
-                        onPress={onSavePlan}
+                        onPress={onConfirmPlan}
                         disabled={savingPlan}
                         style={{
                             backgroundColor: "#4A6741",
@@ -749,7 +800,7 @@ const TripPlan = () => {
                         }}
                     >
                         <Text style={{ color: "#fff", textAlign: "center", fontWeight: "700" }}>
-                            {savingPlan ? "Saving..." : "Save this plan"}
+                            {savingPlan ? "Confirming..." : "Confirm this plan"}
                         </Text>
                     </TouchableOpacity>
 
