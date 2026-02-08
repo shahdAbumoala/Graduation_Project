@@ -14,8 +14,7 @@ import ThemedHeaderSecond from "../components/ThemedHeaderSecond";
 import ThemedViewSecond from "../components/ThemedViewSecond";
 import ThemedContent from "../components/ThemedContent";
 
-import { runTripEngine } from "./tripEngine";
-//import { LOCATIONS } from "./(dashboard)/data/locations";
+import { runTripEngine } from "./tripEngine";;
 import { optimizeDayRoute } from "./googleDirections";
 import { useLocations } from "../hooks/useLocations";
 
@@ -104,12 +103,6 @@ const TripPlan = () => {
         return `${pad2(hour)}:${pad2(minute)}`;
     }
 
-    /**
-     * Normalize open_hours from DB:
-     * - If already in { mon: {open:'HH:MM', close:'HH:MM'}, ... } => return as-is
-     * - If Google Places format: { periods: [{open:{day,hour,minute}, close:{day,hour,minute}}, ...] }
-     *   => convert to mon/tue.. with open/close strings.
-     */
     function normalizeOpenHours(openHoursRaw) {
         if (!openHoursRaw) return null;
 
@@ -548,9 +541,6 @@ const TripPlan = () => {
     );
 
 
-    // ===============================
-    // ⏳ Loading state (before UI)
-    // ===============================
     if (!tripRequest || loadingLocations || loadingRules || loadingCategories || !engineResult || loadingRoutes || !finalPlan) {
         return (
             <View style={{ padding: 20 }}>
@@ -559,53 +549,6 @@ const TripPlan = () => {
         );
     }
 
-
-
-
-    // async function onSavePlan() {
-    //     try {
-    //         setSavingPlan(true);
-
-    //         // لازم تجيبي firebase uid من auth عندك
-    //         // const user_id  = user?.uid || user?.userID || user?.firebase_uid;
-    //         const user_id = user.userId
-
-    //         console.log("AUTH user object:", user);
-    //         console.log("user_id  to send:", user_id);
-
-
-
-
-    //         if (!user_id) {
-    //             alert("You need to login first.");
-    //             return;
-    //         }
-
-    //         const res = await fetch("https://wallet-api-l77z.onrender.com/api/saved_trip_plans", {
-    //             method: "POST",
-    //             headers: {
-    //                 "Content-Type": "application/json",
-    //                 "firebase-uid": user_id,
-    //             },
-    //             body: JSON.stringify({
-    //                 title: `${tripRequest?.destinationName || tripRequest?.destinationId} - ${tripRequest?.tripType}`,
-    //                 answeredSurvey: false,
-    //                 published: false,
-    //                 tripRequest,
-    //                 finalPlan,
-    //             }),
-    //         });
-
-    //         const data = await res.json();
-    //         if (!res.ok) throw new Error(data?.message || "Failed to save plan");
-
-    //         alert("Plan saved successfully!");
-    //     } catch (e) {
-    //         alert(e.message);
-    //     } finally {
-    //         setSavingPlan(false);
-    //     }
-    // }
 
     async function onSavePlan() {
         try {
@@ -628,7 +571,7 @@ const TripPlan = () => {
             console.log("user_id to send:", user_id);
             console.log("firebase_uid to send:", firebase_uid);
 
-            // ✅ مهم: أحيانًا user بتكون null لثواني لأنه authContext لسه بعمل restore
+
             if (loading) {
                 alert("Loading your account... try again in a moment.");
                 return;
@@ -643,12 +586,7 @@ const TripPlan = () => {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
-
-                    // ✅ هذا اللي بدك إياه: معرّف المستخدم من DB
                     "user-id": String(user_id),
-
-                    // ✅ إذا باك-إندك ما زال يعتمد على firebase_uid لأي سبب (middleware/lookup)، خليها كمان
-                    // ...(firebase_uid ? { "firebase-uid": firebase_uid } : {}),
                     "firebase-uid": String(firebase_uid),
                 },
                 body: JSON.stringify({
@@ -672,11 +610,7 @@ const TripPlan = () => {
     }
 
 
-
-
-    /* ===============================
-       7) UI
-       =============================== */
+    //UI
     return (
         <ThemedViewSecond style={{ flex: 1 }}>
             <ThemedHeaderSecond showProfile={true} profileName="Trip Plan" />
