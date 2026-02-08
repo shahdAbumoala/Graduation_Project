@@ -554,58 +554,7 @@ const TripPlan = () => {
     }
 
 
-<<<<<<< HEAD
-    async function onSavePlan() {
-=======
-
-
-    // async function onSavePlan() {
-    //     try {
-    //         setSavingPlan(true);
-
-    //         // لازم تجيبي firebase uid من auth عندك
-    //         // const user_id  = user?.uid || user?.userID || user?.firebase_uid;
-    //         const user_id = user.userId
-
-    //         console.log("AUTH user object:", user);
-    //         console.log("user_id  to send:", user_id);
-
-
-
-
-    //         if (!user_id) {
-    //             alert("You need to login first.");
-    //             return;
-    //         }
-
-    //         const res = await fetch("https://wallet-api-l77z.onrender.com/api/saved_trip_plans", {
-    //             method: "POST",
-    //             headers: {
-    //                 "Content-Type": "application/json",
-    //                 "firebase-uid": user_id,
-    //             },
-    //             body: JSON.stringify({
-    //                 title: `${tripRequest?.destinationName || tripRequest?.destinationId} - ${tripRequest?.tripType}`,
-    //                 answeredSurvey: false,
-    //                 published: false,
-    //                 tripRequest,
-    //                 finalPlan,
-    //             }),
-    //         });
-
-    //         const data = await res.json();
-    //         if (!res.ok) throw new Error(data?.message || "Failed to save plan");
-
-    //         alert("Plan saved successfully!");
-    //     } catch (e) {
-    //         alert(e.message);
-    //     } finally {
-    //         setSavingPlan(false);
-    //     }
-    // }
-
     async function onConfirmPlan() {
->>>>>>> 2cb5d7d8f698c2d1025ef06f3735c2e3af30d038
         try {
             setSavingPlan(true);
 
@@ -662,9 +611,9 @@ const TripPlan = () => {
             let data;
 
             try {
-            data = JSON.parse(text);       // 👈 try to parse JSON
+                data = JSON.parse(text);       // 👈 try to parse JSON
             } catch {
-            throw new Error("Server returned non-JSON: " + text.slice(0, 80));
+                throw new Error("Server returned non-JSON: " + text.slice(0, 80));
             }
 
             //const data = await res.json();
@@ -672,35 +621,35 @@ const TripPlan = () => {
 
             // 2) Ask user if they want reminders (GOOD UX)
             Alert.alert(
-            "Reminder",
-            "Do you want a notification 1 day before your trip?",
-            [
-                { text: "No thanks", style: "cancel" },
-                {
-                text: "Yes",
-                onPress: async () => {
-                    // tripId from backend if available, else fallback:
-                    const tripId = data?.id || data?.saved_trip_plan_id || "trip";
+                "Reminder",
+                "Do you want a notification 1 day before your trip?",
+                [
+                    { text: "No thanks", style: "cancel" },
+                    {
+                        text: "Yes",
+                        onPress: async () => {
+                            // tripId from backend if available, else fallback:
+                            const tripId = data?.id || data?.saved_trip_plan_id || "trip";
 
-                    const tripStart = computeTripStartDateTime(tripRequest);
+                            const tripStart = computeTripStartDateTime(tripRequest);
 
-                    const notifId = await scheduleTripReminder({
-                    tripId,
-                    destinationName: tripRequest?.destinationName,
-                    tripStartDateTime: tripStart,
-                    });
+                            const notifId = await scheduleTripReminder({
+                                tripId,
+                                destinationName: tripRequest?.destinationName,
+                                tripStartDateTime: tripStart,
+                            });
 
-                    if (!notifId) {
-                    Alert.alert(
-                        "Couldn’t schedule reminder",
-                        "Notifications are disabled or the reminder time is already in the past."
-                    );
-                    } else {
-                    Alert.alert("Done ✅", "Reminder scheduled for 1 day before your trip.");
-                    }
-                },
-                },
-            ]
+                            if (!notifId) {
+                                Alert.alert(
+                                    "Couldn’t schedule reminder",
+                                    "Notifications are disabled or the reminder time is already in the past."
+                                );
+                            } else {
+                                Alert.alert("Done ✅", "Reminder scheduled for 1 day before your trip.");
+                            }
+                        },
+                    },
+                ]
             );
 
             alert("Plan confirmed successfully!");
