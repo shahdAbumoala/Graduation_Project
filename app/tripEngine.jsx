@@ -11,71 +11,33 @@ function localDateKey(d) {
 // 1) filterLocations.js
 export function filterLocations(tripRequest, allLocations) {
     return allLocations.reduce((acc, loc) => {
+
         if (loc.cityId !== tripRequest.destinationId) return acc;
 
-
-        // 2) نوع الرحلة
         if (tripRequest.tripType && !loc.tripTypes.includes(tripRequest.tripType)) return acc;
 
         // 3) recommended_for (DB tags)
         const locTags = Array.isArray(loc.recommendedFor) ? loc.recommendedFor : [];
         const userTag = (tripRequest.audienceTag || "").toLowerCase().trim();
-
         if (userTag) {
-            // إذا المكان عنده tags، لازم يدعم الاختيار
-            // وإذا المكان tags فاضية، اعتبريه عام (اختياري)
+            /**If the location has no tags, it's considered "public" (suitable for any audience).
+            If it has tags, it must include the user's choice. */
             const ok = locTags.length === 0 ? true : locTags.includes(userTag);
             if (!ok) return acc;
         }
 
 
-
-
-        const tags = Array.isArray(loc.recommendedFor) ? loc.recommendedFor : [];
-        const m = tripRequest.members || { children: 0, teens: 0, adults: 0, elders: 0 };
-
-        let audienceOk = true;
-
-        // إذا ما في tags بالمكان => لا تفلتره
-        if (tags.length > 0) {
-            // سياسة عملية:
-            // - إذا في أطفال => لازم المكان يدعم kids أو family
-            if ((m.children || 0) > 0) {
-                audienceOk = tags.includes("kids") || tags.includes("family");
-            }
-
-            // - إذا في كبار سن => لازم يدعم elderly أو family
-            if (audienceOk && (m.elders || 0) > 0) {
-                audienceOk = tags.includes("elderly") || tags.includes("family");
-            }
-
-            // - إذا ما في أطفال ولا كبار (عادة بالغين/مراهقين):
-            //   اعتبري solo/couples/friends/family كلها مناسبة
-            if (audienceOk && (m.children || 0) === 0 && (m.elders || 0) === 0) {
-                audienceOk =
-                    tags.includes("solo") ||
-                    tags.includes("couples") ||
-                    tags.includes("friends") ||
-                    tags.includes("family") ||
-                    tags.length === 0;
-            }
-        }
-
-        if (!audienceOk) return acc;
-
-
-
-        // 4) مفتوح في أيام الرحلة (منطق الأيام)
+        /**Open on the days of the trip (day logic)
+        Is the place open at least one day during the trip? */
         if (!locationOpenOnTripDays(tripRequest, loc)) return acc;
 
-        // 5) مناسب للوقت (per-day أو global)
+        // suitableDays: the days when the location is suitable for the time (based on open hours + flight time globally or per-day).
         const suitableDays = getLocationSuitableDays(tripRequest, loc);
-        if (suitableDays.length === 0) return acc;
+        if (suitableDays.length === 0) return acc; //If no suitable days are available, the location will be removed.
 
         // 6) التكلفة
         if (tripRequest.budgetMax && loc.maxCost > tripRequest.budgetMax) return acc;
 
-        // ✅ بدل ما نعدل loc نفسه، نعمل نسخة جديدة
         acc.push({ ...loc, suitableDays });
 
         return acc;
@@ -101,20 +63,16 @@ function getTripDays(tripRequest) {
 
 
 // This function checks if the location is open on any of the days included in the trip.
-//If the venue is closed on the days of the trip, it is excluded.
+//If the location is closed on the days of the trip, it is excluded.
 function locationOpenOnTripDays(tripRequest, loc) {
     const days = getTripDays(tripRequest);
-
-    // التأكد من أن المكان مفتوح في أي يوم من أيام الرحلة.
-    // some : هل يوجد على الأقل يوم واحد في الرحلة لا يكون في closedDays؟ 
-    return days.some((day) => { // use some mean th location just be open at leat one day in trip days  
-
-        return !loc.closedDays?.includes(day); //This sentence checks whether day is not in the closedDays list for the site (loc).
+    return days.some((day) => { // use some mean th location just be open at least one day in trip days  
+        return !loc.closedDays?.includes(day); //checks whether day is not in the closedDays list for the location
     });
 }
 
 
-function getLocationSuitableDays(tripRequest, loc) {
+function getLocationSuitableDays(tripRequest, loc) { // returns array like ["2026-02-09", "2026-02-10", "2026-02-12"]
 
     const tripDayTimes = tripRequest.tripDayTimes || {};
     const hasGlobalTime = !!(tripRequest.tripStartTime && tripRequest.tripEndTime);
@@ -124,15 +82,14 @@ function getLocationSuitableDays(tripRequest, loc) {
     start.setHours(0, 0, 0, 0);
     end.setHours(0, 0, 0, 0);
 
-    //const makeDateKey = (d) => d.toISOString().slice(0, 10); // "YYYY-MM-DD"
     const makeDateKey = (d) => localDateKey(d);
     const pad = (n) => (n < 10 ? "0" + n : "" + n);
 
     const suitableDays = [];
 
     for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-        const dateKey = makeDateKey(d);
-        const dayOfWeek = d.toLocaleString("en-us", { weekday: "short" }).toLowerCase();
+        const dateKey = makeDateKey(d); // e.g. "2026-02-09"
+        const dayOfWeek = d.toLocaleString("en-us", { weekday: "short" }).toLowerCase();  // "mon"
 
         const openHour = loc.openHours && loc.openHours[dayOfWeek];
         //if (!openHour) continue;
@@ -176,7 +133,6 @@ function getLocationSuitableDays(tripRequest, loc) {
         );
 
         if (startTime >= open && endTime <= close) {
-            // هذا اليوم مناسب
             suitableDays.push(dateKey);
         }
     }
@@ -208,7 +164,7 @@ export function scoreLocations(tripRequest, filteredLocations) {
 
 
         // 3) تناسب التكلفة:
-        score += costFitScore(tripRequest, loc); // هذه الدالة ستحسب السكور بناءً على التكلفة.
+        score += costFitScore(tripRequest, loc);
 
         // 4) تناسب الوقت:
         //score += timeFitScore(tripRequest, loc); // هذه الدالة ستحدد السكور بناءً على الوقت المتاح.
@@ -226,21 +182,52 @@ export function scoreLocations(tripRequest, filteredLocations) {
 
 
 
+
 //We use the costFitScore function to calculate the impact of cost on the score.
-function costFitScore(tripRequest, loc) {
-    if (!tripRequest.budgetMax) return 0;
+// function costFitScore(tripRequest, loc) {
+//     if (!tripRequest.budgetMax) return 0;
 
-    const maxBudgetPercentage = tripRequest.budgetMax;
+//     const maxBudgetPercentage = tripRequest.budgetMax;
 
-    // Low cost: less than 40% of the budget
-    if (loc.maxCost <= maxBudgetPercentage * 0.4) return 2;
+//     // Low cost: less than 40% of the budget
+//     if (loc.maxCost <= maxBudgetPercentage * 0.4) return 2;
 
-    // Average cost: between 40% and 70% of the budget
-    if (loc.maxCost <= maxBudgetPercentage * 0.7) return 1;
+//     // Average cost: between 40% and 70% of the budget
+//     if (loc.maxCost <= maxBudgetPercentage * 0.7) return 1;
 
-    //High cost: More than 70% of the budget
-    return 0;
+//     //High cost: More than 70% of the budget
+//     return 0;
+// }
+
+function countTripDays(tripRequest) {
+    const s = new Date(tripRequest.startDate); s.setHours(0, 0, 0, 0);
+    const e = new Date(tripRequest.endDate); e.setHours(0, 0, 0, 0);
+    if (e < s) return 1;
+    const diffDays = Math.round((e - s) / (24 * 60 * 60 * 1000)) + 1; // inclusive
+    return Math.max(1, diffDays);
 }
+
+function costFitScore(tripRequest, loc) {
+    const budgetMax = Number(tripRequest.budgetMax);
+    const cost = Number(loc.maxCost);
+
+    if (!Number.isFinite(budgetMax) || budgetMax <= 0) return 0;
+    if (!Number.isFinite(cost) || cost < 0) return 0;
+
+    const daysCount = countTripDays(tripRequest);
+    const dailyBudget = budgetMax / daysCount;
+
+    if (dailyBudget <= 0) return 0;
+
+    const ratio = cost / dailyBudget; // كم جزء من ميزانية اليوم بيأخذ المكان؟
+
+    // أرخص = نقاط أعلى
+    if (ratio <= 0.30) return 2;  // <= 30% من ميزانية اليوم
+    if (ratio <= 0.60) return 1;  // <= 60%
+    if (ratio <= 1.00) return 0;  // ضمن ميزانية اليوم بس غالي
+    return -1;                    // أغلى من ميزانية اليوم (عقوبة بسيطة)
+}
+
 
 
 
