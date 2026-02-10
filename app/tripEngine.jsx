@@ -72,8 +72,75 @@ function locationOpenOnTripDays(tripRequest, loc) {
 }
 
 
-function getLocationSuitableDays(tripRequest, loc) { // returns array like ["2026-02-09", "2026-02-10", "2026-02-12"]
+// function getLocationSuitableDays(tripRequest, loc) { // returns array like ["2026-02-09", "2026-02-10", "2026-02-12"]
 
+//     const tripDayTimes = tripRequest.tripDayTimes || {};
+//     const hasGlobalTime = !!(tripRequest.tripStartTime && tripRequest.tripEndTime);
+
+//     const start = new Date(tripRequest.startDate);
+//     const end = new Date(tripRequest.endDate);
+//     start.setHours(0, 0, 0, 0);
+//     end.setHours(0, 0, 0, 0);
+
+//     const makeDateKey = (d) => localDateKey(d);
+//     const pad = (n) => (n < 10 ? "0" + n : "" + n);
+
+//     const suitableDays = [];
+
+//     for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+//         const dateKey = makeDateKey(d); // e.g. "2026-02-09"
+//         const dayOfWeek = d.toLocaleString("en-us", { weekday: "short" }).toLowerCase();  // "mon"
+
+//         const openHour = loc.openHours && loc.openHours[dayOfWeek];
+//         //if (!openHour) continue;
+//         if (!openHour) { // if null
+//             if (loc.closedDays?.includes(dayOfWeek)) continue;
+//             suitableDays.push(dateKey);
+//             continue;
+//         }
+
+//         let dayStartStr = null;
+//         let dayEndStr = null;
+
+//         const perDay = tripDayTimes[dateKey];
+//         if (perDay && perDay.start && perDay.end) {
+//             dayStartStr = perDay.start;
+//             dayEndStr = perDay.end;
+//         } else if (hasGlobalTime) {
+//             dayStartStr = tripRequest.tripStartTime;
+//             dayEndStr = tripRequest.tripEndTime;
+//         } else {
+//             // لا global time ولا per-day time → نعتبره مناسب من ناحية الوقت
+//             suitableDays.push(dateKey);
+//             continue;
+//         }
+
+//         const open = new Date(`1970-01-01T${openHour.open}:00`);
+//         const close = new Date(`1970-01-01T${openHour.close}:00`);
+
+//         const dayStartDate = new Date(dayStartStr);
+//         const dayEndDate = new Date(dayEndStr);
+
+//         const startTime = new Date(
+//             `1970-01-01T${pad(dayStartDate.getHours())}:${pad(
+//                 dayStartDate.getMinutes()
+//             )}:00`
+//         );
+//         const endTime = new Date(
+//             `1970-01-01T${pad(dayEndDate.getHours())}:${pad(
+//                 dayEndDate.getMinutes()
+//             )}:00`
+//         );
+
+//         if (startTime >= open && endTime <= close) {
+//             suitableDays.push(dateKey);
+//         }
+//     }
+
+//     return suitableDays;
+// }
+
+function getLocationSuitableDays(tripRequest, loc) {
     const tripDayTimes = tripRequest.tripDayTimes || {};
     const hasGlobalTime = !!(tripRequest.tripStartTime && tripRequest.tripEndTime);
 
@@ -82,57 +149,117 @@ function getLocationSuitableDays(tripRequest, loc) { // returns array like ["202
     start.setHours(0, 0, 0, 0);
     end.setHours(0, 0, 0, 0);
 
-    const makeDateKey = (d) => localDateKey(d);
-    const pad = (n) => (n < 10 ? "0" + n : "" + n);
-
     const suitableDays = [];
 
-    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-        const dateKey = makeDateKey(d); // e.g. "2026-02-09"
-        const dayOfWeek = d.toLocaleString("en-us", { weekday: "short" }).toLowerCase();  // "mon"
+    // --- helpers ---
+    const toMinutes = (dateStr) => {
+        const d = new Date(dateStr);
+        return d.getHours() * 60 + d.getMinutes();
+    };
 
+    const hhmmToMinutes = (hhmm) => {
+        // expects "HH:MM"
+        if (!hhmm || typeof hhmm !== "string") return null;
+        const [h, m] = hhmm.split(":").map(Number);
+        if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+        return h * 60 + m;
+    };
+
+    const overlapMinutes = (aStart, aEnd, bStart, bEnd) => {
+        // intervals are [start, end) in minutes
+        const s = Math.max(aStart, bStart);
+        const e = Math.min(aEnd, bEnd);
+        return Math.max(0, e - s);
+    };
+
+    const localDateKey = (d) => {
+        const pad2 = (n) => String(n).padStart(2, "0");
+        const dt = new Date(d);
+        return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+    };
+
+    // dynamic minimum overlap (recommended)
+    const rawEst = Number(loc.estimatedTime);
+    const estMin = Number.isFinite(rawEst) && rawEst > 0 ? rawEst : null;
+
+    // clamp(estimatedTime, 30, 120) fallback 60
+    const minOverlapRequired =
+        estMin === null ? 60 : Math.max(30, Math.min(120, estMin));
+
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+        const dateKey = localDateKey(d);
+        const dayOfWeek = d.toLocaleString("en-us", { weekday: "short" }).toLowerCase();
+
+        // If the place has no openHours info for that day:
+        // - if day is listed in closedDays => skip
+        // - otherwise assume it's ok (your current behavior)
         const openHour = loc.openHours && loc.openHours[dayOfWeek];
-        //if (!openHour) continue;
-        if (!openHour) { // if null
+        if (!openHour) {
             if (loc.closedDays?.includes(dayOfWeek)) continue;
             suitableDays.push(dateKey);
             continue;
         }
 
-        let dayStartStr = null;
-        let dayEndStr = null;
+        // Determine user window for this day (per-day preferred, else global, else accept day)
+        let userStartStr = null;
+        let userEndStr = null;
 
         const perDay = tripDayTimes[dateKey];
-        if (perDay && perDay.start && perDay.end) {
-            dayStartStr = perDay.start;
-            dayEndStr = perDay.end;
+        if (perDay?.start && perDay?.end) {
+            userStartStr = perDay.start;
+            userEndStr = perDay.end;
         } else if (hasGlobalTime) {
-            dayStartStr = tripRequest.tripStartTime;
-            dayEndStr = tripRequest.tripEndTime;
+            userStartStr = tripRequest.tripStartTime;
+            userEndStr = tripRequest.tripEndTime;
         } else {
-            // لا global time ولا per-day time → نعتبره مناسب من ناحية الوقت
+            // no time window => do not block by time
             suitableDays.push(dateKey);
             continue;
         }
 
-        const open = new Date(`1970-01-01T${openHour.open}:00`);
-        const close = new Date(`1970-01-01T${openHour.close}:00`);
+        // Convert user window into minutes in day
+        let userStartMin = toMinutes(userStartStr);
+        let userEndMin = toMinutes(userEndStr);
 
-        const dayStartDate = new Date(dayStartStr);
-        const dayEndDate = new Date(dayEndStr);
+        // handle if user window crosses midnight (rare but possible)
+        // ex: 22:00 -> 02:00
+        const userCrossesMidnight = userEndMin <= userStartMin;
+        if (userCrossesMidnight) userEndMin += 24 * 60; // extend into next day
 
-        const startTime = new Date(
-            `1970-01-01T${pad(dayStartDate.getHours())}:${pad(
-                dayStartDate.getMinutes()
-            )}:00`
-        );
-        const endTime = new Date(
-            `1970-01-01T${pad(dayEndDate.getHours())}:${pad(
-                dayEndDate.getMinutes()
-            )}:00`
-        );
+        // Convert venue hours into minutes
+        const openMin = hhmmToMinutes(openHour.open);
+        const closeMinRaw = hhmmToMinutes(openHour.close);
 
-        if (startTime >= open && endTime <= close) {
+        if (openMin === null || closeMinRaw === null) {
+            // bad data: don't hard-fail; treat as suitable unless closedDays says otherwise
+            suitableDays.push(dateKey);
+            continue;
+        }
+
+        // handle overnight venue hours: close earlier than open => closes next day
+        let closeMin = closeMinRaw;
+        const venueOvernight = closeMin <= openMin;
+        if (venueOvernight) closeMin += 24 * 60;
+
+        // Now compute overlap between:
+        // user window [userStartMin, userEndMin]
+        // venue window [openMin, closeMin]
+        //
+        // BUT: when one side crosses midnight and the other doesn't, we might need to also consider shifted windows.
+        // We'll check overlap in two representations to be safe.
+
+        const overlaps = [];
+
+        // 1) direct
+        overlaps.push(overlapMinutes(userStartMin, userEndMin, openMin, closeMin));
+
+        // 2) also consider user window shifted +24h (helps when venue overnight and user not, or vice versa)
+        overlaps.push(overlapMinutes(userStartMin + 24 * 60, userEndMin + 24 * 60, openMin, closeMin));
+        overlaps.push(overlapMinutes(userStartMin, userEndMin, openMin + 24 * 60, closeMin + 24 * 60));
+
+        const bestOverlap = Math.max(...overlaps);
+
+        if (bestOverlap >= minOverlapRequired) {
             suitableDays.push(dateKey);
         }
     }
@@ -140,9 +267,9 @@ function getLocationSuitableDays(tripRequest, loc) { // returns array like ["202
     return suitableDays;
 }
 
+
 function ratingScoreNormalized(loc, weight = 2) {
-    const r = loc.rating ?? 2;
-    // 0..5 (لو null/undefined يصير 0)
+    const r = loc.rating ?? 2.5;
     const rating01 = r / 5;        // 0..1
     return rating01 * weight;      // 0..weight
 }
@@ -152,8 +279,6 @@ function ratingScoreNormalized(loc, weight = 2) {
 export function scoreLocations(tripRequest, filteredLocations) {
     return filteredLocations.map((loc) => {
         let score = 0;
-
-
         const isPreferred =
             Array.isArray(tripRequest.preferredPlaces) &&
             tripRequest.preferredPlaces.some(
@@ -162,16 +287,11 @@ export function scoreLocations(tripRequest, filteredLocations) {
 
         if (isPreferred) score += 5;
 
-
-        // 3) تناسب التكلفة:
         score += costFitScore(tripRequest, loc);
 
         // 4) تناسب الوقت:
         //score += timeFitScore(tripRequest, loc); // هذه الدالة ستحدد السكور بناءً على الوقت المتاح.
         score += Math.min(2, (loc.suitableDays?.length || 0) / 2);
-
-
-
 
         // 5) rating (Normalized)
         score += ratingScoreNormalized(loc, 2);
