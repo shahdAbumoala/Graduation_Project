@@ -160,14 +160,12 @@ const CreatePlan = () => {
     const [hotelNights, setHotelNights] = useState(""); // numeric or derived from selected nights
 
 
-    const [placesPerDay, setPlacesPerDay] = useState({}); // يحتوي على الأماكن لكل يوم
+    //const [placesPerDay, setPlacesPerDay] = useState({}); // يحتوي على الأماكن لكل يوم
 
     // التعديل في المدخلات:
     const handlePlacesPerDayChange = (day, count) => {
         setPlacesPerDay((prev) => ({ ...prev, [day]: count }));
     };
-
-
 
     const { cities, isLoading: citiesLoading, loadCities } = useCities();
     const { tripTypes = [], isLoading: tripTypesLoading, fetchTripTypes } = useTripTypes();
@@ -190,14 +188,9 @@ const CreatePlan = () => {
         fetchTripTypes();
     }, [loadCities, fetchTripTypes]);
 
-
-
-
     useEffect(() => {
         console.log("tripTypes:", tripTypes);
     }, [tripTypes]);
-
-
 
     useEffect(() => {
         if (!selectedCity?.id || !tripType) return;
@@ -219,7 +212,6 @@ const CreatePlan = () => {
     const filteredCityPlaces = cityPlaces.filter((p) =>
         p.name.toLowerCase().includes(placesSearch.toLowerCase())
     );
-
 
     const loadPlacesForCity = async (city) => {
         try {
@@ -246,7 +238,6 @@ const CreatePlan = () => {
             };
 
             let allResults = [];
-
             // ======= الصفحة 1 =======
             const firstPage = await fetchPage(initialUrl);
 
@@ -294,10 +285,8 @@ const CreatePlan = () => {
         }
     };
 
-
     const searchPlaceByNameInCity = async (text, city) => {
         if (!city || !text.trim()) return;
-
         try {
             setGooglePlacesLoading(true);
             setPlacesError(null);
@@ -352,27 +341,18 @@ const CreatePlan = () => {
         }
     }, [placesSearch, cityPlaces, selectedCity]);
 
-
-
     const handleSelectDestination = (city) => {
         setDestination(city.name); // يظهر بالـ UI + يروح مع الـ payload
         setSelectedCity(city);     // نخزّن lat/lng جوّا
-
         setDestinationModalVisible(false);
-
         // نفضّي الأشياء اللي تعتمد على المدينة السابقة
         setPreferredPlaces([]);
         setPlacesSearch("");
         setCityPlaces([]);
         setPlacesError(null);
-
         // نجيب الأماكن من Google للمدينة الجديدة
         loadPlacesForCity(city);
     };
-
-
-
-
 
     // helpers , Generate a matrix of days or nights between two dates.
     const getDateStringsBetween = (sDate, eDate) => {
@@ -492,12 +472,8 @@ const CreatePlan = () => {
     // Time selection with enforcement of 30-minute minimum gap
     const onSelectTime = (timeDate) => {
         if (!timeTarget) { setTimeModalVisible(false); return; }
-
-
-
         const applyForSingle = (target, pickedTimeOnly) => {
             if (!startDate) { Alert.alert("Missing date", "Select start date first."); return { ok: false }; }
-
             const picked = combineDateWithTime(startDate, pickedTimeOnly);
 
             if (target === "tripStartTime") {
@@ -525,7 +501,6 @@ const CreatePlan = () => {
                     }
                 }
                 setTripEndTime(picked);
-
                 // إذا اخترت global، امسح per-day لتجنب التضارب
                 setTripDayTimes({});
                 return { ok: true };
@@ -589,7 +564,6 @@ const CreatePlan = () => {
             // اختياري: إذا دخل global، صفّر per-day
             // setTripDayTimes({});
 
-
         } else {
             // single-day / busy
             // applyForSingle(timeTarget);
@@ -614,7 +588,6 @@ const CreatePlan = () => {
         });
     };
 
-
     const isMultiDay = useMemo(() => {
         if (!startDate || !endDate) return false;
         const s = new Date(startDate); s.setHours(0, 0, 0, 0);
@@ -638,7 +611,6 @@ const CreatePlan = () => {
             return [...prev, k];
         });
     };
-
 
     // Submit handler , Verify the data. Build the payload with all the information. payload : (object) It's all the information you've gathered/collected about the trip, organized and ready to send.
     //  Submit the data to the next TripPlan page.
@@ -694,7 +666,6 @@ const CreatePlan = () => {
         setTimeModalVisible(true);
     };
 
-
     const openPerDayTimePicker = (target) => {
         if (!startDate || !endDate) {
             Alert.alert("Missing dates", "Please select start and end dates first.");
@@ -725,7 +696,6 @@ const CreatePlan = () => {
         setTimeModalVisible(true);
     };
 
-
     const clearPerDayTimes = () => {
         setTripDayTimes({});
     };
@@ -734,7 +704,6 @@ const CreatePlan = () => {
         setTripStartTime(null);
         setTripEndTime(null);
     };
-
 
     const validateTimeSelection = () => {
         const globalOk = hasGlobalTime();
@@ -757,7 +726,6 @@ const CreatePlan = () => {
             );
             return false;
         }
-
         return true;
     };
 
@@ -767,8 +735,6 @@ const CreatePlan = () => {
         if (!endDate) { alert("Please choose an end date."); return; }
         if (endDate < startDate) { alert("End date cannot be before start date."); return; }
         if (!validateTimeSelection()) return;
-
-
 
         // Build tripDayTimes payload as ISO strings
         // const tripDaysPayload = {};
@@ -804,7 +770,6 @@ const CreatePlan = () => {
 
         setIsSubmitting(true);
 
-
         try {
             const hasAnyPerDayTime = Object.values(tripDayTimes || {}).some(
                 (v) => v?.start && v?.end
@@ -838,7 +803,7 @@ const CreatePlan = () => {
                 wantHotel,
                 hotelNights: hotelNights ? Number(hotelNights) : null,
                 selectedNights: selectedNightKeys,
-                placesPerDay,
+                //placesPerDay,
             };
 
             console.log("Submitting Plan:\n", JSON.stringify(payload, null, 2));
@@ -910,9 +875,6 @@ const CreatePlan = () => {
                         <Ionicons name="chevron-down" size={18} color="#5B7357" />
                     </TouchableOpacity>
 
-
-
-
                     <Modal visible={destinationModalVisible} animationType="slide">
                         <View style={styles.modalHeader}>
                             <TextInput
@@ -948,8 +910,6 @@ const CreatePlan = () => {
                         </ScrollView>
                     </Modal>
 
-
-
                     <Text style={styles.label}>Recommended For (choose one)</Text>
 
                     <View style={{ marginTop: 6 }}>
@@ -984,7 +944,6 @@ const CreatePlan = () => {
                         </TouchableOpacity>
                     )}
 
-
                     {/* Budget */}
                     <Text style={styles.label}>Max Budget for the whole trip</Text>
                     <TextInput
@@ -994,7 +953,6 @@ const CreatePlan = () => {
                         value={budgetMax}
                         onChangeText={setBudgetMax}
                     />
-
 
                     {/* Start & End Date */}
                     <Text style={styles.label}>Start & End Date</Text>
@@ -1023,7 +981,6 @@ const CreatePlan = () => {
                         </TouchableOpacity>
                     )}
 
-
                     {/* Trip Time (daily) — single-day defaults */}
                     <Text style={styles.label}>
                         {isMultiDay
@@ -1032,8 +989,6 @@ const CreatePlan = () => {
                         }
 
                     </Text>
-
-
 
                     <View style={{ flexDirection: "row", gap: 8 }}>
                         <TouchableOpacity
@@ -1100,14 +1055,12 @@ const CreatePlan = () => {
                     <TouchableOpacity style={styles.dropdown} onPress={() => setTripTypeModalVisible(true)}>
                         {/* <Text style={{ flex: 1 }}>{tripType || "Select trip type"}</Text> */}
 
-
                         <Text style={{ flex: 1 }}>
                             {selectedTripTypeObj?.name || "Select trip type"}
                         </Text>
 
                         <Ionicons name="chevron-down" size={18} color="#5B7357" />
                     </TouchableOpacity>
-
 
                     <Text style={styles.label}>Preferred Places (Specific places you wish to visit) Optional</Text>
                     <TouchableOpacity
@@ -1215,10 +1168,6 @@ const CreatePlan = () => {
 
                     </Modal>
 
-
-
-
-
                     <Modal visible={tripTypeModalVisible} animationType="slide">
                         <View style={styles.modalHeader}>
                             <Text style={{ fontWeight: "600" }}>Trip Types</Text>
@@ -1237,13 +1186,23 @@ const CreatePlan = () => {
                                     <TouchableOpacity
                                         key={item.id}
                                         style={styles.modalRow}
-                                        onPress={() => {
-                                            setTripType(item.slug);
-                                            setPreferredPlaces([]);
-                                            setPlacesSearch("");
+                                        // onPress={() => {
+                                        //     setTripType(item.slug);
+                                        //     setPreferredPlaces([]);
+                                        //     setPlacesSearch("");
 
+                                        //     setTripTypeModalVisible(false);
+                                        // }}
+                                        onPress={() => {
+                                            const nextSlug = item.slug;
+                                            setTripType(prev => {
+                                                if (prev && prev !== nextSlug) setPreferredPlaces([]);
+                                                return nextSlug;
+                                            });
+                                            setPlacesSearch("");
                                             setTripTypeModalVisible(false);
                                         }}
+
                                     >
                                         <Text>{item.name}</Text>
                                         {/* لو بدك عربي: <Text>{item.name_ar}</Text> */}
@@ -1530,4 +1489,3 @@ const styles = StyleSheet.create({
         alignItems: "center",
     },
 });
-

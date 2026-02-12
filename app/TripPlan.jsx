@@ -49,6 +49,7 @@ const TripPlan = () => {
     const [loadingRoutes, setLoadingRoutes] = useState(true);
     const [activeDayIndex, setActiveDayIndex] = useState(0);
     const [savingPlan, setSavingPlan] = useState(false);
+    const [favoritesAlertShown, setFavoritesAlertShown] = useState(false);
     const { locations, isLoading: loadingLocations, fetchLocations } = useLocations();
     const { dayPattern, isLoading: loadingRules, fetchTripTypeRules } = useTripTypeRules();
     const { categories, isLoading: loadingCategories, fetchCategories } = useCategories();
@@ -294,36 +295,45 @@ const TripPlan = () => {
     }, [dayPattern, categories]);
 
 
-
-
-    /* ===============================
-       2) Run Trip Engine
-       =============================== */
-
+    // 2) Run Trip Engine
     const engineResult = useMemo(() => {
         if (!tripRequest) return null;
         if (loadingLocations || loadingRules || loadingCategories) return null;
         if (!normalizedLocations.length) return null;
 
+        console.log("TripRequest preferredPlaces:", tripRequest?.preferredPlaces);
+        console.log("First preferred:", tripRequest?.preferredPlaces?.[0]);
+
+
         return runTripEngine(tripRequest, normalizedLocations, dayPatternIds);
     }, [tripRequest, normalizedLocations, loadingLocations, loadingRules, loadingCategories, dayPatternIds]);
 
 
-
-    /* ===============================
-       3) Debug logs (Terminal output)
-       =============================== */
+    //3) Debug logs (Terminal output)
     useEffect(() => {
-        if (!engineResult) return;
+        if (!engineResult || favoritesAlertShown) return;
 
         console.log("========== 🚀 Trip Engine Result ==========");
         console.log("🟢 Trip Request:", tripRequest);
-        console.log("🟡 Filtered Locations:", engineResult.allCandidates);
-        console.log("🔵 Scored Locations:", engineResult.scoredCandidates);
+        // console.log("🟡 Filtered Locations:", engineResult.allCandidates);
+        //console.log("🔵 Scored Locations:", engineResult.scoredCandidates);
         console.log("📅 Daily Plan:", engineResult.dailyPlan);
-
+        console.log("✅ Favorites placement report:", engineResult.favoritePlacementReport);
         console.log("==========================================");
-    }, [engineResult]);
+
+        // ✅ هنا بالزبط ضيفي هذا الجزء:
+        const failed = engineResult.favoritePlacementReport?.failed || [];
+        if (failed.length) {
+            console.log("❗ Favorites failed:", failed);
+
+            Alert.alert(
+                "Some favorites couldn’t be added",
+                failed.map(f => `• ${f.name}: ${f.reason}`).join("\n")
+            );
+            setFavoritesAlertShown(true);
+        }
+    }, [engineResult, tripRequest]);
+
 
     useEffect(() => {
         if (!engineResult?.dailyPlan) return;
@@ -383,12 +393,6 @@ const TripPlan = () => {
             isMounted = false;
         };
     }, [engineResult]);
-
-
-
-    /* ===============================
-       4) Extract trip days
-       =============================== */
 
 
     const days = useMemo(() => {

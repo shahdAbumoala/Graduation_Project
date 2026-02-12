@@ -10,22 +10,31 @@ function localDateKey(d) {
 
 // 1) filterLocations.js
 export function filterLocations(tripRequest, allLocations) {
+    const preferredSet = new Set(
+        (tripRequest.preferredPlaces || [])
+            .map(p => p?.placeId)
+            .filter(Boolean)
+    );
+
     return allLocations.reduce((acc, loc) => {
 
         if (loc.cityId !== tripRequest.destinationId) return acc;
 
         if (tripRequest.tripType && !loc.tripTypes.includes(tripRequest.tripType)) return acc;
 
-        // 3) recommended_for (DB tags)
-        const locTags = Array.isArray(loc.recommendedFor) ? loc.recommendedFor : [];
-        const userTag = (tripRequest.audienceTag || "").toLowerCase().trim();
-        if (userTag) {
-            /**If the location has no tags, it's considered "public" (suitable for any audience).
-            If it has tags, it must include the user's choice. */
-            const ok = locTags.length === 0 ? true : locTags.includes(userTag);
-            if (!ok) return acc;
-        }
+        const isPreferred = preferredSet.has(loc.googlePlaceId);
 
+        // 3) recommended_for (DB tags)
+        // audienceTag filter ONLY if not preferred
+        if (!isPreferred) {
+            const locTags = Array.isArray(loc.recommendedFor) ? loc.recommendedFor : [];
+            const userTag = (tripRequest.audienceTag || "").toLowerCase().trim();
+
+            if (userTag) {
+                const ok = locTags.length === 0 ? true : locTags.includes(userTag);
+                if (!ok) return acc;
+            }
+        }
 
         /**Open on the days of the trip (day logic)
         Is the place open at least one day during the trip? */
@@ -241,13 +250,7 @@ function getLocationSuitableDays(tripRequest, loc) {
         const venueOvernight = closeMin <= openMin;
         if (venueOvernight) closeMin += 24 * 60;
 
-        // Now compute overlap between:
-        // user window [userStartMin, userEndMin]
-        // venue window [openMin, closeMin]
-        //
-        // BUT: when one side crosses midnight and the other doesn't, we might need to also consider shifted windows.
-        // We'll check overlap in two representations to be safe.
-
+        // Now compute overlap between: user window [userStartMin, userEndMin] and venue window [openMin, closeMin]
         const overlaps = [];
 
         // 1) direct
@@ -256,24 +259,20 @@ function getLocationSuitableDays(tripRequest, loc) {
         // 2) also consider user window shifted +24h (helps when venue overnight and user not, or vice versa)
         overlaps.push(overlapMinutes(userStartMin + 24 * 60, userEndMin + 24 * 60, openMin, closeMin));
         overlaps.push(overlapMinutes(userStartMin, userEndMin, openMin + 24 * 60, closeMin + 24 * 60));
-
         const bestOverlap = Math.max(...overlaps);
 
         if (bestOverlap >= minOverlapRequired) {
             suitableDays.push(dateKey);
         }
     }
-
     return suitableDays;
 }
-
 
 function ratingScoreNormalized(loc, weight = 2) {
     const r = loc.rating ?? 2.5;
     const rating01 = r / 5;        // 0..1
     return rating01 * weight;      // 0..weight
 }
-
 
 // 2) scoreLocations
 export function scoreLocations(tripRequest, filteredLocations) {
@@ -286,38 +285,13 @@ export function scoreLocations(tripRequest, filteredLocations) {
             );
 
         if (isPreferred) score += 5;
-
         score += costFitScore(tripRequest, loc);
-
-        // 4) تناسب الوقت:
-        //score += timeFitScore(tripRequest, loc); // هذه الدالة ستحدد السكور بناءً على الوقت المتاح.
         score += Math.min(2, (loc.suitableDays?.length || 0) / 2);
-
-        // 5) rating (Normalized)
         score += ratingScoreNormalized(loc, 2);
-
-        return { ...loc, score }; // رجعنا المكان مع السكور الخاص به.
-    }).sort((a, b) => b.score - a.score); // ترتيب الأماكن من الأعلى للمنخفض حسب السكور.
+        return { ...loc, score };
+    }).sort((a, b) => b.score - a.score);
 }
 
-
-
-
-//We use the costFitScore function to calculate the impact of cost on the score.
-// function costFitScore(tripRequest, loc) {
-//     if (!tripRequest.budgetMax) return 0;
-
-//     const maxBudgetPercentage = tripRequest.budgetMax;
-
-//     // Low cost: less than 40% of the budget
-//     if (loc.maxCost <= maxBudgetPercentage * 0.4) return 2;
-
-//     // Average cost: between 40% and 70% of the budget
-//     if (loc.maxCost <= maxBudgetPercentage * 0.7) return 1;
-
-//     //High cost: More than 70% of the budget
-//     return 0;
-// }
 
 function countTripDays(tripRequest) {
     const s = new Date(tripRequest.startDate); s.setHours(0, 0, 0, 0);
@@ -330,59 +304,22 @@ function countTripDays(tripRequest) {
 function costFitScore(tripRequest, loc) {
     const budgetMax = Number(tripRequest.budgetMax);
     const cost = Number(loc.maxCost);
-
     if (!Number.isFinite(budgetMax) || budgetMax <= 0) return 0;
     if (!Number.isFinite(cost) || cost < 0) return 0;
-
     const daysCount = countTripDays(tripRequest);
     const dailyBudget = budgetMax / daysCount;
-
     if (dailyBudget <= 0) return 0;
-
-    const ratio = cost / dailyBudget; // كم جزء من ميزانية اليوم بيأخذ المكان؟
-
-    // أرخص = نقاط أعلى
-    if (ratio <= 0.30) return 2;  // <= 30% من ميزانية اليوم
+    const ratio = cost / dailyBudget; // What portion of the day's cost does the location take up?
+    if (ratio <= 0.30) return 2;  // <= 30% of today's budget
     if (ratio <= 0.60) return 1;  // <= 60%
-    if (ratio <= 1.00) return 0;  // ضمن ميزانية اليوم بس غالي
-    return -1;                    // أغلى من ميزانية اليوم (عقوبة بسيطة)
+    if (ratio <= 1.00) return 0;  // Within today's budget, but expensive
+    return -1; // More expensive than today's budget (a minor penalty)
 }
 
-
-
-
-// We use the timeFitScore function to calculate the effect of time compatibility with openHours.
-function timeFitScore(tripRequest, loc) {
-    const tripStart = new Date(tripRequest.tripStartTime);
-    const tripEnd = new Date(tripRequest.tripEndTime);
-    const dayOfWeek = tripStart.toLocaleString("en-us", { weekday: "short" }).toLowerCase(); //// Get the day from the trip date
-
-    const openHour = loc.openHours[dayOfWeek]; //We are looking into today's working hours.
-    if (openHour) {
-        const open = new Date(`1970-01-01T${openHour.open}:00`); //// Convert time to comparable date
-        const close = new Date(`1970-01-01T${openHour.close}:00`);
-
-        // If the trip starts and ends within the location's opening hours, we award 2 points
-        if (tripStart >= open && tripEnd <= close) {
-            return 2;
-        }
-
-        //// If the trip partially overlaps with working hours (part of the trip is within working hours)
-        if (tripStart < close && tripEnd > open) {
-            return 1;
-        }
-    }
-    return 0; /// If the place is closed at this time, we award 0 points.
-}
-
-
-
-
+//It calculates how many hours the user has available on a given day.
 function getTripHoursForDay(tripRequest, dayKey) {
     const perDay = tripRequest.tripDayTimes?.[dayKey];
-
     let startStr = null, endStr = null;
-
     if (perDay?.start && perDay?.end) {
         startStr = perDay.start;
         endStr = perDay.end;
@@ -392,161 +329,180 @@ function getTripHoursForDay(tripRequest, dayKey) {
     } else {
         return 0;
     }
-
     const start = new Date(startStr);
     const end = new Date(endStr);
     const diffMs = end.getTime() - start.getTime();
     if (diffMs <= 0) return 0;
-
     return diffMs / (60 * 60 * 1000);
 }
 
-
-
+//It calculates the average duration of a single location (in hours)
 function estimateAvgPlaceHours(locs) {
-    const timesMin = locs
-        .map(l => Number(l.estimatedTime))
-        .filter(t => Number.isFinite(t) && t > 0);
-
-    if (!timesMin.length) return 2;
-
-    const avgMin = timesMin.reduce((a, b) => a + b, 0) / timesMin.length;
-    const avgHours = avgMin / 60;
-
-    return Math.min(4, Math.max(1, avgHours));
+    const timesMin = (Array.isArray(locs) ? locs : [])
+        .map(l => Number(l?.estimatedTime))
+        .filter(t => Number.isFinite(t) && t > 0)
+        .sort((a, b) => a - b);
+    if (!timesMin.length) return 2; //fallback
+    const mid = Math.floor(timesMin.length / 2);
+    const medianMin =
+        timesMin.length % 2 === 1
+            ? timesMin[mid]
+            : (timesMin[mid - 1] + timesMin[mid]) / 2;
+    const hours = medianMin / 60;
+    return Math.min(4, Math.max(1, hours));
 }
 
 
-
-// helper: returns ["YYYY-MM-DD", ...] inclusive
+// A list of the days between the start and end dates is displayed, including. And return them in the format: ["YYYY-MM-DD", ...]
 function getDateStringsBetween(startISO, endISO) {
     if (!startISO || !endISO) return [];
     const s = new Date(startISO); s.setHours(0, 0, 0, 0);
     const e = new Date(endISO); e.setHours(0, 0, 0, 0);
     if (e < s) return [];
-
     const arr = [];
     const cur = new Date(s);
     while (cur <= e) {
-        //arr.push(cur.toISOString().slice(0, 10));
         arr.push(localDateKey(cur));
-
         cur.setDate(cur.getDate() + 1);
     }
     return arr;
 }
 
-
-
-//------------------------------
-
-
-
-// applyTripTypeRules.js
+//This creates "Buckets" based on the categoryId found in the tripType (dayPattern) rules.
+// A Bucket is a list for each category, containing the appropriate places for that category, sorted from highest to lowest score.
 export function applyTripTypeRules(dayPattern, scoredLocations) {
     if (!Array.isArray(dayPattern) || dayPattern.length === 0) return {};
-
     const buckets = {};
-
     for (const rule of dayPattern) {
         for (const cat of rule.categories || []) {
             if (!buckets[cat]) buckets[cat] = [];
         }
     }
-
-
     for (const loc of scoredLocations) {
         const cid = loc.categoryId;
         if (cid && buckets[cid]) {
             buckets[cid].push(loc);
         }
     }
-
-
     Object.keys(buckets).forEach((k) => {
         buckets[k].sort((a, b) => b.score - a.score);
     });
-
     return buckets;
 }
 
-
-
-
-
-
-
-
-
-
+//The function that converts a list of locations (scoredLocations) + rules (dayPattern) into a daily plan.
 export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized, scoredLocations) {
     const days = getDateStringsBetween(tripRequest.startDate, tripRequest.endDate);
-
     const plan = {};
     const remainingHours = {};
-    const usedPlaceIds = new Set();
+    const usedPlaceIds = new Set(); //Set to prevent the same place from being used more than once a day.
 
-    // init
+    // init for each day (تهيئة)
     for (const day of days) {
-        plan[day] = { places: [], totalHours: 0 };
-        remainingHours[day] = getTripHoursForDay(tripRequest, day);
+        plan[day] = { places: [], totalHours: 0 }; //totalHours: Total hours of the places that were placed
+        remainingHours[day] = getTripHoursForDay(tripRequest, day);//Available hours of day
     }
 
     const avgPlace = estimateAvgPlaceHours(scoredLocations);
-    const ppd = tripRequest.placesPerDay || {};
     const maxPlacesPerDay = {};
-
     for (const day of days) {
-        const userVal = ppd?.[day];
-        if (userVal !== undefined && userVal !== null && userVal !== "") {
-            maxPlacesPerDay[day] = Math.max(0, Number(userVal) || 0);
-        } else {
-            const hours = remainingHours[day] || 0;
-            maxPlacesPerDay[day] = hours > 0 ? Math.max(1, Math.floor(hours / avgPlace)) : 0;
-        }
+        const hours = remainingHours[day] || 0;
+        maxPlacesPerDay[day] = hours > 0 ? Math.max(1, Math.floor(hours / avgPlace)) : 0;
     }
 
 
-    // مؤشرات لكل category عشان نوزّع "الأفضل" على الأيام بالتتابع
-    const idx = {};
-    Object.keys(categorized || {}).forEach((cat) => (idx[cat] = 0));
+    // PASS 0: FAVORITES FIRST
+    // Try to place user's preferred places first (but still respect time + suitableDays)
+    const favoriteGoogleIds = new Set(
+        (tripRequest.preferredPlaces || [])
+            .map(p => p?.placeId)
+            .filter(Boolean)
+    );
 
+    console.log("PREFERRED PLACES RAW:", tripRequest.preferredPlaces);
+    console.log("FAVORITE GOOGLE IDS:", [...favoriteGoogleIds]);
+    console.log("SAMPLE SCORED googlePlaceId:", scoredLocations.slice(0, 3).map(x => x.googlePlaceId));
+
+    // favorites must be chosen from scoredLocations
+    const favorites = (Array.isArray(scoredLocations) ? scoredLocations : [])
+        .filter(loc => favoriteGoogleIds.has(loc.googlePlaceId))
+        .sort((a, b) => (b.score || 0) - (a.score || 0));
+
+    const favoritePlacementReport = { //find out if a favorite wasn't added and why.
+        placed: [],   // { placeId, name, day }
+        failed: [],   // { placeId, name, reason }
+    };
+
+    for (const fav of favorites) {
+        if (!fav || usedPlaceIds.has(fav.id)) continue;
+        const durHours = (Number(fav.estimatedTime) || 0) / 60;
+        //If estimatedTime is not valid:
+        if (durHours <= 0) {
+            favoritePlacementReport.failed.push({
+                placeId: fav.googlePlaceId,
+                name: fav.name,
+                reason: "Missing/invalid estimatedTime",
+            });
+            continue;
+        }
+        let placed = false;
+
+        // Try earliest suitable day that has enough remaining time
+        for (const day of days) {
+            if (!fav.suitableDays?.includes(day)) continue;
+            const rem = remainingHours[day] || 0;
+            if (rem <= 0) continue;
+            if (durHours > rem) continue;
+
+            plan[day].places.push(fav);
+            plan[day].totalHours += durHours;
+            remainingHours[day] -= durHours;
+            usedPlaceIds.add(fav.id);
+            favoritePlacementReport.placed.push({
+                placeId: fav.googlePlaceId,
+                name: fav.name,
+                day,
+            });
+            placed = true;
+            break;
+        }
+        if (!placed) {
+            favoritePlacementReport.failed.push({
+                placeId: fav.googlePlaceId,
+                name: fav.name,
+                reason: "No suitable day/time available (suitableDays/time remaining)",
+            });
+        }
+    }
+
+    const idx = {}; //idx for each category
+    Object.keys(categorized || {}).forEach((cat) => (idx[cat] = 0)); //categorized is the buckets that applyTripTypeRules returned
+
+    //This is a "choose next place" function from a set of categories.
     const pickNextFromCats = (day, cats) => {
         for (const cat of cats) {
             const bucket = categorized?.[cat] || [];
             let i = idx[cat] || 0;
-
             while (i < bucket.length) {
                 const p = bucket[i];
-                // قدّم المؤشر للأمام حتى لو ما نفع هذا المكان
                 i++;
-
                 if (!p) continue;
                 if (usedPlaceIds.has(p.id)) continue;
                 if (!p.suitableDays?.includes(day)) continue;
-
-                //const durHours = Number(p.estimatedTime) || 0;
                 const durHours = (Number(p.estimatedTime) || 0) / 60;
                 if (durHours <= 0) continue;
                 if (durHours > (remainingHours[day] || 0)) continue;
-
-
-                // ثبت المؤشر الجديد
                 idx[cat] = i;
                 return p;
             }
-
             idx[cat] = i;
         }
         return null;
     };
 
-    // =========
-    // PASS 1: طبّق الـ RULES على "كل الأيام" أولاً
-    // =========
+    // PASS 1 — Applying rules to each day
     for (const day of days) {
         if (!remainingHours[day] || remainingHours[day] <= 0) continue;
-
         for (const rule of (Array.isArray(dayPattern) ? dayPattern : [])) {
             const need = Math.max(0, Number(rule?.count) || 0);
             const cats = Array.isArray(rule?.categories) ? rule.categories : [];
@@ -560,81 +516,68 @@ export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized,
                 plan[day].places.push(picked);
                 plan[day].totalHours += durHours;
                 remainingHours[day] -= durHours;
-
                 usedPlaceIds.add(picked.id);
             }
-
-
-
         }
     }
 
-    // =========
-    // PASS 2: FALLBACK (بعد ما خلصنا rules لكل الأيام)
-    // وزّع الأماكن المتبقية على الأيام اللي فيها وقت (بدون تكرار)
-    // توزيع دائري (round-robin) عشان ما ينعّبى يوم واحد قبل الباقي
-    // =========
+    // PASS 2: FALLBACK (After we finish the rules for all days)
+    // Distribute the remaining locations across the days with time (without duplication)
+    // Round-robin distribution so that no day fills up before the others
     const leftovers = (Array.isArray(scoredLocations) ? scoredLocations : [])
         .filter((p) => p && !usedPlaceIds.has(p.id))
         .sort((a, b) => (b.score || 0) - (a.score || 0));
 
     let dayPtr = 0;
-
     for (const loc of leftovers) {
         const durHours = (Number(loc.estimatedTime) || 0) / 60;
         if (durHours <= 0) continue;
-
         let placed = false;
-
         for (let tries = 0; tries < days.length; tries++) {
             const day = days[(dayPtr + tries) % days.length];
-
             if (usedPlaceIds.has(loc.id)) continue;
             if (!loc.suitableDays?.includes(day)) continue;
-
             const cap = maxPlacesPerDay[day] || 0;
             if (cap && plan[day].places.length >= cap) continue;
-
             const rem = remainingHours[day] || 0;
             if (rem <= 0) continue;
             if (durHours > rem) continue;
-
             plan[day].places.push(loc);
             plan[day].totalHours += durHours;
             remainingHours[day] -= durHours;
             usedPlaceIds.add(loc.id);
-
             dayPtr = (dayPtr + tries + 1) % days.length;
             placed = true;
             break;
         }
-
-        // إذا ما انحط بأي يوم (ما في وقت/مش مناسب) → تجاهليه
         if (!placed) continue;
     }
-
-    return plan;
+    return { plan, favoritePlacementReport };
 }
-
-
-
-
-
 
 
 export function runTripEngine(tripRequest, allLocations, dayPattern = []) {
     const safeLocations = Array.isArray(allLocations) ? allLocations : [];
-
     const filtered = filterLocations(tripRequest, safeLocations);
     const scored = scoreLocations(tripRequest, filtered);
     const categorized = applyTripTypeRules(dayPattern, scored);
-    const dailyPlan = buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized, scored);
-
-
+    const built = buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized, scored);
 
     return {
         allCandidates: filtered,
         scoredCandidates: scored,
-        dailyPlan,
+        dailyPlan: built.plan,
+        favoritePlacementReport: built.favoritePlacementReport,
     };
+
 }
+
+
+
+// const dailyPlan = buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized, scored);
+
+// return {
+//     allCandidates: filtered,
+//     scoredCandidates: scored,
+//     dailyPlan,
+// };
