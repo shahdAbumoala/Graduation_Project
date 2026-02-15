@@ -53,9 +53,6 @@ export function filterLocations(tripRequest, allLocations) {
     }, []);
 }
 
-
-
-
 //This function returns the days between startDate and endDate in a tripRequest
 function getTripDays(tripRequest) {
     const startDate = new Date(tripRequest.startDate);
@@ -80,74 +77,6 @@ function locationOpenOnTripDays(tripRequest, loc) {
     });
 }
 
-
-// function getLocationSuitableDays(tripRequest, loc) { // returns array like ["2026-02-09", "2026-02-10", "2026-02-12"]
-
-//     const tripDayTimes = tripRequest.tripDayTimes || {};
-//     const hasGlobalTime = !!(tripRequest.tripStartTime && tripRequest.tripEndTime);
-
-//     const start = new Date(tripRequest.startDate);
-//     const end = new Date(tripRequest.endDate);
-//     start.setHours(0, 0, 0, 0);
-//     end.setHours(0, 0, 0, 0);
-
-//     const makeDateKey = (d) => localDateKey(d);
-//     const pad = (n) => (n < 10 ? "0" + n : "" + n);
-
-//     const suitableDays = [];
-
-//     for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-//         const dateKey = makeDateKey(d); // e.g. "2026-02-09"
-//         const dayOfWeek = d.toLocaleString("en-us", { weekday: "short" }).toLowerCase();  // "mon"
-
-//         const openHour = loc.openHours && loc.openHours[dayOfWeek];
-//         //if (!openHour) continue;
-//         if (!openHour) { // if null
-//             if (loc.closedDays?.includes(dayOfWeek)) continue;
-//             suitableDays.push(dateKey);
-//             continue;
-//         }
-
-//         let dayStartStr = null;
-//         let dayEndStr = null;
-
-//         const perDay = tripDayTimes[dateKey];
-//         if (perDay && perDay.start && perDay.end) {
-//             dayStartStr = perDay.start;
-//             dayEndStr = perDay.end;
-//         } else if (hasGlobalTime) {
-//             dayStartStr = tripRequest.tripStartTime;
-//             dayEndStr = tripRequest.tripEndTime;
-//         } else {
-//             // لا global time ولا per-day time → نعتبره مناسب من ناحية الوقت
-//             suitableDays.push(dateKey);
-//             continue;
-//         }
-
-//         const open = new Date(`1970-01-01T${openHour.open}:00`);
-//         const close = new Date(`1970-01-01T${openHour.close}:00`);
-
-//         const dayStartDate = new Date(dayStartStr);
-//         const dayEndDate = new Date(dayEndStr);
-
-//         const startTime = new Date(
-//             `1970-01-01T${pad(dayStartDate.getHours())}:${pad(
-//                 dayStartDate.getMinutes()
-//             )}:00`
-//         );
-//         const endTime = new Date(
-//             `1970-01-01T${pad(dayEndDate.getHours())}:${pad(
-//                 dayEndDate.getMinutes()
-//             )}:00`
-//         );
-
-//         if (startTime >= open && endTime <= close) {
-//             suitableDays.push(dateKey);
-//         }
-//     }
-
-//     return suitableDays;
-// }
 
 function getLocationSuitableDays(tripRequest, loc) {
     const tripDayTimes = tripRequest.tripDayTimes || {};

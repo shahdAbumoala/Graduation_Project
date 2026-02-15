@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
+
 import {
     View,
     Text,
@@ -79,7 +80,7 @@ const timeOptions = generateTimeOptions();
 const CreatePlan = () => {
     const router = useRouter();
     const [isSubmitting, setIsSubmitting] = useState(false);
-
+    const locationsRef = useRef([]);
 
     const [audienceTag, setAudienceTag] = useState("");
 
@@ -192,10 +193,25 @@ const CreatePlan = () => {
         console.log("tripTypes:", tripTypes);
     }, [tripTypes]);
 
+    // useEffect(() => {
+    //     if (!selectedCity?.id || !tripType) return;
+    //     fetchLocations({ cityId: selectedCity.id, tripType, limit: 60 });
+    // }, [selectedCity?.id, tripType, fetchLocations]);
     useEffect(() => {
-        if (!selectedCity?.id || !tripType) return;
-        fetchLocations({ cityId: selectedCity.id, tripType, limit: 60 });
+        if (!selectedCity?.id || !tripType) {
+            locationsRef.current = [];
+            return;
+        }
+
+        // ✅ fetch واحد فقط قبل submit (200)
+        fetchLocations({ cityId: selectedCity.id, tripType, limit: 200 });
     }, [selectedCity?.id, tripType, fetchLocations]);
+
+    // ✅ لما dbPlaces تتحدث، خزّني snapshot
+    useEffect(() => {
+        locationsRef.current = Array.isArray(dbPlaces) ? dbPlaces : [];
+    }, [dbPlaces]);
+
 
     const filteredDbPlaces = useMemo(() => {
         const q = placesSearch.trim().toLowerCase();
@@ -768,6 +784,19 @@ const CreatePlan = () => {
             return;
         }
 
+        // ✅ Guard: إذا لسه بتحميل الأماكن أو ما وصل شيء
+        if (dbPlacesLoading) {
+            Alert.alert("لحظة…", "لسه بحمّل الأماكن للمدينة/نوع الرحلة. جرّبي بعد ثواني.");
+            return;
+        }
+
+        const readyLocations = locationsRef.current || [];
+        if (!readyLocations.length) {
+            Alert.alert("لحظة…", "ما وصلتني أماكن للمدينة/نوع الرحلة لسه. استني شوي أو جرّبي تغيّري Trip Type.");
+            return;
+        }
+
+
         setIsSubmitting(true);
 
         try {
@@ -808,10 +837,18 @@ const CreatePlan = () => {
 
             console.log("Submitting Plan:\n", JSON.stringify(payload, null, 2));
 
+            // router.push({
+            //     pathname: "/TripPlan",
+            //     params: { plan: JSON.stringify(payload) },
+            // });
             router.push({
                 pathname: "/TripPlan",
-                params: { plan: JSON.stringify(payload) },
+                params: {
+                    plan: JSON.stringify(payload),
+                    locationsJson: JSON.stringify(locationsRef.current || []), // ✅ نفس اللي جبتِه
+                },
             });
+
         } finally {
             // مهم: لا تطفيه مباشرة لأنه ممكن يختفي قبل ما تنتقل الصفحة
             // خلي TripPlan يطفي loading تبعها. هون نخليه true لحد ما تتغير الشاشة.
@@ -1218,8 +1255,14 @@ const CreatePlan = () => {
                             <Text style={styles.buttonText}>Cancel</Text>
                         </TouchableOpacity>
 
-                        <TouchableOpacity style={styles.submitButton} onPress={onSubmit}>
-                            <Text style={styles.buttonText}>Submit</Text>
+                        <TouchableOpacity
+                            style={[styles.submitButton, (dbPlacesLoading ? { opacity: 0.6 } : null)]}
+                            onPress={onSubmit}
+                            disabled={dbPlacesLoading}
+                        >
+                            <Text style={styles.buttonText}>
+                                {dbPlacesLoading ? "Loading places..." : "Submit"}
+                            </Text>
                         </TouchableOpacity>
                     </View>
 

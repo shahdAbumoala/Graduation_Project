@@ -73,6 +73,12 @@ export const useLocations = () => {
         }
     }, []);
 
+    const setLocationsDirect = (arr) => {
+        setLocations(Array.isArray(arr) ? arr : []);
+    };
 
-    return { locations, isLoading, error, fetchLocations };
+    return { locations, isLoading, error, fetchLocations, setLocationsDirect };
+
+
+    // return { locations, isLoading, error, fetchLocations };
 };

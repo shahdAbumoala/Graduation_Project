@@ -34,7 +34,8 @@ const TripPlan = () => {
     const { user, setUser, loading } = useAuth();
 
 
-    const { plan } = useLocalSearchParams();
+    //const { plan } = useLocalSearchParams();
+    const { plan, locationsJson } = useLocalSearchParams();
 
     const tripRequest = useMemo(() => {
         try {
@@ -45,12 +46,22 @@ const TripPlan = () => {
         }
     }, [plan]);
 
+    const passedLocations = useMemo(() => {
+        try {
+            return locationsJson ? JSON.parse(locationsJson) : null;
+        } catch {
+            return null;
+        }
+    }, [locationsJson]);
+
+
     const [finalPlan, setFinalPlan] = useState(null);
     const [loadingRoutes, setLoadingRoutes] = useState(true);
     const [activeDayIndex, setActiveDayIndex] = useState(0);
     const [savingPlan, setSavingPlan] = useState(false);
     const [favoritesAlertShown, setFavoritesAlertShown] = useState(false);
-    const { locations, isLoading: loadingLocations, fetchLocations } = useLocations();
+    //const { locations, isLoading: loadingLocations, fetchLocations } = useLocations();
+    const { locations, isLoading: loadingLocations, fetchLocations, setLocationsDirect } = useLocations();
     const { dayPattern, isLoading: loadingRules, fetchTripTypeRules } = useTripTypeRules();
     const { categories, isLoading: loadingCategories, fetchCategories } = useCategories();
 
@@ -255,15 +266,31 @@ const TripPlan = () => {
 
 
 
+    // useEffect(() => {
+    //     if (!tripRequest?.destinationId || !tripRequest?.tripType) return;
+
+    //     fetchLocations?.({
+    //         cityId: tripRequest.destinationId,
+    //         tripType: tripRequest.tripType,
+    //         limit: 200,
+    //     });
+    // }, [tripRequest?.destinationId, tripRequest?.tripType, fetchLocations]);
     useEffect(() => {
         if (!tripRequest?.destinationId || !tripRequest?.tripType) return;
 
+        // ✅ إذا وصلتنا locations من CreatePlan، استخدميها
+        if (Array.isArray(passedLocations) && passedLocations.length) {
+            setLocationsDirect(passedLocations);
+            return;
+        }
+
+        // ✅ fallback فقط إذا ما وصل شيء
         fetchLocations?.({
             cityId: tripRequest.destinationId,
             tripType: tripRequest.tripType,
             limit: 200,
         });
-    }, [tripRequest?.destinationId, tripRequest?.tripType, fetchLocations]);
+    }, [tripRequest?.destinationId, tripRequest?.tripType, fetchLocations, passedLocations, setLocationsDirect]);
 
 
     useEffect(() => {
