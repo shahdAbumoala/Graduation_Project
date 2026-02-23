@@ -250,7 +250,7 @@ const getLocationImage = (loc) => {
     );
 
     if (!match) {
-      setErrorMsg("Please select a city from the list.");
+      setErrorMsg("Please select a city from the cities list of Palestine.");
       setShowCityDropdown(true);
       return;
     }
@@ -331,7 +331,7 @@ const getLocationImage = (loc) => {
         {citiesLoading ? (
           <ActivityIndicator style={{ padding: 12 }} />
         ) : filteredCities.length === 0 ? (
-          <Text style={styles.dropdownEmpty}>No matching cities</Text>
+          <Text style={styles.dropdownEmpty}>City Not in Palestine</Text>
         ) : (
           <ScrollView
             style={{ maxHeight: 220 }}

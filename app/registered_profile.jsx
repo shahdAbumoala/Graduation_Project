@@ -15,7 +15,12 @@ import { usePendingSurveys } from "../hooks/surveys/needed_data/usePendingSurvey
 
 import { ActivityIndicator } from "react-native";
 import { useSavedLocations } from "../hooks/useSavedLocations";
+import { useSavedTripPlans } from "../hooks/useSavedTripPlans";
+
 import { GOOGLE_API_KEY } from "../config";
+
+import { useConfirmedTripPlans } from "../hooks/useConfirmedTripPlans";
+import { API_URL } from "../constants/api";
 
 
 
@@ -105,6 +110,21 @@ const getLocationImageUri = (loc) => {
   return null;
 };
 
+const getPlanCoverUri = (plan) => {
+  // 1) direct URL from DB (admin uploaded)
+  if (plan?.cover_photo_url) return plan.cover_photo_url;
+
+  // 2) photo reference (google/admin stored in DB) -> use YOUR backend /api/photos
+  if (plan?.cover_photo_reference) {
+    return `${API_URL}/photos?ref=${encodeURIComponent(
+      plan.cover_photo_reference
+    )}&maxWidth=800`;
+  }
+
+  return null;
+};
+
+
 
 /* ================= CARD ================= */
 
@@ -135,6 +155,15 @@ export default function Profile() {
   const firebaseUid = user?.firebase_uid;
   const { data: savedLocations, loading: loadingSavedLocations } =
     useSavedLocations(firebaseUid);
+
+  const { data: savedTripPlansData, loading: loadingSavedTripPlans } =
+  useSavedTripPlans(firebaseUid);
+
+  /* Gets Confirmed Plans from backend */
+  const { data: confirmedPlans, loading: loadingConfirmed } =
+  useConfirmedTripPlans(firebaseUid);
+
+
 
 
   /* Guards */
@@ -181,25 +210,81 @@ export default function Profile() {
       >
         {/* Confirmed Trips */}
         <Section title="Confirmed Trip Plans">
-          <FlatList
-            horizontal
-            data={confirmedTripPlans}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => <HorizontalCard item={item} />}
-            showsHorizontalScrollIndicator={false}
-          />
+          {loadingConfirmed ? (
+            <View style={{ paddingVertical: 10 }}>
+              <ActivityIndicator />
+            </View>
+          ) : (
+            <FlatList
+              horizontal
+              data={confirmedPlans.map((p) => ({
+                id: p.id,
+                name: p.title || "Trip Plan",
+                image:
+                  getPlanCoverUri(p) ||
+                  "https://images.unsplash.com/photo-1545569341-9eb8b30979d9?w=400",
+              }))}
+              keyExtractor={(item) => item.id}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/TripPlanDetails", // opens details screen 
+                      params: { planId: item.id, returnTo: "/(dashboard)/profile" },
+                    })
+                  }
+                >
+                  <HorizontalCard item={item} />
+                </TouchableOpacity>
+              )}
+              showsHorizontalScrollIndicator={false}
+              ListEmptyComponent={
+                <Text style={{ color: "#6B7280" }}>No confirmed trip plans yet.</Text>
+              }
+            />
+          )}
         </Section>
 
         {/* Saved Trips */}
         <Section title="Saved Trip Plans">
-          <FlatList
-            horizontal
-            data={savedTripPlans}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => <HorizontalCard item={item} />}
-            showsHorizontalScrollIndicator={false}
-          />
+          {loadingSavedTripPlans ? (
+            <View style={{ paddingVertical: 10 }}>
+              <ActivityIndicator />
+            </View>
+          ) : (
+            <FlatList
+              horizontal 
+              data={savedTripPlansData.map((p) => ({
+                id: p.id,                   // UUID
+                name: p.title || "Trip Plan",
+                // keep same card design: just show a nice fallback image for now
+                image: 
+                  getPlanCoverUri(p) ||
+                  "https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=400",
+              }))}
+              keyExtractor={(item) => item.id}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/TripPlanDetails", // opens trip plan details screen 
+                      params: { planId: item.id, returnTo: "/(dashboard)/profile" },
+                    })
+                  }
+                >
+                  <HorizontalCard item={item} />
+                </TouchableOpacity>
+              )}
+              showsHorizontalScrollIndicator={false}
+              ListEmptyComponent={
+                <Text style={{ color: "#6B7280" }}>No saved trip plans yet.</Text>
+              }
+            />
+          )}
         </Section>
+
 
         {/* Saved Locations */}
         <Section title="Saved Locations">
