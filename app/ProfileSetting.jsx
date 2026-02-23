@@ -12,7 +12,7 @@ import {
   Alert,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import { sendPasswordResetEmail } from "firebase/auth";
@@ -23,66 +23,91 @@ import { useLogout } from "../hooks/authentication/useLogout";
 import { useUpdateName } from "../hooks/editProfile/useUpdateName";
 import { useUpdateTheme } from "../hooks/editProfile/useUpdateTheme";
 import { useUpdateLanguage } from "../hooks/editProfile/useUpdateLanguage";
+import { useUpdateProfileImage } from "../hooks/editProfile/useUpdateProfileImage";
+import { uploadToCloudinary } from "../utils/cloudinary";
 
 export default function ProfileSetting() {
   const router = useRouter();
+  const { returnTo } = useLocalSearchParams();
 
-  // 🔹 hooks MUST always run
+  /* ===== hooks ===== */
   const { user, setUser } = useAuth();
   const { logout } = useLogout();
   const { updateName } = useUpdateName();
   const { updateTheme } = useUpdateTheme();
   const { updateLanguage } = useUpdateLanguage();
+  const { updateProfileImage } = useUpdateProfileImage();
 
-  // 🔹 local UI state (safe defaults)
+  /* ===== local state ===== */
   const [profileImage, setProfileImage] = useState(null);
   const [isDark, setIsDark] = useState(false);
   const [language, setLanguage] = useState("en");
-
   const [editOpen, setEditOpen] = useState(false);
   const [tempName, setTempName] = useState("");
 
-  // 🔹 sync when user becomes available
+  /* ===== sync user ===== */
   useEffect(() => {
     if (!user) return;
 
     setTempName(user.name);
     setIsDark(user.theme === "dark");
     setLanguage(user.language || "en");
+    setProfileImage(user.profile_image || null);
   }, [user]);
 
-  // 🔹 SAFE GUARD (NO early return)
+  /* ===== guard ===== */
   if (!user) {
     return <View style={{ flex: 1, backgroundColor: "#fff" }} />;
   }
 
-  /* ================= ACTIONS ================= */
-
+  /* ===== image picker ===== */
   const pickImage = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert("Permission required", "Allow gallery access");
-      return;
+    try {
+      const permission =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permission.granted) {
+        Alert.alert("Permission required", "Allow gallery access");
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 1,
+      });
+
+      if (result.canceled) return;
+
+      const compressed = await manipulateAsync(
+        result.assets[0].uri,
+        [{ resize: { width: 600 } }],
+        { compress: 0.7, format: SaveFormat.JPEG }
+      );
+
+      // instant preview
+      setProfileImage(compressed.uri);
+
+      // upload
+      const imageUrl = await uploadToCloudinary(compressed.uri);
+
+      // save DB
+      await updateProfileImage({
+        user_id: user.userId,
+        profile_image: imageUrl,
+      });
+
+      // update global user
+      setUser((prev) => ({ ...prev, profile_image: imageUrl }));
+      setProfileImage(imageUrl);
+
+      Alert.alert("Success", "Profile photo updated!");
+    } catch (err) {
+      Alert.alert("Error", err.message);
     }
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 1,
-    });
-
-    if (result.canceled) return;
-
-    const compressed = await manipulateAsync(
-      result.assets[0].uri,
-      [{ resize: { width: 600 } }],
-      { compress: 0.7, format: SaveFormat.JPEG }
-    );
-
-    setProfileImage(compressed.uri);
-    // from now the work for jenin
   };
 
+  /* ===== actions ===== */
   const handleSaveName = async () => {
     if (!tempName.trim()) {
       Alert.alert("Validation", "Name is required");
@@ -118,15 +143,20 @@ export default function ProfileSetting() {
     Alert.alert("Success", "Password reset email sent!");
   };
 
-  /* ================= UI ================= */
-
+  /* ===== UI ===== */
   return (
     <>
       <ScrollView contentContainerStyle={styles.container}>
         {/* Back */}
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.replace("/(dashboard)/profile")}
+          onPress={() =>
+            router.push(
+              typeof returnTo === "string"
+                ? returnTo
+                : "/(dashboard)/profile"
+            )
+          }
         >
           <Ionicons name="arrow-back" size={24} color="#4B5D4A" />
         </TouchableOpacity>
@@ -256,13 +286,15 @@ export default function ProfileSetting() {
   );
 }
 
+/* ================= STYLES ================= */
+
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     backgroundColor: "#fff",
     paddingHorizontal: 20,
-    paddingTop: 140,     
-    paddingBottom: 20, 
+    paddingTop: 140,
+    paddingBottom: 20,
   },
   backButton: {
     position: "absolute",
@@ -281,7 +313,7 @@ const styles = StyleSheet.create({
     padding: 16,
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 20
+    marginBottom: 20,
   },
   avatarWrapper: {
     marginRight: 15,

@@ -10,6 +10,7 @@ import {
   Platform,
   TextInput,
   KeyboardAvoidingView,
+  Alert, // ✅ ADDED
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter, useLocalSearchParams } from "expo-router";
@@ -25,14 +26,15 @@ import { useUpdateProblemsInReports } from "../hooks/surveys/useUpdateProblemsIn
 import { useMarkSurveyAsAnswered } from "../hooks/surveys/useMarkSurveyAsAnswered";
 import { useComputeTripRating } from "../hooks/surveys/useComputeTripRating";
 
-
+import { useAuth } from "../context/authContext";
 import { API_URL } from "../constants/api";
 
-/* MAIN */
+/* ================= MAIN ================= */
 
 export default function TripSurvey() {
   const router = useRouter();
   const { planId, cityID, tripType } = useLocalSearchParams();
+  const { user } = useAuth();
 
   /* STATE */
   const [tripCompleted, setTripCompleted] = useState(null);
@@ -55,7 +57,6 @@ export default function TripSurvey() {
   const { updateProblemsInReports } = useUpdateProblemsInReports();
   const { markSurveyAsAnswered } = useMarkSurveyAsAnswered();
   const { computeTripRating } = useComputeTripRating();
-
 
   /* DEFAULT TITLE */
   useEffect(() => {
@@ -96,58 +97,65 @@ export default function TripSurvey() {
     return "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee";
   };
 
-  /* SUBMIT */
+  /* ================= SUBMIT ================= */
+
   const handleSubmit = async () => {
-    /* Update locations ratings */
-    if (Object.keys(locationRatings).length > 0) {
-      await updateLocationsRating(locationRatings);
+    // ✅ EARLY VALIDATION (prevents computeTripRating error)
+    if (publishTrip && !tripTitle.trim()) {
+      setTitleError(true);
+      Alert.alert(
+        "Title Required",
+        "Please enter a title for the trip before publishing."
+      );
+      return;
     }
 
-    /* Mark survey as answered in reports */
-    await updateAnsweredSurveys();
-
-    /* Update finished trips */
-    if (tripCompleted !== null) {
-      await updateFinishedTrips(tripCompleted);
-    }
-
-    /* Update problems in reports */
-    if (selectedProblems.length > 0) {
-      await updateProblemsInReports(selectedProblems);
-    }
-
-    /* COMPUTE & SAVE TRIP RATING (FIRST TIME rating is NULL) */
-    await computeTripRating(
-      planId,
-      locationRatings,
-      selectedProblems
-    );
-
-    /* Mark survey as answered */
-    await markSurveyAsAnswered(planId);
-
-    /* Publish trip if needed */
-    if (publishTrip) {
-      if (!tripTitle.trim()) {
-        setTitleError(true);
-        return;
+    try {
+      if (Object.keys(locationRatings).length > 0) {
+        await updateLocationsRating(locationRatings);
       }
-      await publishTripPlan(planId, tripTitle);
-    }
 
-    /* Redirect */
-    router.replace("/(dashboard)/profile");
+      await updateAnsweredSurveys();
+
+      if (tripCompleted !== null) {
+        await updateFinishedTrips(tripCompleted);
+      }
+
+      if (selectedProblems.length > 0) {
+        await updateProblemsInReports(selectedProblems);
+      }
+
+      await computeTripRating({
+        plan_id: planId,
+        user_id: user.userId,
+        locationRatings,
+        selectedProblems,
+      });
+
+      await markSurveyAsAnswered(planId);
+
+      if (publishTrip) {
+        await publishTripPlan(planId, tripTitle.trim());
+      }
+
+      router.replace("/(dashboard)/profile");
+    } catch (err) {
+      Alert.alert(
+        "Submission Failed",
+        "Something went wrong while submitting the survey. Please try again."
+      );
+    }
   };
 
   const activeDay = days.find((d) => d.day_id === activeDayId);
 
-  /* UI */
+  /* ================= UI ================= */
 
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={90}
+      keyboardVerticalOffset={20}
     >
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#5B7357" />
@@ -162,6 +170,7 @@ export default function TripSurvey() {
         <ScrollView
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
           {/* Trip Completed */}
           <Text style={styles.sectionTitle}>Did you finish your trip plan?</Text>
@@ -201,27 +210,20 @@ export default function TripSurvey() {
 
           {!loading && days.length > 0 && (
             <>
-              {/* Day buttons */}
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.daysRow}
-              >
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.daysRow}>
                 {days.map((day, index) => (
                   <TouchableOpacity
                     key={day.day_id}
                     style={[
                       styles.dayButton,
-                      activeDayId === day.day_id &&
-                        styles.dayButtonActive,
+                      activeDayId === day.day_id && styles.dayButtonActive,
                     ]}
                     onPress={() => setActiveDayId(day.day_id)}
                   >
                     <Text
                       style={[
                         styles.dayText,
-                        activeDayId === day.day_id &&
-                          styles.dayTextActive,
+                        activeDayId === day.day_id && styles.dayTextActive,
                       ]}
                     >
                       Day {index + 1}
@@ -230,13 +232,9 @@ export default function TripSurvey() {
                 ))}
               </ScrollView>
 
-              {/* Locations of selected day */}
               {activeDay?.locations.map((loc, index) => (
                 <View key={loc.location_id} style={styles.locationCard}>
-                  <Image
-                    source={{ uri: getLocationImage(loc) }}
-                    style={styles.locationImage}
-                  />
+                  <Image source={{ uri: getLocationImage(loc) }} style={styles.locationImage} />
 
                   <View style={styles.badge}>
                     <Text style={styles.badgeText}>{index + 1}</Text>
@@ -249,19 +247,20 @@ export default function TripSurvey() {
                       {[1, 2, 3, 4, 5].map((star) => (
                         <TouchableOpacity
                           key={star}
-                          onPress={() =>
-                            rateLocation(loc.location_id, star)
-                          }
+                          onPress={() => rateLocation(loc.location_id, star)}
                         >
                           <Ionicons
                             name={
-                              (locationRatings[loc.location_id] || 0) >=
-                              star
+                              (locationRatings[loc.location_id] || 0) >= star
                                 ? "star"
                                 : "star-outline"
                             }
                             size={26}
-                            color="#D1D5DB"
+                            color={
+                              (locationRatings[loc.location_id] || 0) >= star
+                                ? "#FACC15"
+                                : "#D1D5DB"
+                            }
                           />
                         </TouchableOpacity>
                       ))}
@@ -293,10 +292,7 @@ export default function TripSurvey() {
                   setTitleError(false);
                 }}
                 placeholder="Enter a trip title"
-                style={[
-                  styles.input,
-                  titleError && { borderColor: "#DC2626" },
-                ]}
+                style={[styles.input, titleError && { borderColor: "#DC2626" }]}
               />
             </>
           )}
@@ -305,18 +301,13 @@ export default function TripSurvey() {
           <View style={styles.footer}>
             <TouchableOpacity
               style={styles.cancelBtn}
-              onPress={() =>
-                router.replace("/(dashboard)/profile")
-              }
+              onPress={() => router.replace("/(dashboard)/profile")}
             >
               <Text style={styles.footerText}>Cancel</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[
-                styles.submitBtn,
-                !canSubmit && styles.disabled,
-              ]}
+              style={[styles.submitBtn, !canSubmit && styles.disabled]}
               disabled={!canSubmit}
               onPress={handleSubmit}
             >
@@ -329,18 +320,14 @@ export default function TripSurvey() {
   );
 }
 
-/* COMPONENTS */
+/* ================= COMPONENTS ================= */
 
 const OptionCard = ({ label, active, icon, onPress }) => (
   <TouchableOpacity
     style={[styles.optionCard, active && styles.activeCard]}
     onPress={onPress}
   >
-    <Ionicons
-      name={icon}
-      size={26}
-      color={active ? "#5F7F73" : "#9CA3AF"}
-    />
+    <Ionicons name={icon} size={26} color={active ? "#5F7F73" : "#9CA3AF"} />
     <Text style={styles.optionText}>{label}</Text>
   </TouchableOpacity>
 );
@@ -351,9 +338,7 @@ const CheckboxRow = ({ label, checked, onPress }) => (
     onPress={onPress}
   >
     <View style={[styles.checkbox, checked && styles.checkboxChecked]}>
-      {checked && (
-        <Ionicons name="checkmark" size={14} color="#FFF" />
-      )}
+      {checked && <Ionicons name="checkmark" size={14} color="#FFF" />}
     </View>
     <Text style={styles.checkboxText}>{label}</Text>
   </TouchableOpacity>
@@ -361,7 +346,7 @@ const CheckboxRow = ({ label, checked, onPress }) => (
 
 const Divider = () => <View style={styles.divider} />;
 
-/* STYLES */
+/* ================= STYLES ================= */
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F9FAFB" },
@@ -374,7 +359,7 @@ const styles = StyleSheet.create({
   headerInner: { flex: 1, justifyContent: "center", alignItems: "center" },
   headerTitle: { color: "#FFF", fontSize: 24, fontWeight: "700" },
 
-  content: { padding: 30 },
+  content: { padding: 30, flexGrow: 1 },
 
   sectionTitle: { fontSize: 18, fontWeight: "700", marginBottom: 12 },
 
@@ -411,16 +396,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  checkboxChecked: {
-    backgroundColor: "#5F7F73",
-    borderColor: "#5F7F73",
-  },
+  checkboxChecked: { backgroundColor: "#5F7F73", borderColor: "#5F7F73" },
 
-  divider: {
-    height: 1,
-    backgroundColor: "#E5E7EB",
-    marginVertical: 24,
-  },
+  divider: { height: 1, backgroundColor: "#E5E7EB", marginVertical: 24 },
 
   daysRow: { flexDirection: "row", marginBottom: 20 },
 

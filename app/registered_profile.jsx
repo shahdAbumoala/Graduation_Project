@@ -13,6 +13,11 @@ import { useRouter } from "expo-router";
 import { useAuth } from "../context/authContext";
 import { usePendingSurveys } from "../hooks/surveys/needed_data/usePendingSurveys";
 
+import { ActivityIndicator } from "react-native";
+import { useSavedLocations } from "../hooks/useSavedLocations";
+import { GOOGLE_API_KEY } from "../config";
+
+
 
 /* ================= REALISTIC MOCK DATA ================= */
 
@@ -73,6 +78,34 @@ const savedPlaces = [
   },
 ];
 
+/* helper to build the image (like the DetailsPage) */
+const buildGooglePhotoUrl = (photoRef, maxWidth = 400) => {
+  if (!photoRef) return null;
+
+  if (photoRef.startsWith("places/")) {
+    return `https://places.googleapis.com/v1/${photoRef}/media?maxWidthPx=${maxWidth}&key=${GOOGLE_API_KEY}`;
+  }
+
+  return `https://maps.googleapis.com/maps/api/place/photo?maxwidth=${maxWidth}&photoreference=${encodeURIComponent(
+    photoRef
+  )}&key=${GOOGLE_API_KEY}`;
+};
+
+const getLocationImageUri = (loc) => {
+  if (loc?.photo_source === "admin" && loc?.photo_url) {
+    return loc.photo_url.startsWith("http://")
+      ? loc.photo_url.replace("http://", "https://")
+      : loc.photo_url;
+  }
+
+  if (loc?.photo_source === "google" && loc?.photo_reference) {
+    return buildGooglePhotoUrl(loc.photo_reference, 400);
+  }
+
+  return null;
+};
+
+
 /* ================= CARD ================= */
 
 function HorizontalCard({ item }) {
@@ -97,6 +130,12 @@ export default function Profile() {
     data: pendingSurveys,
     loading: loadingSurveys,
   } = usePendingSurveys(user?.userId);
+
+  /* Gets Saved Locations from backend */
+  const firebaseUid = user?.firebase_uid;
+  const { data: savedLocations, loading: loadingSavedLocations } =
+    useSavedLocations(firebaseUid);
+
 
   /* Guards */
   if (loading) return null;
@@ -123,8 +162,13 @@ export default function Profile() {
       {/* ================= PROFILE INFO ================= */}
       <View style={styles.profileSection}>
         <View style={styles.avatar}>
-          <Ionicons name="person" size={42} color="#9CA3AF" />
+          {user?.profile_image ? (
+            <Image source={{ uri: user.profile_image }} style={styles.avatarImage} />
+          ) : (
+            <Ionicons name="person" size={42} color="#9CA3AF" />
+          )}
         </View>
+
 
         <Text style={styles.userName}>{user.name}</Text>
         <Text style={styles.userEmail}>{user.email}</Text>
@@ -159,14 +203,52 @@ export default function Profile() {
 
         {/* Saved Locations */}
         <Section title="Saved Locations">
-          <FlatList
-            horizontal
-            data={savedPlaces}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => <HorizontalCard item={item} />}
-            showsHorizontalScrollIndicator={false}
-          />
+          {loadingSavedLocations ? (
+            <View style={{ paddingVertical: 10 }}>
+              <ActivityIndicator />
+            </View>
+          ) : (
+            <FlatList
+              horizontal
+              data={savedLocations.map((loc) => ({
+                id: loc.location_id,               // UUID
+                name: loc.name,
+                image: getLocationImageUri(loc),   // uri or null
+              }))}
+              keyExtractor={(item) => item.id}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/DetailsPage",
+                      params: { locationId: item.id, returnTo: "/(dashboard)/profile" },
+                    })
+                  }
+                >
+                  <View style={styles.cardWrapper}>
+                    <View style={styles.card}>
+                      {item.image ? (
+                        <Image source={{ uri: item.image }} style={styles.cardImage} />
+                      ) : (
+                        <Image
+                          source={require("../assets/img/no-image.png")}
+                          style={styles.cardImage}
+                        />
+                      )}
+                    </View>
+                    <Text style={styles.cardText}>{item.name}</Text>
+                  </View>
+                </TouchableOpacity>
+              )}
+              showsHorizontalScrollIndicator={false}
+              ListEmptyComponent={
+                <Text style={{ color: "#6B7280" }}>No saved locations yet.</Text>
+              }
+            />
+          )}
         </Section>
+
 
         {/* ================= Pending Surveys ================= */}
         <View style={styles.section}>
@@ -286,4 +368,10 @@ const styles = StyleSheet.create({
     color: "#5B7357",
     marginTop: 4,
   },
+  avatarImage: {
+  width: "100%",
+  height: "100%",
+  borderRadius: 50,
+},
+
 });

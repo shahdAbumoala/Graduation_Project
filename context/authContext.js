@@ -47,6 +47,7 @@ export function AuthProvider({ children }) {
         // Restore Un Blocked user
         const restoredUser = {
           userId: userData.user_id,
+          firebase_uid: firebaseUser.uid,
           role: userData.role, // admin | user
           name: userData.name,
           email: userData.email,
