@@ -251,21 +251,13 @@ const TripPlan = () => {
     }, [normalizedLocations]);
 
 
-
-
     useEffect(() => {
         console.log("raw locations:", locations?.[0]);
         console.log("normalized:", normalizedLocations?.[0]);
         console.log("dayPattern:", dayPattern);
     }, [locations, normalizedLocations, dayPattern]);
 
-    /* ===============================
-       1) Parse payload from CreatePlan
-       =============================== */
-
-
-
-
+    // 1) Parse payload from CreatePlan
     // useEffect(() => {
     //     if (!tripRequest?.destinationId || !tripRequest?.tripType) return;
 
@@ -278,20 +270,19 @@ const TripPlan = () => {
     useEffect(() => {
         if (!tripRequest?.destinationId || !tripRequest?.tripType) return;
 
-        // ✅ إذا وصلتنا locations من CreatePlan، استخدميها
+        //  إذا وصلتنا locations من CreatePlan، استخدميها
         if (Array.isArray(passedLocations) && passedLocations.length) {
             setLocationsDirect(passedLocations);
             return;
         }
 
-        // ✅ fallback فقط إذا ما وصل شيء
+        //  fallback فقط إذا ما وصل شيء
         fetchLocations?.({
             cityId: tripRequest.destinationId,
             tripType: tripRequest.tripType,
             limit: 200,
         });
     }, [tripRequest?.destinationId, tripRequest?.tripType, fetchLocations, passedLocations, setLocationsDirect]);
-
 
     useEffect(() => {
         if (!tripRequest?.tripType) return;
@@ -752,6 +743,30 @@ const TripPlan = () => {
                         keyExtractor={(i) => i.id}
                         showsVerticalScrollIndicator={false}
                     />
+
+                    <TouchableOpacity
+                        onPress={() => {
+                            router.push({
+                                // عدّل المسار حسب مكان createPlan عندك في expo-router
+                                // مثال: "/createPlan" أو "/(dashboard)/createPlan"
+                                pathname: "/createPlan",
+                                params: {
+                                    editPlan: plan,                 // نفس string اللي وصل TripPlan
+                                    editLocationsJson: locationsJson || "", // اختياري
+                                },
+                            });
+                        }}
+                        style={{
+                            backgroundColor: "#E5E5E5",
+                            paddingVertical: 12,
+                            borderRadius: 12,
+                            marginTop: 12,
+                        }}
+                    >
+                        <Text style={{ textAlign: "center", fontWeight: "700", color: "#333" }}>
+                            Edit Form
+                        </Text>
+                    </TouchableOpacity>
 
                     <TouchableOpacity
                         onPress={onConfirmPlan}

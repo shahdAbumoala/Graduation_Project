@@ -22,7 +22,7 @@ import { GOOGLE_API_KEY } from "../../config";
 import { useCities } from "../../hooks/useCities";
 import { useTripTypes } from "../../hooks/useTripTypes";
 import { useLocations } from "../../hooks/useLocations";
-
+import { useLocalSearchParams } from "expo-router";
 
 
 const MIN_DIFF_MS = 30 * 60 * 1000; // 30 minutes in ms // The minimum time interval between the start and end times is (30 minutes).
@@ -84,7 +84,6 @@ const CreatePlan = () => {
 
     const [audienceTag, setAudienceTag] = useState("");
 
-
     const [selectedCity, setSelectedCity] = useState(null);
 
     // أماكن المدينة اللي بنجيبها من Google Places
@@ -127,6 +126,16 @@ const CreatePlan = () => {
         elderly: "Elderly",
     };
 
+
+    const { editPlan, editLocationsJson } = useLocalSearchParams();
+
+    const editPayload = useMemo(() => {
+        try {
+            return editPlan ? JSON.parse(editPlan) : null;
+        } catch {
+            return null;
+        }
+    }, [editPlan]);
 
 
     //const [budgetMin, setBudgetMin] = useState("");
@@ -841,11 +850,18 @@ const CreatePlan = () => {
             //     pathname: "/TripPlan",
             //     params: { plan: JSON.stringify(payload) },
             // });
-            router.push({
+            // router.push({
+            //     pathname: "/TripPlan",
+            //     params: {
+            //         plan: JSON.stringify(payload),
+            //         locationsJson: JSON.stringify(locationsRef.current || []), // ✅ نفس اللي جبتِه
+            //     },
+            // });
+            router.replace({
                 pathname: "/TripPlan",
                 params: {
                     plan: JSON.stringify(payload),
-                    locationsJson: JSON.stringify(locationsRef.current || []), // ✅ نفس اللي جبتِه
+                    locationsJson: JSON.stringify(locationsRef.current || []),
                 },
             });
 
@@ -862,6 +878,68 @@ const CreatePlan = () => {
 
     // Calendar grid generator (reuse from above)
     const buildGrid = (m) => buildCalendarGrid(m);
+
+    const hydratedRef = useRef(false);
+
+    useEffect(() => {
+        if (!editPayload || hydratedRef.current) return;
+
+        hydratedRef.current = true;
+
+        // 1) مدينة الوجهة
+        if (editPayload.destinationId && editPayload.destinationName) {
+            setDestination(editPayload.destinationName);
+
+            // مهم: لازم selectedCity يحتوي lat/lng عشان loadPlacesForCity وغيره
+            // إذا ما عندك lat/lng بالـ payload، خليهم null (مش مشكلة للفورم)
+            setSelectedCity({
+                id: editPayload.destinationId,
+                name: editPayload.destinationName,
+                lat: editPayload.lat ?? null,
+                lng: editPayload.lng ?? null,
+            });
+        }
+
+        // 2) Trip Type + Audience + Budget
+        setTripType(editPayload.tripType || "");
+        setAudienceTag(editPayload.audienceTag || "");
+        setBudgetMax(
+            editPayload.budgetMax != null ? String(editPayload.budgetMax) : ""
+        );
+
+        // 3) Dates
+        setStartDate(editPayload.startDate ? new Date(editPayload.startDate) : null);
+        setEndDate(editPayload.endDate ? new Date(editPayload.endDate) : null);
+
+        // 4) Global times
+        setTripStartTime(editPayload.tripStartTime ? new Date(editPayload.tripStartTime) : null);
+        setTripEndTime(editPayload.tripEndTime ? new Date(editPayload.tripEndTime) : null);
+
+        // 5) Per-day times (تحويل ISO -> Date)
+        const incomingDayTimes = editPayload.tripDayTimes || {};
+        const nextTripDayTimes = {};
+        for (const [dayKey, rec] of Object.entries(incomingDayTimes)) {
+            nextTripDayTimes[dayKey] = {
+                start: rec?.start ? new Date(rec.start) : null,
+                end: rec?.end ? new Date(rec.end) : null,
+            };
+        }
+        setTripDayTimes(nextTripDayTimes);
+
+        // 6) Preferred places
+        setPreferredPlaces(Array.isArray(editPayload.preferredPlaces) ? editPayload.preferredPlaces : []);
+
+        // 7) باقي الحقول إذا بدك
+        setNumPlaces(editPayload.numPlaces != null ? String(editPayload.numPlaces) : "");
+        setWantHotel(editPayload.wantHotel ?? null);
+
+        // nights
+        setSelectedNightKeys(Array.isArray(editPayload.selectedNights) ? editPayload.selectedNights : []);
+
+        // لو بتحب: رجّع search inputs فاضية
+        setDestinationSearch("");
+        setPlacesSearch("");
+    }, [editPayload]);
 
     return (
         <ThemedViewSecond style={{ flex: 1 }}>
