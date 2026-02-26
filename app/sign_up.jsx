@@ -1,4 +1,4 @@
-// Note: After sign up → go to verify-email ONLY
+// Note: After sign up → go to verify-email
 import { auth } from "../firebaseConfig";
 import {
   createUserWithEmailAndPassword,
@@ -26,7 +26,7 @@ import { useTranslation } from "react-i18next";
 import { useLanguage } from "../i18n/LanguageProvider";
 import { Link, useRouter } from "expo-router";
 
-/* ================= PASSWORD RULES ================= */
+/* Password rules */
 const isStrongPassword = (password) => {
   if (password.length < 8) return false;
   return (
@@ -52,14 +52,14 @@ export default function SignUp() {
   const [passwordStrong, setPasswordStrong] = useState(false);
   const [indicatorColor, setIndicatorColor] = useState("idle");
 
-  /* ================= INDICATOR COLORS ================= */
+  /* Indicator colors */
   const colors = {
     idle: "#E0E0E0",
     weak: "red",
     strong: "#2ECC71",
   };
 
-  /* ================= PASSWORD STRENGTH CHECK ================= */
+  /* Check password strength */
   useEffect(() => {
     if (!password) {
       setIndicatorColor("idle");
@@ -76,7 +76,7 @@ export default function SignUp() {
     }
   }, [password]);
 
-  /* ================= SIGN UP HANDLER ================= */
+  /* Sign up */
   const handleSignUp = async () => {
     if (!name || !email || !password || !confirmedPassword) {
       Alert.alert("Error", "Fill all required fields");
@@ -129,7 +129,7 @@ export default function SignUp() {
     }
   };
 
-  /* ================= UI ================= */
+  /* UI */
   return (
     <ThemedView>
 
@@ -216,7 +216,7 @@ export default function SignUp() {
   );
 }
 
-/* ================= STYLES ================= */
+/* STYLES */
 const styles = StyleSheet.create({
   passwordRow: {
     flexDirection: "row",

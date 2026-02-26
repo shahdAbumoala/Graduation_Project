@@ -1,251 +1,398 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    useColorScheme,
-    View,
-    Dimensions,
-    FlatList,
-    Image,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  Image,
+  ActivityIndicator,
+  ScrollView,
 } from "react-native";
-//import { Colors } from "../constants/Colors"
-import { Colors } from "../../constants/Colors";
 
 import { Ionicons } from "@expo/vector-icons";
-import { ButtonStyles } from "../../constants/ButtonStyles";
-import ThemedView from "../../components/ThemedView";
-import ThemedText from "../../components/ThemedText";
-import Spacer from "../../components/Spacer";
-import ThemedButton from "../../components/ThemedButton";
-import { textStyles } from "../../constants/textStyles"
-import ThemedTextView from "../../components/ThemedTextView";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import ThemedViewSecond from "../../components/ThemedViewSecond";
 import ThemedHeader from "../../components/ThemedHeader";
 import ThemedContent from "../../components/ThemedContent";
-import { Link } from 'expo-router';
-import { useTranslation } from "react-i18next";
-import { useLanguage } from '../../i18n/LanguageProvider';
-import { useRouter } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context"; // كتبة react-native-safe-area-context لتضيفي padding يراعي الـ bottom area
+import Spacer from "../../components/Spacer";
+
 import { useAuth } from "../../context/authContext";
+import { usePublishedTripPlans } from "../../hooks/home/usePublishedTripPlans";
+import { useRateTripPlan } from "../../hooks/home/useRateTripPlan";
+import { useTodayTripPlan } from "../../hooks/home/useTodayTripPlan";
 
-const { width } = Dimensions.get("window");
-const PREMADE_DATA = [
-    {
-        id: "1",
-        title: "Ramallah Trip",
-        description: "A fun-filled trip to Ramallah for all ages.",
-        image: require("../../assets/img/ramallah.jpg"),
-        rating: 4.5,
-    },
-    {
-        id: "2",
-        title: "Jenin Trip",
-        description: "A religious filled trip to Jenin for teenagers.",
-        image: require("../../assets/img/ramallah.jpg"),
-        rating: 4.2,
-    },
-    {
-        id: "3",
-        title: "Nablus Trip",
-        description: "A historical filled trip to Nablus for children.",
-        image: require("../../assets/img/ramallah.jpg"),
-        rating: 4.7,
-    },
-    {
-        id: "4",
-        title: "Nablus Trip",
-        description: "A historical filled trip to Nablus for children.",
-        image: require("../../assets/img/ramallah.jpg"),
-        rating: 4.7,
-    },
-    {
-        id: "5",
-        title: "Nablus Trip",
-        description: "A historical filled trip to Nablus for children.",
-        image: require("../../assets/img/ramallah.jpg"),
-        rating: 4.7,
-    },
-];
+import { API_URL } from "../../constants/api";
 
+/* ================= HELPERS ================= */
 
+const formatDate = (date) => date?.split("T")[0];
 
-export default function Home({ style, textStyle, children }) {
-    const { user } = useAuth();
-    const colorScheme = useColorScheme()
-    const theme = Colors[colorScheme] ?? Colors.light
-    const router = useRouter();
-    const { lang, setAppLanguage } = useLanguage();
-    const { t } = useTranslation();
-    const insets = useSafeAreaInsets();
+const getTripImage = (item) => {
+  if (!item) return null;
 
+  if (item.photo) {
+    return `${API_URL}/photos?ref=${item.photo}&maxWidth=800`;
+  }
 
-    // --- عند الضغط على الكرت
-    const handlePress = (item) => {
-        // تمرير بيانات الرحلة إلى صفحة التفاصيل
-        router.push({
-            // pathname: "/DetailsPage",
-            params: {
-                title: item.title,
-                description: item.description,
-                image: item.image,
-                rating: item.rating,
-            },
-        });
-    };
+  if (item.photo_url) return item.photo_url;
 
-    // --- ريندر كرت الرحلة (العنصر في القائمة العمودية)
-    const renderTripCard = ({ item }) => {
-        return (
-            <TouchableOpacity style={[styles.card, { backgroundColor: theme.cardBackground }]}
-                onPress={() => handlePress(item)} //التنقل عند الضغط
-            >
+  if (item.photo_reference) {
+    return `${API_URL}/photos?ref=${item.photo_reference}&maxWidth=800`;
+  }
 
-                <Image source={item.image} style={styles.cardImage} resizeMode="cover" />
-                <View style={styles.cardBody}>
-                    <View style={styles.cardHeader}>
-                        <Text style={[textStyles.cardTitle, { color: theme.text }]}>{item.title}</Text>
-                        <TouchableOpacity style={styles.bookmark}>
-                            <Ionicons name="bookmark-outline" size={20} color={theme.icon} />
-                        </TouchableOpacity>
-                    </View>
+  return "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee";
+};
 
-                    <View style={styles.ratingRow}>
-                        {renderStars(item.rating)}
-                        <Text style={[styles.ratingText, { color: theme.muted }]}>{item.rating.toFixed(1)}</Text>
-                    </View>
+/* ================= MAIN ================= */
 
-                    <Text numberOfLines={2} style={[textStyles.descriptionSmall, { color: theme.description }]}>
-                        {item.description}
+export default function Home() {
+  const { user } = useAuth();
+  const insets = useSafeAreaInsets();
+
+  const { data: trips = [], loading } = usePublishedTripPlans();
+  const { rateTripPlan } = useRateTripPlan();
+
+  const {
+    data: todayTrip,
+    loading: todayLoading,
+  } = useTodayTripPlan(user?.userId);
+
+  const [userRatings, setUserRatings] = useState({});
+  const [globalRatings, setGlobalRatings] = useState({});
+  const [ratingLoading, setRatingLoading] = useState(null);
+
+  /* INIT RATINGS */
+  useEffect(() => {
+    const userMap = {};
+    const globalMap = {};
+
+    trips.forEach((t) => {
+      if (t.user_rating) userMap[t.plan_id] = t.user_rating;
+      if (t.rating) globalMap[t.plan_id] = Number(t.rating);
+    });
+
+    setUserRatings(userMap);
+    setGlobalRatings(globalMap);
+  }, [trips]);
+
+  /* RATE */
+  const handleRate = async (planId, rating) => {
+    try {
+      setRatingLoading(planId);
+
+      const res = await rateTripPlan(planId, rating);
+
+      setUserRatings((p) => ({ ...p, [planId]: rating }));
+      setGlobalRatings((p) => ({
+        ...p,
+        [planId]: Number(res.rating),
+      }));
+    } finally {
+      setRatingLoading(null);
+    }
+  };
+
+  return (
+    <ThemedViewSecond style={{ flex: 1 }}>
+      <ThemedHeader
+        showProfile={!!user}
+        profileName={user?.name}
+        profileEmail={user?.email}
+        profileImage={
+          user?.profile_image
+            ? { uri: user.profile_image }
+            : require("../../assets/img/avatarImage.jpg")
+        }
+        showAuthLinks={!user}
+        showSearch={false}
+      />
+
+      <ThemedContent
+        scrollable
+        style={{
+          paddingHorizontal: 16,
+          paddingBottom: insets.bottom + 20,
+        }}
+      >
+        <ScrollView showsVerticalScrollIndicator={false}>
+          <Spacer />
+
+          {/* ===== TODAY TRIP ===== */}
+          {!todayLoading && todayTrip && (
+            <View style={styles.todayCard}>
+              <Image
+                source={{ uri: getTripImage(todayTrip) }}
+                style={styles.todayImage}
+              />
+
+              <View style={styles.todayBadge}>
+                <Text style={styles.todayBadgeText}>Today</Text>
+              </View>
+
+              <View style={styles.todayBody}>
+                <Text style={styles.todayTitle}>
+                  {todayTrip.city_id}
+                </Text>
+
+                <Text style={styles.todayMeta}>
+                  {todayTrip.trip_type_slug}
+                </Text>
+
+                <Text style={styles.todayMeta}>
+                  {formatDate(todayTrip.dates.start_date)} →{" "}
+                  {formatDate(todayTrip.dates.end_date)}
+                </Text>
+
+                <Text style={styles.todayDays}>
+                  {todayTrip.progress.total_days} Days
+                </Text>
+
+                <TouchableOpacity style={styles.itineraryBtn}>
+                  <Text style={styles.itineraryBtnText}>
+                    View Itinerary
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          <Spacer />
+
+          <Text style={styles.sectionTitle}>
+            Pre Made Trip Plans
+          </Text>
+
+          <Spacer />
+
+          {loading && <ActivityIndicator size="large" />}
+
+          {trips.map((item) => {
+            const userRating = userRatings[item.plan_id] || 0;
+            const rating =
+              globalRatings[item.plan_id] ??
+              Number(item.rating ?? 0);
+
+            return (
+              <View key={item.plan_id} style={styles.card}>
+                <Image
+                  source={{ uri: getTripImage(item) }}
+                  style={styles.image}
+                />
+
+                <View style={styles.body}>
+                  {/* TITLE + RATING */}
+                  <View style={styles.titleRow}>
+                    <Text style={styles.title} numberOfLines={1}>
+                      {item.title}
                     </Text>
+
+                    <Text style={styles.ratingText}>
+                      {rating.toFixed(1)} ⭐
+                    </Text>
+                  </View>
+
+                  {/* TYPE + DAYS */}
+                  <View style={styles.middleRow}>
+                    <Text style={styles.cityType}>
+                      {item.city_id} • {item.trip_type_slug}
+                    </Text>
+                  </View>
+
+                  <View style={styles.daysRow}>
+                      
+
+                      <View style={styles.viewsRow}>
+                      <Ionicons
+                        name="calendar-outline"
+                        size={14}
+                        color="#6B7280"
+                      />
+                      <Text style={styles.daysText}>
+                        {item.total_days} Days
+                      </Text>
+                    </View>
+                      <View style={styles.viewsRow}>
+                      <Ionicons
+                        name="eye-outline"
+                        size={14}
+                        color="#6B7280"
+                      />
+                      <Text style={styles.viewsText}>
+                        {item.number_of_seens}
+                      </Text>
+                    </View>
+                    </View> 
+                  {/* STARS */}
+                  <View style={styles.bottomRow}>
+
+                    {!!user && (
+                      <View style={styles.starsRow}>
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <TouchableOpacity
+                            key={star}
+                            disabled={
+                              ratingLoading === item.plan_id
+                            }
+                            onPress={() =>
+                              handleRate(item.plan_id, star)
+                            }
+                          >
+                            <Ionicons
+                              name={
+                                star <= userRating
+                                  ? "star"
+                                  : "star-outline"
+                              }
+                              size={20}
+                              color="#FACC15"
+                            />
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    )}
+                  </View>
                 </View>
-            </TouchableOpacity >
-        );
-    };
+              </View>
+            );
+          })}
+          <Spacer />
+          <Spacer />
+          <Spacer />
 
-    // --- ريندر الصور الصغيرة للقائمة الأفقية (Saved Trips)
-    const renderSavedItem = ({ item }) => (
-        <TouchableOpacity style={styles.savedItem}>
-            <Image source={item.image} style={styles.savedImage} />
-            <Text style={[styles.savedTitle, { color: theme.text }]} numberOfLines={1}>{item.title}</Text>
-        </TouchableOpacity>
-    );
-
-    // --- دالة بسيطة لتحويل التقييم لنجوم مرئية
-    const renderStars = (rating) => {
-        const fullStars = Math.floor(rating);
-        const halfStar = rating - fullStars >= 0.5;
-        const stars = [];
-
-        for (let i = 0; i < fullStars; i++) {
-            stars.push(<Ionicons key={"s" + i} name="star" size={14} color="#f1c40f" style={{ marginRight: 3 }} />);
-        }
-        if (halfStar) {
-            stars.push(<Ionicons key={"half"} name="star-half" size={14} color="#f1c40f" />);
-        }
-        return <View style={{ flexDirection: "row", alignItems: "center" }}>{stars}</View>;
-    };
-
-    return (
-        <ThemedViewSecond style={{ flex: 1 }}>
-            <ThemedHeader
-            showProfile={!!user}
-            profileName={user?.name}
-            profileEmail={user?.email}
-            profileImage={
-                user?.profile_image
-                    ? { uri: user.profile_image }
-                    : require("../../assets/img/avatarImage.jpg")
-                }
-            headerText={t("home")}
-            showAuthLinks={!user}
-        />
-
-
-            <ThemedContent scrollable={false} style={{
-                flex: 1, paddingHorizontal: 16, paddingBottom: insets.bottom + 170, // تلقائي + مساحة إضافية للزر
-
-            }}>
-
-                {/* عنوان الصفحة ووصفها */}
-                <ThemedText style={[textStyles.title, { color: theme.homeTitle, marginTop: 8 }]}>{t("home_page_title")}</ThemedText>
-                <Spacer />
-                <ThemedText style={[textStyles.description, { color: theme.descriptionHome }]}>{t("home_page_description")}</ThemedText>
-                <Spacer />
-
-
-                {/* --- Pre Made Trip Plans (قائمة عمودية من الكروت) */}
-                <View style={{ marginBottom: 24 }}>
-
-
-                    <FlatList
-                        data={PREMADE_DATA}
-                        renderItem={renderTripCard}
-                        keyExtractor={(item) => item.id}
-                        showsVerticalScrollIndicator={false}
-                        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
-                    // لو حبيت تعمل infinite scrolling:
-                    // onEndReached={...} و onEndReachedThreshold={0.5}
-                    />
-                </View>
-
-            </ThemedContent>
-        </ThemedViewSecond>
-    );
+        </ScrollView>
+      </ThemedContent>
+    </ThemedViewSecond>
+  );
 }
 
+/* ================= STYLES ================= */
+
 const styles = StyleSheet.create({
-    rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: "800",
+    marginTop: 20
+  },
 
-    card: {
-        flexDirection: "row",
-        borderRadius: 12,
-        overflow: "hidden",
+  /* TODAY */
+  todayCard: {
+    backgroundColor: "#F1F5F3",
+    borderRadius: 18,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#5F7F73",
+  },
+  todayImage: {
+    width: "100%",
+    height: 170,
+  },
+  todayBadge: {
+    position: "absolute",
+    top: 12,
+    right: 12,
+    backgroundColor: "#5B7357",
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    borderRadius: 20,
+  },
+  todayBadgeText: {
+    color: "#FFF",
+    fontWeight: "700",
+    fontSize: 12,
+  },
+  todayBody: {
+    padding: 16,
+  },
+  todayTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+  },
+  todayMeta: {
+    marginTop: 4,
+    color: "#374151",
+  },
+  todayDays: {
+    marginTop: 6,
+    fontWeight: "700",
+    color: "#047857",
+  },
+  itineraryBtn: {
+    marginTop: 14,
+    backgroundColor: "#5B7357",
+    paddingVertical: 12,
+    borderRadius: 14,
+    alignItems: "center",
+  },
+  itineraryBtnText: {
+    color: "#FFF",
+    fontWeight: "700",
+  },
 
-        // 👇 الحدود (خفيفة ولون رمادي فاتح)
-        borderWidth: 1,
-        borderColor: "rgba(0,0,0,0.1)",
-
-        // 👇 الشادو (يخلي الكارد بارز شوي)
-        shadowColor: "#000",
-        shadowOpacity: 0.08,
-        shadowRadius: 6,
-        shadowOffset: { width: 0, height: 3 },
-
-        // 👇 لرفع الشادو على أندرويد
-        elevation: 3,
-
-        backgroundColor: "#fff", // تأكدي من وجود لون خلفية
-    },
-
-    cardImage: {
-        width: 100,
-        height: 100,
-    },
-    cardBody: {
-        flex: 1,
-        padding: 12,
-        justifyContent: "center",
-    },
-    cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-    bookmark: { padding: 6 },
-    ratingRow: { flexDirection: "row", alignItems: "center", marginTop: 6, marginBottom: 6 },
-    ratingText: { marginLeft: 6, fontSize: 13 },
-
-    savedItem: {
-        width: 96,
-        marginRight: 12,
-        alignItems: "center",
-    },
-    savedImage: {
-        width: 96,
-        height: 64,
-        borderRadius: 8,
-    },
-    savedTitle: {
-        marginTop: 6,
-        fontSize: 12,
-    },
+  /* PUBLISHED */
+  card: {
+    backgroundColor: "#FFF",
+    borderRadius: 14,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#E3E6EA",
+    marginBottom: 14,
+  },
+  image: {
+    width: "100%",
+    height: 130,
+  },
+  body: {
+    padding: 12,
+  },
+  titleRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  title: {
+    fontSize: 16,
+    fontWeight: "700",
+    flex: 1,
+    marginRight: 8,
+  },
+  ratingText: {
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  middleRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 4,
+  },
+  cityType: {
+    fontSize: 13,
+    color: "#666",
+  },
+  daysRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  daysText: {
+    marginLeft: 4,
+    fontSize: 13,
+    color: "#6B7280",
+  },
+  bottomRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 10,
+    alignItems: "center",
+  },
+  viewsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  viewsText: {
+    marginLeft: 4,
+    fontSize: 12,
+    color: "#6B7280",
+  },
+  starsRow: {
+    flexDirection: "row",
+  },
 });

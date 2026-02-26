@@ -38,7 +38,7 @@ export default function Login() {
   const { lang } = useLanguage();
   const { t } = useTranslation();
 
-  /* ================= EMAIL LOGIN ================= */
+  /* Email and Password login */
   const handleLogin = async () => {
     if (!email || !password) {
       Alert.alert("Error", "Fill all required fields");
@@ -47,10 +47,13 @@ export default function Login() {
 
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      // ✅ NO REDIRECT HERE
-      // AuthContext handles everything
+      // AuthContext will redirect
     } catch (error) {
-      if (error.code === "auth/invalid-credential") {
+      if (error.code === "auth/invalid-email") {
+        Alert.alert("Error", "Invalid email address");
+        return;
+      }
+      else if (error.code === "auth/invalid-credential") {
         Alert.alert("Error", "Invalid email or password");
         return;
       }
@@ -58,7 +61,7 @@ export default function Login() {
     }
   };
 
-  /* ================= GOOGLE LOGIN ================= */
+  /* Google Login */
   const [request, response, promptAsync] =
     Google.useIdTokenAuthRequest({
       clientId:
@@ -74,7 +77,7 @@ export default function Login() {
         const { id_token } = response.params;
         const credential = GoogleAuthProvider.credential(id_token);
         await signInWithCredential(auth, credential);
-        // ✅ AuthContext will redirect
+        // AuthContext will redirect
       } catch (err) {
         Alert.alert("Error", "Error signing in with Google");
       }
@@ -83,7 +86,7 @@ export default function Login() {
     handleGoogleLogin();
   }, [response]);
 
-  /* ================= UI ================= */
+  /* UI */
   return (
     <ThemedView showLogo={true}>
       <ThemedText style={[textStyles.title, { color: theme.title }]}>
@@ -156,7 +159,7 @@ export default function Login() {
   );
 }
 
-/* ================= STYLES ================= */
+/* STYLES */
 const styles = StyleSheet.create({
   link: {
     textAlign: "right",

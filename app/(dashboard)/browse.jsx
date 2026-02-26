@@ -409,9 +409,9 @@ const getLocationImage = (loc) => {
   return (
     <ThemedViewSecond style={{ flex: 1 }}>
       <ThemedHeader
-        showProfile={true}
-        profileName="Explore Palestinian Locations"
-        headerText=""
+        showProfile={false}
+        showLogo={false}
+        headerText="Explore Palestinian Locations"
         showSearch={false}
       />
 

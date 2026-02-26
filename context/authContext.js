@@ -2,8 +2,8 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { auth } from "../firebaseConfig";
 import { onAuthStateChanged, signOut } from "firebase/auth";
-import { API_URL } from "../constants/api";
 import { useRouter } from "expo-router";
+import { useLogin } from "../hooks/authentication/useLogin";
 
 const AuthContext = createContext(null);
 
@@ -11,6 +11,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
+  const { login } = useLogin();
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
@@ -22,20 +23,12 @@ export function AuthProvider({ children }) {
           return;
         }
 
-        // Fetch user from DB
-        const res = await fetch(`${API_URL}/authentication/login`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ firebase_uid: firebaseUser.uid }),
+        // Login or create user in DB in case of first login by google
+        const userData = await login({
+          firebase_uid: firebaseUser.uid,
+          email: firebaseUser.email,
+          name: firebaseUser.displayName,
         });
-
-        if (!res.ok) {
-          setUser(null);
-          setLoading(false);
-          return;
-        }
-
-        const userData = await res.json();
 
         // Blocked user
         if (userData.is_blocked) {
@@ -51,7 +44,7 @@ export function AuthProvider({ children }) {
           return;
         }
 
-        // Restore user
+        // Restore Un Blocked user
         const restoredUser = {
           userId: userData.user_id,
           firebase_uid: firebaseUser.uid,
@@ -68,6 +61,7 @@ export function AuthProvider({ children }) {
         setUser(restoredUser);
         setLoading(false);
 
+        // Role-based redirect
         if (userData.role === "admin") {
           router.replace("/admin/AdminHome");
         } else {

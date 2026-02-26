@@ -1,253 +1,228 @@
-import { View, Image, StyleSheet, TouchableOpacity, Text } from "react-native";
 import React from "react";
-import ThemedText from "./ThemedText";
+import {
+  View,
+  Image,
+  StyleSheet,
+  TouchableOpacity,
+} from "react-native";
 import { useColorScheme } from "react-native";
 import { Colors } from "../constants/Colors";
-import { useLanguage } from '../i18n/LanguageProvider';
+import { useLanguage } from "../i18n/LanguageProvider";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+
+import ThemedText from "./ThemedText";
 import ThemedTextView from "./ThemedTextView";
-import { I18nManager } from "react-native";
-
-
-
 
 export default function ThemedHeader({
-    showLogo = true,
-    showProfile = false,
-    profileName = "Guest",
-    textContent = "",
-    profileEmail = "",
-    profileImage,
-    headerText,
-    showAuthLinks = false,     // showLogin/Signup links
-    onLoginPress = null,   // when click on login
-    onSignupPress = null,      // when click on signup
-    authTextStyle = {},          // style for text link
-    customIcon = null,       //  أيقونة مخصصة
-    onIconPress = null,      //  دالة عند الضغط عليها
-    showSearch = true,
-    iconPosition = "right",  // مكان الأيقونة (right أو left)
+  showLogo = true,
+  showProfile = false,
+  profileName = "Guest",
+  profileEmail = "",
+  profileImage,
+  headerText = "",
+  showAuthLinks = false,
+  onLoginPress = null,
+  onSignupPress = null,
+  customIcon = null,
+  onIconPress = null,
+  iconPosition = "right",
+  showSearch = false,
 }) {
-    const colorScheme = useColorScheme(); // read the theme
-    const theme = Colors[colorScheme] ?? Colors.light; // take the colors from Colors[colorScheme] 
-    const router = useRouter();
-    const { lang, setAppLanguage } = useLanguage(); // support the languages ( Arabic / English ) through  useLanguage() and i18next
-    const { t } = useTranslation(); //  The translation will be based on the current language.
+  const colorScheme = useColorScheme();
+  const theme = Colors[colorScheme] ?? Colors.light;
+  const router = useRouter();
+  const { lang } = useLanguage();
+  const { t } = useTranslation();
 
-    const handleLogin = () => {
-        if (onLoginPress) return onLoginPress();
-        router.push("../login");
-    };
-    const handleSignup = () => {
-        if (onSignupPress) return onSignupPress();
-        router.push("../sign_up");
-    };
+  const handleLogin = () => {
+    if (onLoginPress) return onLoginPress();
+    router.push("/login");
+  };
 
-    return (
+  const handleSignup = () => {
+    if (onSignupPress) return onSignupPress();
+    router.push("/sign_up");
+  };
 
-        // <View style={[styles.header, {
-        //     textAlign: lang === "ar" ? "right" : "left",
-        //     writingDirection: lang === "ar" ? "rtl" : "ltr"
-        // }, { backgroundColor: theme.background }]}>
+  return (
+    <View style={[styles.header, { backgroundColor: theme.background }]}>
 
-        <View style={[styles.header, {
+      {/* AUTH LINKS (GUEST ONLY) */}
+      {showAuthLinks && (
+        <View
+          style={[
+            styles.authContainer,
+            lang === "ar" ? { left: 20 } : { right: 20 },
+          ]}
+        >
+          <TouchableOpacity onPress={handleLogin}>
+            <ThemedText style={styles.authText}>
+              {t("login") || "Login"}
+            </ThemedText>
+          </TouchableOpacity>
 
-            backgroundColor: theme.background
-        }]}>
+          <ThemedText style={{ color: "#fff", marginHorizontal: 6 }}>/</ThemedText>
 
-            {/* ---- auth links: تندمج فوق الهيدر (position:absolute) */}
-            {showAuthLinks && (
-                // <View style={[
-                //     styles.authContainer,
-                //     {
-                //         textAlign: lang === "ar" ? "right" : "left",
-                //         writingDirection: lang === "ar" ? "rtl" : "ltr"
-                //     }
-                // ]}>
-                <View
-                    style={[
-                        styles.authContainer,
-                        lang === "ar"
-                            ? { left: 20, flexDirection: "row-reverse" } //  بالعربي على اليسار
-                            : { right: 20, flexDirection: "row" },       //  بالإنجليزي على اليمين
-                    ]}
-                >
+          <TouchableOpacity onPress={handleSignup}>
+            <ThemedText style={styles.authText}>
+              {t("signup_title") || "Sign up"}
+            </ThemedText>
+          </TouchableOpacity>
+        </View>
+      )}
 
-                    <TouchableOpacity
-                        onPress={handleLogin}
-                        accessibilityRole="button"
-                        accessibilityLabel={t("login") || "Login"}
-                        style={styles.authButton}
-                    >
-                        <ThemedText style={[styles.authText, authTextStyle, { color: theme.text }]}>
-                            {t("login") || "Login"}
-                        </ThemedText>
-                    </TouchableOpacity>
+      {/* CUSTOM ICON */}
+      {customIcon && (
+        <TouchableOpacity
+          onPress={onIconPress}
+          style={[
+            styles.customIconContainer,
+            iconPosition === "left" ? { left: 20 } : { right: 20 },
+          ]}
+        >
+          {customIcon}
+        </TouchableOpacity>
+      )}
 
-                    <ThemedText >/</ThemedText>
-
-                    <TouchableOpacity
-                        onPress={handleSignup}
-                        accessibilityRole="button"
-                        accessibilityLabel={t("signup_title") || "Sign up"}
-                        style={styles.authButton}
-                    >
-                        <ThemedText style={[styles.authText, authTextStyle, { color: theme.text }]}>
-                            {t("signup_title") || "Sign up"}
-                        </ThemedText>
-                    </TouchableOpacity>
-                </View>
-            )
+      {/* PROFILE (REGISTERED USER) */}
+      {showProfile ? (
+        <View
+          style={[
+            styles.profileRow,
+            lang === "ar" && { flexDirection: "row-reverse" },
+          ]}
+        >
+          <Image
+            source={
+              profileImage
+                ? profileImage
+                : require("../assets/img/avatarImage.jpg")
             }
+            style={styles.profileImage}
+          />
 
-            {/* 🔹 أيقونة مخصصة على الهيدر */}
-            {customIcon && (
-                <TouchableOpacity
-                    onPress={onIconPress}
-                    style={[
-                        styles.customIconContainer,
-                        iconPosition === "left" ? { left: 20 } : { right: 20 },
-                    ]}
-                >
-                    {customIcon}
-                </TouchableOpacity>
-            )}
+          <View style={styles.profileTextWrapper}>
+            <ThemedText style={styles.profileEmail}>
+              {profileEmail}
+            </ThemedText>
+            <ThemedText style={styles.profileName}>
+              {profileName}
+            </ThemedText>
+          </View>
+        </View>
+      ) : (
+        <>
+          {/* LOGO */}
+          {showLogo && (
+            <Image
+              source={require("../assets/img/logoo.png")}
+              style={styles.logo}
+              resizeMode="contain"
+            />
+          )}
 
+          {/* HEADER TEXT */}
+          {headerText !== "" && (
+            <ThemedText style={styles.headerText}>
+              {headerText}
+            </ThemedText>
+          )}
+        </>
+      )}
 
-
-            {/* <TouchableOpacity onPress={() => router.back()} style={[
-                {
-                    marginBottom: 5,
-                    alignSelf: "flex-start",
-                    position: "absolute",
-                    top: 10,
-                },
-                lang === "ar"
-                    ? { right: 10 }   // بالعربي على اليمين
-                    : { left: 10 }    // بالإنجليزي على اليسار
-            ]}>
-                <Ionicons
-                    name={lang === "ar" ? "chevron-forward" : "chevron-back"} // 🔁 يعكس السهم
-                    size={24}
-                    color="#e7eee6ff"
-                />
-            </TouchableOpacity> */}
-
-            {
-                showProfile ? (
-                    <View style={[styles.profileContainer, { flexDirection: lang === "ar" ? "row-reverse" : "row" }]}>
-                        <Image source={profileImage} style={styles.profileImage} />
-                        <View>
-                            <ThemedText style={styles.profileName}>{profileName}</ThemedText>
-                            <ThemedText style={styles.profileEmail}>{profileEmail}</ThemedText>
-                        </View>
-                    </View>
-                ) : (
-                    <>
-                        {showLogo && (
-                            <Image
-                                source={require("../assets/img/logoo.png")}
-                                style={[styles.logo, {
-                                    textAlign: lang === "ar" ? "right" : "left",
-                                    writingDirection: lang === "ar" ? "rtl" : "ltr"
-                                }]}
-                                resizeMode="contain"
-                            />
-                        )}
-                        {headerText && (
-                            <View style={{ flex: 1, justifyContent: 'center', alignItems: "center", width: '100%' }}>
-                                <ThemedText style={styles.headerText}>{textContent}</ThemedText>
-                            </View>
-                        )}
-                    </>
-                )
-            }
-
-            {/* Search Bar تحت البروفايل */}
-            {showSearch && (
-            <View style={styles.searchWrapper}>
-                <ThemedTextView type="search" placeholder={t("search_placeholder") || "Search..."} />
-            </View>
-            )}
-        </View >
-    );
+      {/* SEARCH BAR */}
+      {showSearch && (
+        <View style={styles.searchWrapper}>
+          <ThemedTextView
+            type="search"
+            placeholder={t("search_placeholder") || "Search..."}
+          />
+        </View>
+      )}
+    </View>
+  );
 }
 
+/* ================= STYLES ================= */
+
 const styles = StyleSheet.create({
-    header: {
-        //flexDirection: "row",
-        //justifyContent: "space-between",
-        flexDirection: "column",
-        height: 150,
-        justifyContent: "center",
-        alignItems: "center",
-        padding: 15,
-        width: "100%",
-        backgroundColor: "#4B6A50", // الأخضر
-        borderBottomLeftRadius: 25,
-        borderBottomRightRadius: 25,
-        marginBottom: -20,     // يخلي الأخضر نازل على الأبيض
-        zIndex: 2,             // يخلي الأخضر فوق الأبيض
-        elevation: 2,          // (أندرويد) يخلي التأثير يبين
-    },
-    logo: {
-        width: 100,
-        height: 100,
-    },
-    authContainer: {
-        position: "absolute",
-        top: 12,
-        flexDirection: "row",
-        alignItems: "center",
-        zIndex: 10,
-    },
-    authButton: {
-        paddingHorizontal: 8,
-        paddingVertical: 6,
-        minHeight: 36,
-        justifyContent: "center",
-    },
-    authText: {
-        fontSize: 13,
-        textDecorationLine: "underline",
-        opacity: 0.95,
-    },
-    profileContainer: {
-        flexDirection: "row",
-        alignItems: "center",
-        width: "100%",
-        // marginTop: 20,
-    },
-    profileImage: {
-        width: 65,
-        height: 65,
-        borderRadius: 35,
-        marginRight: 12,
-    },
-    profileName: {
-        fontSize: 18,
-        fontWeight: "bold",
-    },
-    profileEmail: {
-        fontSize: 14,
-    },
-    headerText: {
-        fontSize: 22,
-        marginTop: 10,
-        color: "#fff",
-    },
-    searchWrapper: {
-        width: "90%",
-        marginTop: 10,
-    },
-    customIconContainer: {
-        position: "absolute",
-        top: 12,
-        zIndex: 10,
-        padding: 8,
-    },
+  header: {
+    height: 130,
+    justifyContent: "center",
+    paddingHorizontal: 20,
+    borderBottomLeftRadius: 25,
+    borderBottomRightRadius: 25,
+    marginBottom: -20,
+    zIndex: 2,
+    elevation: 2,
+  },
 
+  /* PROFILE */
+  profileRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    width: "100%",
+  },
+  profileImage: {
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+  },
+  profileTextWrapper: {
+    marginLeft: 14,
+    justifyContent: "center",
+  },
+  profileEmail: {
+    fontSize: 15,
+    color: "#E5E7EB",
+  },
+  profileName: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#fff",
+    marginTop: 2,
+  },
 
+  /* LOGO */
+  logo: {
+    width: 130,
+    height: 130,
+    alignSelf: "center",
+  },
+
+  headerText: {
+    fontSize: 22,
+    color: "#fff",
+    marginTop: 6,
+    textAlign: "center",
+  },
+
+  /* AUTH */
+  authContainer: {
+    position: "absolute",
+    top: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    zIndex: 10,
+  },
+  authText: {
+    fontSize: 13,
+    textDecorationLine: "underline",
+    color: "#fff",
+  },
+
+  /* SEARCH */
+  searchWrapper: {
+    width: "100%",
+    marginTop: 14,
+  },
+
+  customIconContainer: {
+    position: "absolute",
+    top: 12,
+    padding: 8,
+    zIndex: 10,
+  },
 });

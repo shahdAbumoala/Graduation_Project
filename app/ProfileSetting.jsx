@@ -12,7 +12,7 @@ import {
   Alert,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import { sendPasswordResetEmail } from "firebase/auth";
@@ -23,99 +23,91 @@ import { useLogout } from "../hooks/authentication/useLogout";
 import { useUpdateName } from "../hooks/editProfile/useUpdateName";
 import { useUpdateTheme } from "../hooks/editProfile/useUpdateTheme";
 import { useUpdateLanguage } from "../hooks/editProfile/useUpdateLanguage";
-
-import { uploadToCloudinary } from "../utils/cloudinary";
 import { useUpdateProfileImage } from "../hooks/editProfile/useUpdateProfileImage";
-import { useLocalSearchParams } from "expo-router";
-
-
+import { uploadToCloudinary } from "../utils/cloudinary";
 
 export default function ProfileSetting() {
   const router = useRouter();
+  const { returnTo } = useLocalSearchParams();
 
-  // 🔹 hooks MUST always run
+  /* ===== hooks ===== */
   const { user, setUser } = useAuth();
   const { logout } = useLogout();
   const { updateName } = useUpdateName();
   const { updateTheme } = useUpdateTheme();
   const { updateLanguage } = useUpdateLanguage();
-
   const { updateProfileImage } = useUpdateProfileImage();
-  const { returnTo } = useLocalSearchParams();
 
-
-  // 🔹 local UI state (safe defaults)
+  /* ===== local state ===== */
   const [profileImage, setProfileImage] = useState(null);
   const [isDark, setIsDark] = useState(false);
   const [language, setLanguage] = useState("en");
-
   const [editOpen, setEditOpen] = useState(false);
   const [tempName, setTempName] = useState("");
 
-  // 🔹 sync when user becomes available
+  /* ===== sync user ===== */
   useEffect(() => {
     if (!user) return;
 
     setTempName(user.name);
     setIsDark(user.theme === "dark");
     setLanguage(user.language || "en");
-    // show saved image if exists
     setProfileImage(user.profile_image || null);
-
   }, [user]);
 
-  // 🔹 SAFE GUARD (NO early return)
+  /* ===== guard ===== */
   if (!user) {
     return <View style={{ flex: 1, backgroundColor: "#fff" }} />;
   }
 
-  /* ================= ACTIONS ================= */
-
+  /* ===== image picker ===== */
   const pickImage = async () => {
-  try {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert("Permission required", "Allow gallery access");
-      return;
+    try {
+      const permission =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permission.granted) {
+        Alert.alert("Permission required", "Allow gallery access");
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 1,
+      });
+
+      if (result.canceled) return;
+
+      const compressed = await manipulateAsync(
+        result.assets[0].uri,
+        [{ resize: { width: 600 } }],
+        { compress: 0.7, format: SaveFormat.JPEG }
+      );
+
+      // instant preview
+      setProfileImage(compressed.uri);
+
+      // upload
+      const imageUrl = await uploadToCloudinary(compressed.uri);
+
+      // save DB
+      await updateProfileImage({
+        user_id: user.userId,
+        profile_image: imageUrl,
+      });
+
+      // update global user
+      setUser((prev) => ({ ...prev, profile_image: imageUrl }));
+      setProfileImage(imageUrl);
+
+      Alert.alert("Success", "Profile photo updated!");
+    } catch (err) {
+      Alert.alert("Error", err.message);
     }
+  };
 
-    const result = await ImagePicker.launchImageLibraryAsync({
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 1,
-    });
-
-    if (result.canceled) return;
-
-    const compressed = await manipulateAsync(
-      result.assets[0].uri,
-      [{ resize: { width: 600 } }],
-      { compress: 0.7, format: SaveFormat.JPEG }
-    );
-
-    // show immediately (optional)
-    setProfileImage(compressed.uri);
-
-    // upload to cloudinary
-    const imageUrl = await uploadToCloudinary(compressed.uri);
-
-    // save to DB
-    await updateProfileImage({
-      user_id: user.userId,
-      profile_image: imageUrl,
-    });
-
-    // update UI permanently
-    setProfileImage(imageUrl);
-    setUser((prev) => ({ ...prev, profile_image: imageUrl }));
-
-    Alert.alert("Success", "Profile photo updated!");
-  } catch (err) {
-    Alert.alert("Error", err.message);
-  }
-};
-
-
+  /* ===== actions ===== */
   const handleSaveName = async () => {
     if (!tempName.trim()) {
       Alert.alert("Validation", "Name is required");
@@ -148,11 +140,10 @@ export default function ProfileSetting() {
 
   const handleResetPassword = async () => {
     await sendPasswordResetEmail(auth, user.email);
-    Alert.alert("Success", "Password reset email sent.");
+    Alert.alert("Success", "Password reset email sent!");
   };
 
-  /* ================= UI ================= */
-
+  /* ===== UI ===== */
   return (
     <>
       <ScrollView contentContainerStyle={styles.container}>
@@ -169,7 +160,6 @@ export default function ProfileSetting() {
         >
           <Ionicons name="arrow-back" size={24} color="#4B5D4A" />
         </TouchableOpacity>
-
 
         <Text style={styles.title}>Profile Setting</Text>
 
@@ -296,13 +286,15 @@ export default function ProfileSetting() {
   );
 }
 
+/* ================= STYLES ================= */
+
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     backgroundColor: "#fff",
     paddingHorizontal: 20,
-    paddingTop: 140,     
-    paddingBottom: 20, 
+    paddingTop: 140,
+    paddingBottom: 20,
   },
   backButton: {
     position: "absolute",
@@ -321,7 +313,7 @@ const styles = StyleSheet.create({
     padding: 16,
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 20
+    marginBottom: 20,
   },
   avatarWrapper: {
     marginRight: 15,

@@ -24,13 +24,18 @@ export default function GuestProfile() {
 
       {/* Features */}
       <View style={styles.featureCard}>
-        <Ionicons name="location-outline" size={22} color="#5B7357" />
+        <Ionicons name="heart-outline" size={22} color="#5B7357" />
         <Text style={styles.featureText}>Save Your Trip Plans</Text>
       </View>
 
       <View style={styles.featureCard}>
         <Ionicons name="heart-outline" size={22} color="#5B7357" />
         <Text style={styles.featureText}>Save Your Favorite Locations</Text>
+      </View>
+
+      <View style={styles.featureCard}>
+        <Ionicons name="heart-outline" size={22} color="#5B7357" />
+        <Text style={styles.featureText}>Rate and Publish Trip Plans</Text>
       </View>
 
       {/* Sign Up */}
