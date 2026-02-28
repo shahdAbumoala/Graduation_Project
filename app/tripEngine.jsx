@@ -326,7 +326,7 @@ export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized,
     const remainingHours = {};
     const usedPlaceIds = new Set(); //Set to prevent the same place from being used more than once a day.
 
-    // init for each day (تهيئة)
+    // init for each day
     for (const day of days) {
         plan[day] = { places: [], totalHours: 0 }; //totalHours: Total hours of the places that were placed
         remainingHours[day] = getTripHoursForDay(tripRequest, day);//Available hours of day
