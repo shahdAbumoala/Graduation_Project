@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
-
+import { ActivityIndicator } from "react-native";
 import ThemedHeaderSecond from "../components/ThemedHeaderSecond";
 import ThemedViewSecond from "../components/ThemedViewSecond";
 import ThemedContent from "../components/ThemedContent";
@@ -569,8 +569,27 @@ const TripPlan = () => {
 
     if (!tripRequest || loadingLocations || loadingRules || loadingCategories || !engineResult || loadingRoutes || !finalPlan) {
         return (
-            <View style={{ padding: 20 }}>
-                <Text>Calculating best routes...</Text>
+            <View
+                style={{
+                    flex: 1,
+                    justifyContent: "center",
+                    alignItems: "center",
+                    backgroundColor: "#fff",
+                    padding: 20,
+                }}
+            >
+                <ActivityIndicator size="small" color="#5B7357" style={{ marginBottom: 12 }} />
+
+                <Text
+                    style={{
+                        color: "#5B7357",
+                        fontSize: 16,
+                        fontWeight: "700",
+                        textAlign: "center",
+                    }}
+                >
+                    Please wait, the trip plan is loading.
+                </Text>
             </View>
         );
     }

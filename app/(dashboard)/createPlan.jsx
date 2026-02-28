@@ -7,7 +7,7 @@ import {
     TouchableOpacity,
     StyleSheet,
     ScrollView,
-    Modal, // Browse pop-up windows (select date, time, basketball).
+    Modal,
     Platform,
     Alert,
     ActivityIndicator,
