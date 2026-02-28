@@ -542,27 +542,47 @@ const TripPlan = () => {
             </View>
 
             {/* Card */}
-            <View style={styles.card}>
-                <Image
-                    source={{ uri: item.imageUrl }}
-                    style={styles.image}
-                    onError={() => console.log("Image failed:", item.imageUrl)}
-                />
+            {/* Card (tappable -> DetailsPage) */}
+            <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={() => {
+                // IMPORTANT: pass the locationId your DetailsPage expects
+                router.push({
+                pathname: "/DetailsPage",
+                params: {
+                    locationId: item.id,          // <-- this matches your dayLocations id
+                    returnTo: "/TripPlan",        // optional (DetailsPage will just router.back anyway)
+                },
+                });
+            }}
+            style={styles.card}
+            >
+            <Image
+                source={{ uri: item.imageUrl }}
+                style={styles.image}
+                onError={() => console.log("Image failed:", item.imageUrl)}
+            />
 
+            <View style={styles.cardBody}>
+                <Text style={styles.place}>{item.name}</Text>
 
-                <View style={styles.cardBody}>
-                    <Text style={styles.place}>{item.name}</Text>
-
-                    <View style={styles.details}>
-                        <Ionicons name="time-outline" size={14} color="#777" />
-                        <Text style={styles.duration}>{item.duration}</Text>
-                    </View>
+                <View style={styles.details}>
+                <Ionicons name="time-outline" size={14} color="#777" />
+                <Text style={styles.duration}>{item.duration}</Text>
                 </View>
-
-                <TouchableOpacity style={styles.edit}>
-                    <Ionicons name="pencil" size={18} color="#4A6741" />
-                </TouchableOpacity>
             </View>
+
+            {/* Keep pencil button - stop it from triggering card click */}
+            <TouchableOpacity
+            style={styles.edit}
+            onPress={(e) => {
+                e?.stopPropagation?.();
+                // edit behavior here
+            }}
+            >
+                <Ionicons name="pencil" size={18} color="#4A6741" />
+            </TouchableOpacity>
+            </TouchableOpacity>
         </View>
     );
 
