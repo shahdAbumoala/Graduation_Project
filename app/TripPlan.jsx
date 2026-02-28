@@ -707,26 +707,44 @@ const TripPlan = () => {
                         ))}
 
 
+                        <View style={{ flexDirection: "row", marginLeft: 5 }}>
+                        {/* Map icon */}
                         <TouchableOpacity
                             onPress={() => {
-                                const dayData = finalPlan?.[activeDay];
-                                if (!dayData) return;
+                            const dayData = finalPlan?.[activeDay];
+                            if (!dayData) return;
 
-                                router.push({
-                                    pathname: "/TripMap",
-                                    params: {
-                                        day: activeDay,
-                                        placesJson: JSON.stringify(dayData.places || []),
-                                        polylineStr: dayData.polyline ? encodeURIComponent(dayData.polyline) : "",
-                                        distance: String(dayData.distance || 0),
-                                        duration: String(dayData.duration || 0),
-                                    },
-                                });
+                            router.push({
+                                pathname: "/TripMap",
+                                params: {
+                                day: activeDay,
+                                placesJson: JSON.stringify(dayData.places || []),
+                                polylineStr: dayData.polyline ? encodeURIComponent(dayData.polyline) : "",
+                                distance: String(dayData.distance || 0),
+                                duration: String(dayData.duration || 0),
+                                },
+                            });
                             }}
-                            style={{ marginLeft: 5, padding: 6 }}
+                            style={{ padding: 6 }}
                         >
                             <Ionicons name="map-outline" size={20} color="#4A6741" />
                         </TouchableOpacity>
+
+                        {/* Packing tips icon */}
+                        <TouchableOpacity
+                            onPress={() => {
+                            router.push({
+                                pathname: "/PackingTips",
+                                params: {
+                                plan: plan, // pass same string param you already have
+                                },
+                            });
+                            }}
+                            style={{ padding: 6 }}
+                        >
+                            <Ionicons name="bag-outline" size={20} color="#4A6741" />
+                        </TouchableOpacity>       
+                        </View>
 
                     </View>
 
