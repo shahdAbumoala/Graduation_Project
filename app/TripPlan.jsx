@@ -542,27 +542,47 @@ const TripPlan = () => {
             </View>
 
             {/* Card */}
-            <View style={styles.card}>
-                <Image
-                    source={{ uri: item.imageUrl }}
-                    style={styles.image}
-                    onError={() => console.log("Image failed:", item.imageUrl)}
-                />
+            {/* Card (tappable -> DetailsPage) */}
+            <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={() => {
+                // IMPORTANT: pass the locationId your DetailsPage expects
+                router.push({
+                pathname: "/DetailsPage",
+                params: {
+                    locationId: item.id,          // <-- this matches your dayLocations id
+                    returnTo: "/TripPlan",        // optional (DetailsPage will just router.back anyway)
+                },
+                });
+            }}
+            style={styles.card}
+            >
+            <Image
+                source={{ uri: item.imageUrl }}
+                style={styles.image}
+                onError={() => console.log("Image failed:", item.imageUrl)}
+            />
 
+            <View style={styles.cardBody}>
+                <Text style={styles.place}>{item.name}</Text>
 
-                <View style={styles.cardBody}>
-                    <Text style={styles.place}>{item.name}</Text>
-
-                    <View style={styles.details}>
-                        <Ionicons name="time-outline" size={14} color="#777" />
-                        <Text style={styles.duration}>{item.duration}</Text>
-                    </View>
+                <View style={styles.details}>
+                <Ionicons name="time-outline" size={14} color="#777" />
+                <Text style={styles.duration}>{item.duration}</Text>
                 </View>
-
-                <TouchableOpacity style={styles.edit}>
-                    <Ionicons name="pencil" size={18} color="#4A6741" />
-                </TouchableOpacity>
             </View>
+
+            {/* Keep pencil button - stop it from triggering card click */}
+            <TouchableOpacity
+            style={styles.edit}
+            onPress={(e) => {
+                e?.stopPropagation?.();
+                // edit behavior here
+            }}
+            >
+                <Ionicons name="pencil" size={18} color="#4A6741" />
+            </TouchableOpacity>
+            </TouchableOpacity>
         </View>
     );
 
@@ -726,26 +746,44 @@ const TripPlan = () => {
                         ))}
 
 
+                        <View style={{ flexDirection: "row", marginLeft: 5 }}>
+                        {/* Map icon */}
                         <TouchableOpacity
                             onPress={() => {
-                                const dayData = finalPlan?.[activeDay];
-                                if (!dayData) return;
+                            const dayData = finalPlan?.[activeDay];
+                            if (!dayData) return;
 
-                                router.push({
-                                    pathname: "/TripMap",
-                                    params: {
-                                        day: activeDay,
-                                        placesJson: JSON.stringify(dayData.places || []),
-                                        polylineStr: dayData.polyline ? encodeURIComponent(dayData.polyline) : "",
-                                        distance: String(dayData.distance || 0),
-                                        duration: String(dayData.duration || 0),
-                                    },
-                                });
+                            router.push({
+                                pathname: "/TripMap",
+                                params: {
+                                day: activeDay,
+                                placesJson: JSON.stringify(dayData.places || []),
+                                polylineStr: dayData.polyline ? encodeURIComponent(dayData.polyline) : "",
+                                distance: String(dayData.distance || 0),
+                                duration: String(dayData.duration || 0),
+                                },
+                            });
                             }}
-                            style={{ marginLeft: 5, padding: 6 }}
+                            style={{ padding: 6 }}
                         >
                             <Ionicons name="map-outline" size={20} color="#4A6741" />
                         </TouchableOpacity>
+
+                        {/* Packing tips icon */}
+                        <TouchableOpacity
+                            onPress={() => {
+                            router.push({
+                                pathname: "/PackingTips",
+                                params: {
+                                plan: plan, // pass same string param you already have
+                                },
+                            });
+                            }}
+                            style={{ padding: 6 }}
+                        >
+                            <Ionicons name="bag-outline" size={20} color="#4A6741" />
+                        </TouchableOpacity>       
+                        </View>
 
                     </View>
 

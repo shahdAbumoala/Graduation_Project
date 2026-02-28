@@ -71,6 +71,51 @@ function goBackToProfile() {
   router.replace("/(dashboard)/profile");
 }
 
+function buildPackingPlanParam(plan, days) {
+  const title = String(plan?.title || "").trim();
+
+  let destinationName = "Destination";
+  let tripType = "cultural/historical";
+
+  // If your title is like: "Ramallah - cultural/historical"
+  if (title.includes(" - ")) {
+    const parts = title.split(" - ");
+    destinationName = parts[0]?.trim() || destinationName;
+    tripType = parts.slice(1).join(" - ").trim() || tripType; // safer if title has more dashes
+  } else if (title) {
+    destinationName = title;
+  }
+
+  const firstDay = Array.isArray(days) && days.length ? days[0] : null;
+  const lastDay = Array.isArray(days) && days.length ? days[days.length - 1] : null;
+
+  const dateOnly = (v) => {
+  if (!v) return null;
+  const s = String(v);
+  // works for "2026-03-04" and "2026-03-04T00:00:00.000Z"
+  return s.includes("T") ? s.slice(0, 10) : s;
+};
+
+  const firstDate = dateOnly(firstDay?.day_key);
+  const lastDate  = dateOnly(lastDay?.day_key) || firstDate;
+
+  const firstPlace = firstDay?.places?.[0];
+  const lastPlace = lastDay?.places?.[lastDay?.places?.length - 1];
+
+  const firstTime = firstPlace?.start_time ? String(firstPlace.start_time).slice(0, 5) : "10:00";
+  const lastTime = lastPlace?.end_time ? String(lastPlace.end_time).slice(0, 5) : "17:00";
+
+  const tripStartTime = firstDate ? `${firstDate}T${firstTime}:00` : null;
+  const tripEndTime = lastDate ? `${lastDate}T${lastTime}:00` : null;
+
+  return JSON.stringify({
+    destinationName,
+    tripType,
+    tripStartTime,
+    tripEndTime,
+  });
+}
+
 
 export default function TripPlanDetails() {
   const router = useRouter();
@@ -285,9 +330,12 @@ export default function TripPlanDetails() {
               </TouchableOpacity>
             ))}
 
+            <View style={{ flexDirection: "row", marginLeft: 6 }}>
+            {/* Map icon (same behavior) */}
             <TouchableOpacity
               onPress={() => {
                 if (!activeDay) return;
+
                 router.push({
                   pathname: "/TripMap",
                   params: {
@@ -306,10 +354,28 @@ export default function TripPlanDetails() {
                   },
                 });
               }}
-              style={{ marginLeft: 6, padding: 6 }}
+              style={{ padding: 6 }}
             >
               <Ionicons name="map-outline" size={20} color="#4A6741" />
             </TouchableOpacity>
+
+            {/* Packing tips icon (new) */}
+            <TouchableOpacity
+              onPress={() => {
+                const packingPlanParam = buildPackingPlanParam(plan, days);
+
+                router.push({
+                  pathname: "/PackingTips",
+                  params: {
+                    plan: packingPlanParam,
+                  },
+                });
+              }}
+              style={{ padding: 6 }}
+            >
+              <Ionicons name="bag-outline" size={20} color="#4A6741" />
+            </TouchableOpacity>
+          </View>
           </View>
 
           {/* Places list */}
