@@ -11,6 +11,7 @@ import {
 
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
 
 import ThemedViewSecond from "../../components/ThemedViewSecond";
 import ThemedHeader from "../../components/ThemedHeader";
@@ -28,17 +29,17 @@ import { API_URL } from "../../constants/api";
 
 const formatDate = (date) => date?.split("T")[0];
 
-const getTripImage = (item) => {
-  if (!item) return null;
+const getTripImage = (trip) => {
+  const firstItem = trip?.days?.[0]?.items?.[0];
 
-  if (item.photo) {
-    return `${API_URL}/photos?ref=${item.photo}&maxWidth=800`;
+  if (!firstItem) {
+    return "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee";
   }
 
-  if (item.photo_url) return item.photo_url;
+  if (firstItem.photo_url) return firstItem.photo_url;
 
-  if (item.photo_reference) {
-    return `${API_URL}/photos?ref=${item.photo_reference}&maxWidth=800`;
+  if (firstItem.photo_reference) {
+    return `${API_URL}/photos?ref=${firstItem.photo_reference}&maxWidth=800`;
   }
 
   return "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee";
@@ -48,39 +49,35 @@ const getTripImage = (item) => {
 
 export default function Home() {
   const { user } = useAuth();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
 
   const { data: trips = [], loading } = usePublishedTripPlans();
   const { rateTripPlan } = useRateTripPlan();
-
-  const {
-    data: todayTrip,
-    loading: todayLoading,
-  } = useTodayTripPlan(user?.userId);
+  const { data: todayTrip, loading: todayLoading } =
+    useTodayTripPlan(user?.userId);
 
   const [userRatings, setUserRatings] = useState({});
   const [globalRatings, setGlobalRatings] = useState({});
   const [ratingLoading, setRatingLoading] = useState(null);
+  const [savedPlans, setSavedPlans] = useState({});
 
-  /* INIT RATINGS */
   useEffect(() => {
     const userMap = {};
     const globalMap = {};
 
     trips.forEach((t) => {
-      if (t.user_rating) userMap[t.plan_id] = t.user_rating;
-      if (t.rating) globalMap[t.plan_id] = Number(t.rating);
+      userMap[t.id] = t.user_rating;
+      globalMap[t.id] = Number(t.rating || 0);
     });
 
     setUserRatings(userMap);
     setGlobalRatings(globalMap);
   }, [trips]);
 
-  /* RATE */
   const handleRate = async (planId, rating) => {
     try {
       setRatingLoading(planId);
-
       const res = await rateTripPlan(planId, rating);
 
       setUserRatings((p) => ({ ...p, [planId]: rating }));
@@ -91,6 +88,13 @@ export default function Home() {
     } finally {
       setRatingLoading(null);
     }
+  };
+
+  const toggleSave = (planId) => {
+    setSavedPlans((prev) => ({
+      ...prev,
+      [planId]: !prev[planId],
+    }));
   };
 
   return (
@@ -118,7 +122,7 @@ export default function Home() {
         <ScrollView showsVerticalScrollIndicator={false}>
           <Spacer />
 
-          {/* ===== TODAY TRIP ===== */}
+          {/* ================= TODAY TRIP ================= */}
           {!todayLoading && todayTrip && (
             <View style={styles.todayCard}>
               <Image
@@ -131,24 +135,35 @@ export default function Home() {
               </View>
 
               <View style={styles.todayBody}>
-                <Text style={styles.todayTitle}>
-                  {todayTrip.city_id}
+                <Text style={styles.title}>{todayTrip.title}</Text>
+
+                <Text style={styles.metaText}>
+                  {todayTrip.city_id} | {todayTrip.trip_type_slug} |{" "}
+                  {todayTrip.audience_tag}
                 </Text>
 
-                <Text style={styles.todayMeta}>
-                  {todayTrip.trip_type_slug}
+                <Text style={styles.metaText}>
+                  Budget = ${todayTrip.budget_max}
                 </Text>
 
-                <Text style={styles.todayMeta}>
-                  {formatDate(todayTrip.dates.start_date)} →{" "}
-                  {formatDate(todayTrip.dates.end_date)}
+                <Text style={styles.metaText}>
+                  {formatDate(todayTrip.start_date)} →{" "}
+                  {formatDate(todayTrip.end_date)}
                 </Text>
 
-                <Text style={styles.todayDays}>
-                  {todayTrip.progress.total_days} Days
+                <Text style={styles.daysText}>
+                  {todayTrip.total_days} Days
                 </Text>
 
-                <TouchableOpacity style={styles.itineraryBtn}>
+                <TouchableOpacity
+                  style={styles.itineraryBtn}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/TripPlanDetails",
+                      params: { planId: todayTrip.id },
+                    })
+                  }
+                >
                   <Text style={styles.itineraryBtnText}>
                     View Itinerary
                   </Text>
@@ -168,98 +183,128 @@ export default function Home() {
           {loading && <ActivityIndicator size="large" />}
 
           {trips.map((item) => {
-            const userRating = userRatings[item.plan_id] || 0;
+            const userRating = userRatings[item.id] || 0;
             const rating =
-              globalRatings[item.plan_id] ??
+              globalRatings[item.id] ??
               Number(item.rating ?? 0);
 
+            const isSaved = savedPlans[item.id];
+
             return (
-              <View key={item.plan_id} style={styles.card}>
+              <TouchableOpacity
+                key={item.id}
+                style={styles.card}
+                activeOpacity={0.9}
+                onPress={() =>
+                  router.push({
+                    pathname: "/TripPlanDetails",
+                    params: { planId: item.id },
+                  })
+                }
+              >
                 <Image
                   source={{ uri: getTripImage(item) }}
                   style={styles.image}
                 />
 
                 <View style={styles.body}>
-                  {/* TITLE + RATING */}
+                  {/* TITLE + SAVE */}
                   <View style={styles.titleRow}>
-                    <Text style={styles.title} numberOfLines={1}>
+                    <Text style={styles.title}>
                       {item.title}
                     </Text>
 
-                    <Text style={styles.ratingText}>
-                      {rating.toFixed(1)} ⭐
-                    </Text>
+                    {!!user && (
+                      <TouchableOpacity
+                        onPress={() => toggleSave(item.id)}
+                        style={styles.saveInlineBtn}
+                      >
+                        <Ionicons
+                          name={
+                            isSaved
+                              ? "bookmark"
+                              : "bookmark-outline"
+                          }
+                          size={20}
+                          color={
+                            isSaved
+                              ? "#5B7357"
+                              : "#6B7280"
+                          }
+                        />
+                      </TouchableOpacity>
+                    )}
                   </View>
 
-                  {/* TYPE + DAYS */}
-                  <View style={styles.middleRow}>
-                    <Text style={styles.cityType}>
-                      {item.city_id} • {item.trip_type_slug}
-                    </Text>
-                  </View>
+                  <Text style={styles.metaText}>
+                    {item.city_id} | {item.trip_type_slug} |{" "}
+                    {item.audience_tag}
+                  </Text>
 
-                  <View style={styles.daysRow}>
-                      
+                  <Text style={styles.metaText}>
+                    Budget = ${item.budget_max}
+                  </Text>
 
-                      <View style={styles.viewsRow}>
+                  {/* RATING + STARS + VIEWS */}
+                  <View style={styles.ratingRow}>
+                    <View style={styles.ratingLeft}>
                       <Ionicons
-                        name="calendar-outline"
-                        size={14}
-                        color="#6B7280"
+                        name="star"
+                        size={16}
+                        color="#FACC15"
                       />
-                      <Text style={styles.daysText}>
-                        {item.total_days} Days
+                      <Text style={styles.ratingText}>
+                        {rating.toFixed(1)}
                       </Text>
+                      <Text style={styles.totalRatingText}>
+                        ({item.total_ratings})
+                      </Text>
+
+                      {!!user && (
+                        <View style={styles.inlineStars}>
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <TouchableOpacity
+                              key={star}
+                              disabled={
+                                ratingLoading === item.id
+                              }
+                              onPress={() =>
+                                handleRate(item.id, star)
+                              }
+                            >
+                              <Ionicons
+                                name={
+                                  star <= userRating
+                                    ? "star"
+                                    : "star-outline"
+                                }
+                                size={18}
+                                color="#FACC15"
+                              />
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      )}
                     </View>
-                      <View style={styles.viewsRow}>
+
+                    <View style={styles.viewsRow}>
                       <Ionicons
                         name="eye-outline"
-                        size={14}
-                        color="#6B7280"
+                        size={15}
+                        color="#9CA3AF"
                       />
                       <Text style={styles.viewsText}>
                         {item.number_of_seens}
                       </Text>
                     </View>
-                    </View> 
-                  {/* STARS */}
-                  <View style={styles.bottomRow}>
-
-                    {!!user && (
-                      <View style={styles.starsRow}>
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <TouchableOpacity
-                            key={star}
-                            disabled={
-                              ratingLoading === item.plan_id
-                            }
-                            onPress={() =>
-                              handleRate(item.plan_id, star)
-                            }
-                          >
-                            <Ionicons
-                              name={
-                                star <= userRating
-                                  ? "star"
-                                  : "star-outline"
-                              }
-                              size={20}
-                              color="#FACC15"
-                            />
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    )}
                   </View>
                 </View>
-              </View>
+              </TouchableOpacity>
             );
           })}
-          <Spacer />
-          <Spacer />
-          <Spacer />
 
+          <Spacer />
+          <Spacer />
         </ScrollView>
       </ThemedContent>
     </ThemedViewSecond>
@@ -272,21 +317,100 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 20,
     fontWeight: "800",
-    marginTop: 20
+    marginTop: 20,
   },
 
-  /* TODAY */
+  card: {
+    backgroundColor: "#FFF",
+    borderRadius: 18,
+    overflow: "hidden",
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+  },
+
+  image: {
+    width: "100%",
+    height: 160,
+  },
+
+  body: {
+    padding: 14,
+  },
+
+  titleRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+
+  title: {
+    fontSize: 16,
+    fontWeight: "700",
+    flex: 1,
+  },
+
+  saveInlineBtn: {
+    padding: 6,
+  },
+
+  metaText: {
+    fontSize: 13,
+    color: "#6B7280",
+    marginTop: 4,
+  },
+
+  ratingRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 8,
+  },
+
+  ratingLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+
+  ratingText: {
+    marginLeft: 4,
+    fontWeight: "700",
+  },
+
+  totalRatingText: {
+    marginLeft: 4,
+    color: "#9CA3AF",
+  },
+
+  inlineStars: {
+    flexDirection: "row",
+    marginLeft: 8,
+  },
+
+  viewsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+
+  viewsText: {
+    marginLeft: 4,
+    fontSize: 13,
+    color: "#9CA3AF",
+  },
+
   todayCard: {
-    backgroundColor: "#F1F5F3",
     borderRadius: 18,
     overflow: "hidden",
     borderWidth: 1,
     borderColor: "#5F7F73",
+    marginBottom: 20,
   },
+
   todayImage: {
     width: "100%",
     height: 170,
   },
+
   todayBadge: {
     position: "absolute",
     top: 12,
@@ -296,27 +420,23 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 20,
   },
+
   todayBadgeText: {
     color: "#FFF",
     fontWeight: "700",
     fontSize: 12,
   },
+
   todayBody: {
     padding: 16,
   },
-  todayTitle: {
-    fontSize: 18,
-    fontWeight: "800",
-  },
-  todayMeta: {
-    marginTop: 4,
-    color: "#374151",
-  },
-  todayDays: {
+
+  daysText: {
     marginTop: 6,
     fontWeight: "700",
     color: "#047857",
   },
+
   itineraryBtn: {
     marginTop: 14,
     backgroundColor: "#5B7357",
@@ -324,75 +444,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
   },
+
   itineraryBtnText: {
     color: "#FFF",
     fontWeight: "700",
-  },
-
-  /* PUBLISHED */
-  card: {
-    backgroundColor: "#FFF",
-    borderRadius: 14,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: "#E3E6EA",
-    marginBottom: 14,
-  },
-  image: {
-    width: "100%",
-    height: 130,
-  },
-  body: {
-    padding: 12,
-  },
-  titleRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: "700",
-    flex: 1,
-    marginRight: 8,
-  },
-  ratingText: {
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  middleRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 4,
-  },
-  cityType: {
-    fontSize: 13,
-    color: "#666",
-  },
-  daysRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  daysText: {
-    marginLeft: 4,
-    fontSize: 13,
-    color: "#6B7280",
-  },
-  bottomRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 10,
-    alignItems: "center",
-  },
-  viewsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  viewsText: {
-    marginLeft: 4,
-    fontSize: 12,
-    color: "#6B7280",
-  },
-  starsRow: {
-    flexDirection: "row",
   },
 });

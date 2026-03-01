@@ -7,7 +7,10 @@ export const useTodayTripPlan = (user_id) => {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (!user_id) return;
+    if (!user_id) {
+      setLoading(false);
+      return;
+    }
 
     const fetchTodayTrip = async () => {
       try {
@@ -29,7 +32,11 @@ export const useTodayTripPlan = (user_id) => {
           throw new Error(json.message);
         }
 
-        setData(json);
+        setData({
+          ...json,
+          days: json.days || []
+        });
+
       } catch (err) {
         console.error("useTodayTripPlan error:", err.message);
         setError(err.message);
