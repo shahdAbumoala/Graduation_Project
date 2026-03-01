@@ -33,6 +33,7 @@ const TripPlan = () => {
     const router = useRouter();
     const { user, setUser, loading } = useAuth();
 
+    const [isConfirmed, setIsConfirmed] = useState(false);
 
     //const { plan } = useLocalSearchParams();
     const { plan, locationsJson } = useLocalSearchParams();
@@ -544,44 +545,44 @@ const TripPlan = () => {
             {/* Card */}
             {/* Card (tappable -> DetailsPage) */}
             <TouchableOpacity
-            activeOpacity={0.9}
-            onPress={() => {
-                // IMPORTANT: pass the locationId your DetailsPage expects
-                router.push({
-                pathname: "/DetailsPage",
-                params: {
-                    locationId: item.id,          // <-- this matches your dayLocations id
-                    returnTo: "/TripPlan",        // optional (DetailsPage will just router.back anyway)
-                },
-                });
-            }}
-            style={styles.card}
+                activeOpacity={0.9}
+                onPress={() => {
+                    // IMPORTANT: pass the locationId your DetailsPage expects
+                    router.push({
+                        pathname: "/DetailsPage",
+                        params: {
+                            locationId: item.id,          // <-- this matches your dayLocations id
+                            returnTo: "/TripPlan",        // optional (DetailsPage will just router.back anyway)
+                        },
+                    });
+                }}
+                style={styles.card}
             >
-            <Image
-                source={{ uri: item.imageUrl }}
-                style={styles.image}
-                onError={() => console.log("Image failed:", item.imageUrl)}
-            />
+                <Image
+                    source={{ uri: item.imageUrl }}
+                    style={styles.image}
+                    onError={() => console.log("Image failed:", item.imageUrl)}
+                />
 
-            <View style={styles.cardBody}>
-                <Text style={styles.place}>{item.name}</Text>
+                <View style={styles.cardBody}>
+                    <Text style={styles.place}>{item.name}</Text>
 
-                <View style={styles.details}>
-                <Ionicons name="time-outline" size={14} color="#777" />
-                <Text style={styles.duration}>{item.duration}</Text>
+                    <View style={styles.details}>
+                        <Ionicons name="time-outline" size={14} color="#777" />
+                        <Text style={styles.duration}>{item.duration}</Text>
+                    </View>
                 </View>
-            </View>
 
-            {/* Keep pencil button - stop it from triggering card click */}
-            <TouchableOpacity
-            style={styles.edit}
-            onPress={(e) => {
-                e?.stopPropagation?.();
-                // edit behavior here
-            }}
-            >
-                <Ionicons name="pencil" size={18} color="#4A6741" />
-            </TouchableOpacity>
+                {/* Keep pencil button - stop it from triggering card click */}
+                <TouchableOpacity
+                    style={styles.edit}
+                    onPress={(e) => {
+                        e?.stopPropagation?.();
+                        // edit behavior here
+                    }}
+                >
+                    <Ionicons name="pencil" size={18} color="#4A6741" />
+                </TouchableOpacity>
             </TouchableOpacity>
         </View>
     );
@@ -613,13 +614,13 @@ const TripPlan = () => {
             </View>
         );
     }
+    const goHome = () => {
+        router.replace("/home"); // أو pathname حسب عندك
+    };
 
-
-    async function onConfirmPlan() {
+    async function onConfirmPlan({ goHomeAfter = false } = {}) {
         try {
             setSavingPlan(true);
-
-            // ✅ نفس طريقتك: لازم نستخدم user.userId
             const user_id = user?.userId;            // DB user_id
             const firebase_uid = user?.firebase_uid; // Firebase uid
 
@@ -668,17 +669,18 @@ const TripPlan = () => {
             console.log("CONTENT-TYPE:", res.headers.get("content-type"));
 
 
-            const text = await res.text();   // 👈 read raw response
+            const text = await res.text();
             let data;
 
             try {
-                data = JSON.parse(text);       // 👈 try to parse JSON
+                data = JSON.parse(text);
             } catch {
                 throw new Error("Server returned non-JSON: " + text.slice(0, 80));
             }
 
             //const data = await res.json();
             if (!res.ok) throw new Error(data?.message || "Failed to confirm plan");
+            setIsConfirmed(true);
 
             // 2) Ask user if they want reminders (GOOD UX)
             Alert.alert(
@@ -714,6 +716,7 @@ const TripPlan = () => {
             );
 
             alert("Plan confirmed successfully!");
+            if (goHomeAfter) goHome();
         } catch (e) {
             alert(e.message);
         } finally {
@@ -721,11 +724,35 @@ const TripPlan = () => {
         }
     }
 
+    const handleHeaderBack = () => {
+        const goHome = () => router.replace("/home");
+
+        if (savingPlan) return;
+
+        if (isConfirmed) {
+            goHome();
+            return;
+        }
+
+        Alert.alert(
+            "Confirm trip?",
+            "You haven't confirmed this trip yet. Do you want to confirm it now?",
+            [
+                { text: "No", style: "cancel", onPress: goHome },
+                {
+                    text: "Yes",
+                    onPress: async () => {
+                        await onConfirmPlan({ goHomeAfter: true });
+                    },
+                },
+            ]
+        );
+    };
 
     //UI
     return (
         <ThemedViewSecond style={{ flex: 1 }}>
-            <ThemedHeaderSecond showProfile={true} profileName="Trip Plan" />
+            <ThemedHeaderSecond showProfile={true} profileName="Trip Plan" onBack={handleHeaderBack} />
 
             <ThemedContent scrollable={false}>
                 <View style={styles.container}>
@@ -747,42 +774,42 @@ const TripPlan = () => {
 
 
                         <View style={{ flexDirection: "row", marginLeft: 5 }}>
-                        {/* Map icon */}
-                        <TouchableOpacity
-                            onPress={() => {
-                            const dayData = finalPlan?.[activeDay];
-                            if (!dayData) return;
+                            {/* Map icon */}
+                            <TouchableOpacity
+                                onPress={() => {
+                                    const dayData = finalPlan?.[activeDay];
+                                    if (!dayData) return;
 
-                            router.push({
-                                pathname: "/TripMap",
-                                params: {
-                                day: activeDay,
-                                placesJson: JSON.stringify(dayData.places || []),
-                                polylineStr: dayData.polyline ? encodeURIComponent(dayData.polyline) : "",
-                                distance: String(dayData.distance || 0),
-                                duration: String(dayData.duration || 0),
-                                },
-                            });
-                            }}
-                            style={{ padding: 6 }}
-                        >
-                            <Ionicons name="map-outline" size={20} color="#4A6741" />
-                        </TouchableOpacity>
+                                    router.push({
+                                        pathname: "/TripMap",
+                                        params: {
+                                            day: activeDay,
+                                            placesJson: JSON.stringify(dayData.places || []),
+                                            polylineStr: dayData.polyline ? encodeURIComponent(dayData.polyline) : "",
+                                            distance: String(dayData.distance || 0),
+                                            duration: String(dayData.duration || 0),
+                                        },
+                                    });
+                                }}
+                                style={{ padding: 6 }}
+                            >
+                                <Ionicons name="map-outline" size={20} color="#4A6741" />
+                            </TouchableOpacity>
 
-                        {/* Packing tips icon */}
-                        <TouchableOpacity
-                            onPress={() => {
-                            router.push({
-                                pathname: "/PackingTips",
-                                params: {
-                                plan: plan, // pass same string param you already have
-                                },
-                            });
-                            }}
-                            style={{ padding: 6 }}
-                        >
-                            <Ionicons name="bag-outline" size={20} color="#4A6741" />
-                        </TouchableOpacity>       
+                            {/* Packing tips icon */}
+                            <TouchableOpacity
+                                onPress={() => {
+                                    router.push({
+                                        pathname: "/PackingTips",
+                                        params: {
+                                            plan: plan, // pass same string param you already have
+                                        },
+                                    });
+                                }}
+                                style={{ padding: 6 }}
+                            >
+                                <Ionicons name="bag-outline" size={20} color="#4A6741" />
+                            </TouchableOpacity>
                         </View>
 
                     </View>
@@ -826,7 +853,8 @@ const TripPlan = () => {
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        onPress={onConfirmPlan}
+                        // onPress={onConfirmPlan}
+                        onPress={() => onConfirmPlan({ goHomeAfter: false })}
                         disabled={savingPlan}
                         style={{
                             backgroundColor: "#4A6741",
