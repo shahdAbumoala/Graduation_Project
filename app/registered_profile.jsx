@@ -12,16 +12,14 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useAuth } from "../context/authContext";
 import { usePendingSurveys } from "../hooks/surveys/needed_data/usePendingSurveys";
-
 import { ActivityIndicator } from "react-native";
 import { useSavedLocations } from "../hooks/useSavedLocations";
 import { useSavedTripPlans } from "../hooks/useSavedTripPlans";
-
 import { GOOGLE_API_KEY } from "../config";
-
 import { useConfirmedTripPlans } from "../hooks/useConfirmedTripPlans";
 import { API_URL } from "../constants/api";
-
+import { useTranslation } from "react-i18next";
+import { useLanguage } from "../i18n/LanguageProvider";
 
 
 /* ================= REALISTIC MOCK DATA ================= */
@@ -145,6 +143,10 @@ export default function Profile() {
   const router = useRouter();
   const { user, loading } = useAuth();
 
+  const { t } = useTranslation();
+  const { lang } = useLanguage();
+  const isRtl = lang === "ar";
+
   /* REAL pending surveys from backend */
   const {
     data: pendingSurveys,
@@ -157,11 +159,11 @@ export default function Profile() {
     useSavedLocations(firebaseUid);
 
   const { data: savedTripPlansData, loading: loadingSavedTripPlans } =
-  useSavedTripPlans(firebaseUid);
+    useSavedTripPlans(firebaseUid);
 
   /* Gets Confirmed Plans from backend */
   const { data: confirmedPlans, loading: loadingConfirmed } =
-  useConfirmedTripPlans(firebaseUid);
+    useConfirmedTripPlans(firebaseUid);
 
 
 
@@ -178,7 +180,7 @@ export default function Profile() {
     <View style={styles.container}>
       {/* ================= HEADER ================= */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>User Profile</Text>
+        <Text style={styles.headerTitle}>{t("profile_title")}</Text>
 
         <TouchableOpacity
           style={styles.menuButton}
@@ -209,7 +211,7 @@ export default function Profile() {
         showsVerticalScrollIndicator={false}
       >
         {/* Confirmed Trips */}
-        <Section title="Confirmed Trip Plans">
+        <Section title={t("confirmed_trip_plans")} isRtl={isRtl}>
           {loadingConfirmed ? (
             <View style={{ paddingVertical: 10 }}>
               <ActivityIndicator />
@@ -240,26 +242,33 @@ export default function Profile() {
               )}
               showsHorizontalScrollIndicator={false}
               ListEmptyComponent={
-                <Text style={{ color: "#6B7280" }}>No confirmed trip plans yet.</Text>
+                <Text
+                  style={{
+                    color: "#6B7280",
+                    textAlign: isRtl ? "right" : "left",
+                  }}
+                >
+                  {t("no_confirmed_trip_plans")}
+                </Text>
               }
             />
           )}
         </Section>
 
         {/* Saved Trips */}
-        <Section title="Saved Trip Plans">
+        <Section title={t("saved_trip_plans")} isRtl={isRtl}>
           {loadingSavedTripPlans ? (
             <View style={{ paddingVertical: 10 }}>
               <ActivityIndicator />
             </View>
           ) : (
             <FlatList
-              horizontal 
+              horizontal
               data={savedTripPlansData.map((p) => ({
                 id: p.id,                   // UUID
                 name: p.title || "Trip Plan",
                 // keep same card design: just show a nice fallback image for now
-                image: 
+                image:
                   getPlanCoverUri(p) ||
                   "https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=400",
               }))}
@@ -279,7 +288,14 @@ export default function Profile() {
               )}
               showsHorizontalScrollIndicator={false}
               ListEmptyComponent={
-                <Text style={{ color: "#6B7280" }}>No saved trip plans yet.</Text>
+                <Text
+                  style={{
+                    color: "#6B7280",
+                    textAlign: isRtl ? "right" : "left",
+                  }}
+                >
+                  {t("no_saved_trip_plans")}
+                </Text>
               }
             />
           )}
@@ -287,7 +303,7 @@ export default function Profile() {
 
 
         {/* Saved Locations */}
-        <Section title="Saved Locations">
+        <Section title={t("saved_locations")} isRtl={isRtl}>
           {loadingSavedLocations ? (
             <View style={{ paddingVertical: 10 }}>
               <ActivityIndicator />
@@ -328,7 +344,14 @@ export default function Profile() {
               )}
               showsHorizontalScrollIndicator={false}
               ListEmptyComponent={
-                <Text style={{ color: "#6B7280" }}>No saved locations yet.</Text>
+                <Text
+                  style={{
+                    color: "#6B7280",
+                    textAlign: isRtl ? "right" : "left",
+                  }}
+                >
+                  {t("no_saved_locations")}
+                </Text>
               }
             />
           )}
@@ -337,17 +360,24 @@ export default function Profile() {
 
         {/* ================= Pending Surveys ================= */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Pending Surveys</Text>
+          <Text
+            style={[
+              styles.sectionTitle,
+              { textAlign: isRtl ? "right" : "left" },
+            ]}
+          >
+            {t("pending_surveys")}
+          </Text>
 
           {loadingSurveys && (
-            <Text style={{ color: "#6B7280" }}>
-              Loading pending surveys...
+            <Text style={{ color: "#6B7280", textAlign: isRtl ? "right" : "left" }}>
+              {t("loading_pending_surveys")}
             </Text>
           )}
 
           {!loadingSurveys && pendingSurveys.length === 0 && (
-            <Text style={{ color: "#6B7280" }}>
-              No pending surveys 🎉
+            <Text style={{ color: "#6B7280", textAlign: isRtl ? "right" : "left" }}>
+              {t("no_pending_surveys")}
             </Text>
           )}
 
@@ -365,7 +395,7 @@ export default function Profile() {
               >
                 <Text style={styles.surveyTitle}>{survey.name}</Text>
                 <Text style={styles.surveySubtitle}>
-                  Complete your survey
+                  {t("complete_your_survey")}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -377,10 +407,17 @@ export default function Profile() {
 
 /* ================= SECTION ================= */
 
-function Section({ title, children }) {
+function Section({ title, children, isRtl }) {
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
+      <Text
+        style={[
+          styles.sectionTitle,
+          { textAlign: isRtl ? "right" : "left" },
+        ]}
+      >
+        {title}
+      </Text>
       {children}
     </View>
   );
@@ -454,9 +491,9 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   avatarImage: {
-  width: "100%",
-  height: "100%",
-  borderRadius: 50,
-},
+    width: "100%",
+    height: "100%",
+    borderRadius: 50,
+  },
 
 });

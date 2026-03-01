@@ -2,9 +2,14 @@ import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useLanguage } from "../i18n/LanguageProvider";
+import { useTranslation } from "react-i18next";
 
 export default function GuestProfile() {
   const router = useRouter();
+  const { lang } = useLanguage();
+  const { t } = useTranslation();
+  const isRtl = lang === "ar";
 
   return (
     <View style={styles.container}>
@@ -15,27 +20,26 @@ export default function GuestProfile() {
       </View>
 
       {/* Title */}
-      <Text style={styles.title}>Welcome!</Text>
+      <Text style={styles.title}>{t("guest_welcome")}</Text>
 
       {/* Subtitle */}
-      <Text style={styles.subtitle}>
-        Create an account or login to let you
-      </Text>
+      <Text style={styles.subtitle}>{t("guest_subtitle")}</Text>
+
 
       {/* Features */}
-      <View style={styles.featureCard}>
+      <View style={[styles.featureCard, { flexDirection: isRtl ? "row-reverse" : "row" }]}>
         <Ionicons name="heart-outline" size={22} color="#5B7357" />
-        <Text style={styles.featureText}>Save Your Trip Plans</Text>
+        <Text style={[styles.featureText, { marginLeft: isRtl ? 0 : 12, marginRight: isRtl ? 12 : 0 }]}>{t("guest_feature_save_plans")}</Text>
       </View>
 
-      <View style={styles.featureCard}>
+      <View style={[styles.featureCard, { flexDirection: isRtl ? "row-reverse" : "row" }]}>
         <Ionicons name="heart-outline" size={22} color="#5B7357" />
-        <Text style={styles.featureText}>Save Your Favorite Locations</Text>
+        <Text style={[styles.featureText, { marginLeft: isRtl ? 0 : 12, marginRight: isRtl ? 12 : 0 }]}>{t("guest_feature_save_favorites")}</Text>
       </View>
 
-      <View style={styles.featureCard}>
+      <View style={[styles.featureCard, { flexDirection: isRtl ? "row-reverse" : "row" }]}>
         <Ionicons name="heart-outline" size={22} color="#5B7357" />
-        <Text style={styles.featureText}>Rate and Publish Trip Plans</Text>
+        <Text style={[styles.featureText, { marginLeft: isRtl ? 0 : 12, marginRight: isRtl ? 12 : 0 }]}>{t("guest_feature_rate_publish")}</Text>
       </View>
 
       {/* Sign Up */}
@@ -43,7 +47,7 @@ export default function GuestProfile() {
         style={styles.signupButton}
         onPress={() => router.push("/sign_up")}
       >
-        <Text style={styles.signupText}>Sign Up</Text>
+        <Text style={styles.signupText}>{t("signup_title")}</Text>
       </TouchableOpacity>
 
       {/* Login */}
@@ -51,7 +55,7 @@ export default function GuestProfile() {
         style={styles.loginButton}
         onPress={() => router.push("/login")}
       >
-        <Text style={styles.loginText}>Login</Text>
+        <Text style={styles.loginText}>{t("login")}</Text>
       </TouchableOpacity>
 
     </View>
@@ -59,11 +63,11 @@ export default function GuestProfile() {
 }
 const styles = StyleSheet.create({
   container: {
-  flex: 1,
-  backgroundColor: "#fff",
-  padding: 20,
-  alignItems: "center",
-  justifyContent: "flex-start",
+    flex: 1,
+    backgroundColor: "#fff",
+    padding: 20,
+    alignItems: "center",
+    justifyContent: "flex-start",
   },
 
   avatar: {
@@ -91,7 +95,6 @@ const styles = StyleSheet.create({
   },
 
   featureCard: {
-    flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#fff",
     borderRadius: 14,
@@ -103,7 +106,6 @@ const styles = StyleSheet.create({
   },
 
   featureText: {
-    marginLeft: 12,
     fontSize: 16,
     fontWeight: "600"
   },

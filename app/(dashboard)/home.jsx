@@ -11,18 +11,17 @@ import {
 
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import ThemedViewSecond from "../../components/ThemedViewSecond";
 import ThemedHeader from "../../components/ThemedHeader";
 import ThemedContent from "../../components/ThemedContent";
 import Spacer from "../../components/Spacer";
-
 import { useAuth } from "../../context/authContext";
 import { usePublishedTripPlans } from "../../hooks/home/usePublishedTripPlans";
 import { useRateTripPlan } from "../../hooks/home/useRateTripPlan";
 import { useTodayTripPlan } from "../../hooks/home/useTodayTripPlan";
-
 import { API_URL } from "../../constants/api";
+import { useTranslation } from "react-i18next";
+import { useLanguage } from "../../i18n/LanguageProvider";
 
 /* ================= HELPERS ================= */
 
@@ -49,6 +48,9 @@ const getTripImage = (item) => {
 export default function Home() {
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
+  const { lang } = useLanguage();
+  const isRTL = lang === "ar";
 
   const { data: trips = [], loading } = usePublishedTripPlans();
   const { rateTripPlan } = useRateTripPlan();
@@ -126,8 +128,8 @@ export default function Home() {
                 style={styles.todayImage}
               />
 
-              <View style={styles.todayBadge}>
-                <Text style={styles.todayBadgeText}>Today</Text>
+              <View style={[styles.todayBadge, isRTL ? { left: 12 } : { right: 12 }]}>
+                <Text style={styles.todayBadgeText}>{t("home_today")}</Text>
               </View>
 
               <View style={styles.todayBody}>
@@ -140,17 +142,17 @@ export default function Home() {
                 </Text>
 
                 <Text style={styles.todayMeta}>
-                  {formatDate(todayTrip.dates.start_date)} →{" "}
-                  {formatDate(todayTrip.dates.end_date)}
+                  {formatDate(todayTrip?.dates?.start_date)} →{" "}
+                  {formatDate(todayTrip?.dates?.end_date)}
                 </Text>
 
                 <Text style={styles.todayDays}>
-                  {todayTrip.progress.total_days} Days
+                  {todayTrip?.progress?.total_days ?? 0} {t("common_days")}
                 </Text>
 
                 <TouchableOpacity style={styles.itineraryBtn}>
                   <Text style={styles.itineraryBtnText}>
-                    View Itinerary
+                    {t("home_view_itinerary")}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -159,22 +161,23 @@ export default function Home() {
 
           <Spacer />
 
-          <Text style={styles.sectionTitle}>
-            Pre Made Trip Plans
+          <Text style={[styles.sectionTitle, { textAlign: isRTL ? "right" : "left" }]}>
+            {t("home_pre_made_trip_plans")}
           </Text>
 
           <Spacer />
 
           {loading && <ActivityIndicator size="large" />}
 
-          {trips.map((item) => {
+          {trips.map((item, index) => {
+            const key = item?.plan_id ?? item?.id ?? `${item?.title ?? "trip"}-${index}`;
             const userRating = userRatings[item.plan_id] || 0;
             const rating =
               globalRatings[item.plan_id] ??
               Number(item.rating ?? 0);
 
             return (
-              <View key={item.plan_id} style={styles.card}>
+              <View key={key} style={styles.card}>
                 <Image
                   source={{ uri: getTripImage(item) }}
                   style={styles.image}
@@ -182,8 +185,8 @@ export default function Home() {
 
                 <View style={styles.body}>
                   {/* TITLE + RATING */}
-                  <View style={styles.titleRow}>
-                    <Text style={styles.title} numberOfLines={1}>
+                  <View style={[styles.titleRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
+                    <Text style={[styles.title, { textAlign: isRTL ? "right" : "left" }]} numberOfLines={1}>
                       {item.title}
                     </Text>
 
@@ -193,44 +196,44 @@ export default function Home() {
                   </View>
 
                   {/* TYPE + DAYS */}
-                  <View style={styles.middleRow}>
+                  <View style={[styles.middleRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
                     <Text style={styles.cityType}>
                       {item.city_id} • {item.trip_type_slug}
                     </Text>
                   </View>
 
-                  <View style={styles.daysRow}>
-                      
+                  <View style={[styles.daysRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
 
-                      <View style={styles.viewsRow}>
+
+                    <View style={[styles.viewsRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
                       <Ionicons
                         name="calendar-outline"
                         size={14}
                         color="#6B7280"
                       />
-                      <Text style={styles.daysText}>
-                        {item.total_days} Days
+                      <Text style={[styles.daysText, isRTL ? { marginRight: 4 } : { marginLeft: 4 }]}>
+                        {t("home_days", { count: item.total_days })}
                       </Text>
                     </View>
-                      <View style={styles.viewsRow}>
+                    <View style={styles.viewsRow}>
                       <Ionicons
                         name="eye-outline"
                         size={14}
                         color="#6B7280"
                       />
-                      <Text style={styles.viewsText}>
+                      <Text style={[styles.viewsText, isRTL ? { marginRight: 4 } : { marginLeft: 4 }]}>
                         {item.number_of_seens}
                       </Text>
                     </View>
-                    </View> 
+                  </View>
                   {/* STARS */}
                   <View style={styles.bottomRow}>
 
                     {!!user && (
-                      <View style={styles.starsRow}>
+                      <View style={[styles.starsRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
                         {[1, 2, 3, 4, 5].map((star) => (
                           <TouchableOpacity
-                            key={star}
+                            key={`${key}-star-${star}`}
                             disabled={
                               ratingLoading === item.plan_id
                             }
@@ -290,7 +293,6 @@ const styles = StyleSheet.create({
   todayBadge: {
     position: "absolute",
     top: 12,
-    right: 12,
     backgroundColor: "#5B7357",
     paddingHorizontal: 14,
     paddingVertical: 4,
@@ -373,7 +375,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   daysText: {
-    marginLeft: 4,
     fontSize: 13,
     color: "#6B7280",
   },
@@ -388,7 +389,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   viewsText: {
-    marginLeft: 4,
     fontSize: 12,
     color: "#6B7280",
   },

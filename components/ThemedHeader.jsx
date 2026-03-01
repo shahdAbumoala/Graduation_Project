@@ -103,11 +103,24 @@ export default function ThemedHeader({
             style={styles.profileImage}
           />
 
-          <View style={styles.profileTextWrapper}>
-            <ThemedText style={styles.profileEmail}>
+          <View
+            style={[
+              styles.profileTextWrapper,
+              lang === "ar"
+                ? { marginLeft: 0, marginRight: 14, alignItems: "flex-end" }
+                : { marginLeft: 14, marginRight: 0, alignItems: "flex-start" },
+            ]}
+          >
+            <ThemedText
+              style={[styles.profileEmail, { textAlign: lang === "ar" ? "right" : "left" }]}
+              numberOfLines={1}
+            >
               {profileEmail}
             </ThemedText>
-            <ThemedText style={styles.profileName}>
+            <ThemedText
+              style={[styles.profileName, { textAlign: lang === "ar" ? "right" : "left" }]}
+              numberOfLines={1}
+            >
               {profileName}
             </ThemedText>
           </View>
@@ -169,10 +182,12 @@ const styles = StyleSheet.create({
     width: 90,
     height: 90,
     borderRadius: 45,
+    flexShrink: 0,
   },
   profileTextWrapper: {
-    marginLeft: 14,
     justifyContent: "center",
+    flex: 1,
+    minWidth: 0,
   },
   profileEmail: {
     fontSize: 15,

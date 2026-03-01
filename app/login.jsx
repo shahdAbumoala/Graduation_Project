@@ -35,7 +35,8 @@ export default function Login() {
   const theme = Colors[colorScheme] ?? Colors.light;
   const googleButtonBorder = theme.googleButton;
 
-  const { lang } = useLanguage();
+  // language
+  const { lang, setAppLanguage } = useLanguage();
   const { t } = useTranslation();
 
   /* Email and Password login */
@@ -47,13 +48,11 @@ export default function Login() {
 
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      // AuthContext will redirect
     } catch (error) {
       if (error.code === "auth/invalid-email") {
         Alert.alert("Error", "Invalid email address");
         return;
-      }
-      else if (error.code === "auth/invalid-credential") {
+      } else if (error.code === "auth/invalid-credential") {
         Alert.alert("Error", "Invalid email or password");
         return;
       }
@@ -77,7 +76,6 @@ export default function Login() {
         const { id_token } = response.params;
         const credential = GoogleAuthProvider.credential(id_token);
         await signInWithCredential(auth, credential);
-        // AuthContext will redirect
       } catch (err) {
         Alert.alert("Error", "Error signing in with Google");
       }
@@ -111,9 +109,20 @@ export default function Login() {
         type="password"
       />
 
+      {/* Login Button */}
       <ThemedButton style={ButtonStyles.primary} onPress={handleLogin}>
-        <Text>{t("login")}</Text>
+        <Text style={styles.buttonText}>{t("login")}</Text>
       </ThemedButton>
+
+      {/* Language Button */}
+      <TouchableOpacity
+        onPress={() => setAppLanguage(lang === "en" ? "ar" : "en")}
+        style={styles.languageButton}
+      >
+        <Text style={styles.buttonText}>
+          {lang === "en" ? t("switch_ar") : t("switch_en")}
+        </Text>
+      </TouchableOpacity>
 
       <Link href="/ForgotPassword" style={styles.link}>
         <ThemedText style={{ color: theme.linktext }}>
@@ -147,7 +156,9 @@ export default function Login() {
           { flexDirection: lang === "ar" ? "row-reverse" : "row" },
         ]}
       >
-        <ThemedText style={{ color: theme.linktext }}>{t("or")}</ThemedText>
+        <ThemedText style={{ color: theme.linktext }}>
+          {t("or")}
+        </ThemedText>
         <Link href="/sign_up">
           <ThemedText style={{ color: theme.linktext }}>
             {" "}
@@ -161,6 +172,17 @@ export default function Login() {
 
 /* STYLES */
 const styles = StyleSheet.create({
+  languageButton: {
+    backgroundColor: "#5B7357",
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+    marginTop: 10,
+  },
+  buttonText: {
+    color: "#fff",
+    fontWeight: "bold",
+  },
   link: {
     textAlign: "right",
     marginVertical: 15,
@@ -190,7 +212,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   row: {
-    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     width: "100%",
