@@ -1,7 +1,9 @@
 import { useCallback, useState } from "react";
 import { API_URL } from "../constants/api";
+import { useLanguage } from "../i18n/LanguageProvider";
 
 export const useCities = () => {
+    const { lang } = useLanguage();
     const [cities, setCities] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -11,7 +13,7 @@ export const useCities = () => {
         setError(null);
 
         try {
-            const res = await fetch(`${API_URL}/cities`);
+            const res = await fetch(`${API_URL}/cities?lang=${encodeURIComponent(lang)}`);
             const json = await res.json();
             setCities(Array.isArray(json) ? json : []);
         } catch (e) {
@@ -21,7 +23,7 @@ export const useCities = () => {
         } finally {
             setIsLoading(false);
         }
-    }, []);
+    }, [lang]);
 
     return { cities, isLoading, error, loadCities };
 };

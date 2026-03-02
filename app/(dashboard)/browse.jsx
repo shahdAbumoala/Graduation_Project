@@ -35,6 +35,69 @@ export default function Browse() {
   const params = useLocalSearchParams();
   const { t } = useTranslation();
   const { lang } = useLanguage();
+  const isRTL = lang === "ar";
+
+  const [dbCategories, setDbCategories] = useState([]);
+
+  const pickName = (obj) => {
+    if (!obj) return "";
+
+    // API returns: name, nameAr (camelCase)
+    const ar = obj.nameAr ?? obj.name_ar;
+    const en = obj.name ?? obj.name_en;
+
+    return isRTL ? (ar || en || "") : (en || ar || "");
+  };
+
+  const MAIN_SLUGS = ["restaurant", "park", "museum", "cafe"];
+
+  const MORE_CATEGORIES = useMemo(() => {
+    return (dbCategories || [])
+      .filter((c) => c?.slug && !MAIN_SLUGS.includes(c.slug))
+      .map((c) => ({
+        slug: c.slug,
+        label: pickName(c),        // ✅ عربي/إنجليزي حسب اللغة
+        icon: "apps-outline",      // مؤقت
+      }));
+  }, [dbCategories, isRTL]);
+
+  // const fetchCategoriesFromDB = async () => {
+  //   try {
+  //     const res = await fetch(`${API_URL}/categories`);
+  //     // لازم يكون عندك endpoint يرجّع categories (id, slug, name, name_ar)
+  //     if (!res.ok) throw new Error("Failed to fetch categories");
+  //     const data = await res.json();
+
+  //     console.log("CATEGORIES status:", res.status);
+  //     console.log("CATEGORIES raw:", data);
+
+  //     setDbCategories(Array.isArray(data) ? data : (data.categories || []));
+  //   } catch (e) {
+  //     console.log("fetchCategoriesFromDB error:", e.message);
+  //   }
+  // };
+
+  const fetchCategoriesFromDB = async () => {
+    try {
+      const res = await fetch(`${API_URL}/categories`);
+      const data = await res.json();
+
+      console.log("CATEGORIES status:", res.status);
+      console.log("CATEGORIES raw:", data);
+
+      const arr =
+        Array.isArray(data) ? data :
+          Array.isArray(data?.categories) ? data.categories :
+            Array.isArray(data?.data) ? data.data :
+              [];
+
+      console.log("CATEGORIES parsed length:", arr.length);
+
+      setDbCategories(arr);
+    } catch (e) {
+      console.log("fetchCategoriesFromDB error:", e);
+    }
+  };
 
   const cityParam =
     typeof params.city === "string"
@@ -113,28 +176,13 @@ export default function Browse() {
 
   const [didRestoreCity, setDidRestoreCity] = useState(false);
 
-
-  // ✅ 4 main categories (UI)
-  // const categories = [
-  //   { id: "restaurant", label: "Restaurants", icon: "restaurant-outline", key: "restaurants" },
-  //   { id: "parks", label: "Parks", icon: "leaf-outline", key: "parks" },
-  //   { id: "museums", label: "Museums", icon: "business-outline", key: "museums" },
-  //   { id: "cafes", label: "Cafes", icon: "cafe-outline", key: "cafes" },
-  // ];
   const categories = [
-    { id: "restaurant", labelKey: "cat_restaurants", icon: "restaurant-outline", key: "restaurants" },
-    { id: "parks", labelKey: "cat_parks", icon: "leaf-outline", key: "parks" },
-    { id: "museums", labelKey: "cat_museums", icon: "business-outline", key: "museums" },
-    { id: "cafes", labelKey: "cat_cafes", icon: "cafe-outline", key: "cafes" },
+    { id: "restaurant", slug: "restaurant", fallback: "Restaurants", icon: "restaurant-outline", key: "restaurants" },
+    { id: "parks", slug: "park", fallback: "Parks", icon: "leaf-outline", key: "parks" },
+    { id: "museums", slug: "museum", fallback: "Museums", icon: "business-outline", key: "museums" },
+    { id: "cafes", slug: "cafe", fallback: "Cafes", icon: "cafe-outline", key: "cafes" },
   ];
 
-  // const titleMap = {
-  //   restaurants: "Restaurants",
-  //   parks: "Parks",
-  //   museums: "Museums",
-  //   cafes: "Cafes",
-  //   other: "Other",
-  // };
   const titleMap = {
     restaurants: "cat_restaurants",
     parks: "cat_parks",
@@ -142,35 +190,6 @@ export default function Browse() {
     cafes: "cat_cafes",
     other: "cat_other",
   };
-
-  // Your real slugs (from DB)
-  const ALL_CATEGORIES = [
-    { slug: "kids_activities", label: "Kids Activities", icon: "happy-outline" },
-    { slug: "spa", label: "Spa", icon: "flower-outline" },
-    { slug: "religious", label: "Religious Site", icon: "moon-outline" },
-    { slug: "museum", label: "Museum", icon: "business-outline" },
-    { slug: "nightlife", label: "Nightlife", icon: "wine-outline" },
-    { slug: "historic", label: "Historic Site", icon: "time-outline" },
-    { slug: "hiking", label: "Hiking & Trails", icon: "walk-outline" },
-    { slug: "lodging", label: "Lodging", icon: "bed-outline" },
-    { slug: "beach", label: "Beach", icon: "sunny-outline" },
-    { slug: "art_gallery", label: "Art Gallery", icon: "color-palette-outline" },
-    { slug: "market", label: "Market", icon: "basket-outline" },
-    { slug: "park", label: "Nature & Parks", icon: "leaf-outline" },
-    { slug: "restaurant", label: "Restaurant", icon: "restaurant-outline" },
-    { slug: "theater", label: "Theater", icon: "film-outline" },
-    { slug: "landmark", label: "Landmark", icon: "location-outline" },
-    { slug: "shopping", label: "Shopping", icon: "bag-outline" },
-    { slug: "cafe", label: "Cafe", icon: "cafe-outline" },
-    { slug: "entertainment", label: "Entertainment", icon: "sparkles-outline" },
-    { slug: "cultural_center", label: "Cultural Center", icon: "people-outline" },
-  ];
-
-  const MAIN_SLUGS = ["restaurant", "park", "museum", "cafe"];
-  const MORE_CATEGORIES = useMemo(
-    () => ALL_CATEGORIES.filter((c) => !MAIN_SLUGS.includes(c.slug)),
-    []
-  );
 
   // -------------------- Cities from DB --------------------
   const fetchCitiesFromDB = async () => {
@@ -313,7 +332,7 @@ export default function Browse() {
 
   useEffect(() => {
     fetchCitiesFromDB();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    fetchCategoriesFromDB();
   }, []);
 
   // ✅ Restore city when coming back from CategoryResults
@@ -339,6 +358,13 @@ export default function Browse() {
   }, [cityParam, cities, didRestoreCity]);
 
 
+
+  const categoryLabelBySlug = (slug, fallback) => {
+    const c = dbCategories.find((x) => x.slug === slug);
+    if (!c) return fallback || slug;
+    return pickName(c);
+  };
+
   // -------------------- Dropdown list  --------------------
   const renderDropdownList = () => {
     if (!showCityDropdown) return null;
@@ -360,12 +386,12 @@ export default function Browse() {
                 key={item.id}
                 style={[
                   styles.dropdownItem,
-                  { flexDirection: lang === "ar" ? "row-reverse" : "row" },
+                  { flexDirection: isRTL ? "row-reverse" : "row" },
                 ]}
                 onPress={() => handleCitySelect(item)}
               >
                 <Ionicons name="location-outline" size={18} color="#4B6A50" />
-                <Text style={[styles.dropdownText, { textAlign: lang === "ar" ? "right" : "left" }]}>
+                <Text style={[styles.dropdownText, { textAlign: isRTL ? "right" : "left" }]}>
                   {item.name}
                   {item.name_ar ? `  •  ${item.name_ar}` : ""}
                 </Text>
@@ -388,8 +414,10 @@ export default function Browse() {
       <Pressable style={styles.modalBackdrop} onPress={() => setShowMoreModal(false)} />
 
       <View style={styles.bottomSheet}>
-        <View style={styles.sheetHeader}>
-          <Text style={styles.sheetTitle}>{t("browse_more_categories")}</Text>
+        <View style={[styles.sheetHeader, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
+          <Text style={[styles.sheetTitle, { textAlign: isRTL ? "right" : "left" }]}>
+            {t("browse_more_categories")}
+          </Text>
           <TouchableOpacity onPress={() => setShowMoreModal(false)}>
             <Ionicons name="close" size={22} color="#333" />
           </TouchableOpacity>
@@ -402,7 +430,7 @@ export default function Browse() {
             {MORE_CATEGORIES.map((cat) => (
               <TouchableOpacity
                 key={cat.slug}
-                style={[styles.sheetItem, { flexDirection: lang === "ar" ? "row-reverse" : "row" }]}
+                style={[styles.sheetItem, { flexDirection: isRTL ? "row-reverse" : "row" }]}
                 onPress={() => {
                   setShowMoreModal(false);
                   router.push({
@@ -416,7 +444,14 @@ export default function Browse() {
                 }}
               >
                 <Ionicons name={cat.icon} size={20} color="#4B6A50" />
-                <Text style={styles.sheetItemText}>{cat.label}</Text>
+                <Text
+                  style={[
+                    styles.sheetItemText,
+                    { textAlign: isRTL ? "right" : "left" },
+                  ]}
+                >
+                  {cat.label}
+                </Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -502,7 +537,7 @@ export default function Browse() {
                     },
                   ]}
                 >
-                  {t(item.labelKey)}
+                  {categoryLabelBySlug(item.slug, item.fallback)}
                 </Text>
               </TouchableOpacity>
             );
@@ -644,7 +679,6 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
   },
   dropdownItem: {
-    flexDirection: "row",
     alignItems: "center",
     gap: 8,
     paddingVertical: 10,
@@ -756,7 +790,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   sheetItem: {
-    flexDirection: "row",
     alignItems: "center",
     gap: 10,
     paddingVertical: 12,

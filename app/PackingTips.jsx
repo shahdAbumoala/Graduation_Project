@@ -9,10 +9,11 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-
 import ThemedHeaderSecond from "../components/ThemedHeaderSecond";
 import ThemedViewSecond from "../components/ThemedViewSecond";
 import ThemedContent from "../components/ThemedContent";
+import { useTranslation } from "react-i18next";
+import { I18nManager } from "react-native";
 
 /**
  * PackingTips.jsx
@@ -25,6 +26,10 @@ import ThemedContent from "../components/ThemedContent";
 
 const PackingTips = () => {
   const router = useRouter();
+  const { t, i18n } = useTranslation();
+  //const { t } = useTranslation();
+  const isRTL = i18n.language?.startsWith("ar") || I18nManager.isRTL;
+
   const { plan } = useLocalSearchParams();
 
   const tripRequest = useMemo(() => {
@@ -74,87 +79,82 @@ const PackingTips = () => {
   const [weatherTags, setWeatherTags] = useState(new Set());
   const [error, setError] = useState(null);
 
-  // =============================
-  // Packing Tips Catalog
-  // =============================
   const TRIP_TYPE_TIPS = useMemo(
     () => ({
       "cultural/historical": [
-        tip("walk_shoes", "Comfortable walking shoes", "walk-outline"),
-        tip("small_bag", "Small backpack / crossbody bag", "bag-handle-outline"),
-        tip("water", "Reusable water bottle", "water-outline"),
-        tip("sunglasses", "Sunglasses", "sunny-outline"),
+        tip("walk_shoes", "tip_walk_shoes", "walk-outline"),
+        tip("small_bag", "tip_small_bag", "bag-handle-outline"),
+        tip("water", "tip_water", "water-outline"),
+        tip("sunglasses", "tip_sunglasses", "sunny-outline"),
       ],
       educational: [
-        tip("notes", "Notebook / notes app", "document-text-outline"),
-        tip("pen", "Pen", "create-outline"),
-        tip("powerbank", "Power bank", "battery-charging-outline"),
-        tip("id", "ID / student card", "card-outline"),
+        tip("notes", "tip_notes", "document-text-outline"),
+        tip("pen", "tip_pen", "create-outline"),
+        tip("powerbank", "tip_powerbank", "battery-charging-outline"),
+        tip("id", "tip_id", "card-outline"),
       ],
       entertainment: [
-        tip("casual", "Comfortable casual outfit", "shirt-outline"),
-        tip("small_bag", "Small bag", "bag-handle-outline"),
-        tip("powerbank", "Power bank", "battery-charging-outline"),
-        tip("earbuds", "Earbuds", "headset-outline"),
+        tip("casual", "tip_casual", "shirt-outline"),
+        tip("small_bag", "tip_small_bag", "bag-handle-outline"),
+        tip("powerbank", "tip_powerbank", "battery-charging-outline"),
+        tip("earbuds", "tip_earbuds", "headset-outline"),
       ],
       family: [
-        tip("snacks", "Snacks", "fast-food-outline"),
-        tip("tissues", "Tissues / wet wipes", "medical-outline"),
-        tip("firstaid", "Small first-aid kit", "bandage-outline"),
-        tip("powerbank", "Power bank", "battery-charging-outline"),
+        tip("snacks", "tip_snacks", "fast-food-outline"),
+        tip("tissues", "tip_tissues", "medical-outline"),
+        tip("firstaid", "tip_firstaid", "bandage-outline"),
+        tip("powerbank", "tip_powerbank", "battery-charging-outline"),
       ],
       kids: [
-        tip("extra_clothes", "Extra clothes", "shirt-outline"),
-        tip("snacks", "Snacks", "fast-food-outline"),
-        tip("tissues", "Wet wipes", "medical-outline"),
-        tip("toy", "Small toy / activity", "game-controller-outline"),
+        tip("extra_clothes", "tip_extra_clothes", "shirt-outline"),
+        tip("snacks", "tip_snacks", "fast-food-outline"),
+        tip("tissues", "tip_tissues", "medical-outline"),
+        tip("toy", "tip_toy", "game-controller-outline"),
       ],
       nature: [
-        tip("walk_shoes", "Comfort / hiking shoes", "walk-outline"),
-        tip("hat", "Hat / cap", "sunny-outline"),
-        tip("sunscreen", "Sunscreen", "sunny-outline"),
-        tip("bug", "Insect repellent", "bug-outline"),
-        tip("water", "Reusable water bottle", "water-outline"),
+        tip("walk_shoes", "tip_walk_shoes", "walk-outline"),
+        tip("hat", "tip_hat", "sunny-outline"),
+        tip("sunscreen", "tip_sunscreen", "sunny-outline"),
+        tip("bug", "tip_bug", "bug-outline"),
+        tip("water", "tip_water", "water-outline"),
       ],
       relaxation: [
-        tip("comfy", "Comfortable clothes", "shirt-outline"),
-        tip("skincare", "Skincare / lip balm", "sparkles-outline"),
-        tip("book", "Book / Kindle", "book-outline"),
-        tip("slippers", "Slippers", "footsteps-outline"),
+        tip("comfy", "tip_comfy", "shirt-outline"),
+        tip("skincare", "tip_skincare", "sparkles-outline"),
+        tip("book", "tip_book", "book-outline"),
+        tip("slippers", "tip_slippers", "footsteps-outline"),
       ],
       religious: [
-        tip("modest", "Modest outfit", "shirt-outline"),
-        tip("socks", "Socks (for shoe removal)", "footsteps-outline"),
-        tip("prayer", "Prayer items (if needed)", "book-outline"),
-        tip("small_bag", "Small bag", "bag-handle-outline"),
+        tip("modest", "tip_modest", "shirt-outline"),
+        tip("socks", "tip_socks", "footsteps-outline"),
+        tip("prayer", "tip_prayer", "book-outline"),
+        tip("small_bag", "tip_small_bag", "bag-handle-outline"),
       ],
     }),
     []
   );
 
-  // Weather-based tips (trip type + weather only)
   const WEATHER_TIPS = useMemo(
     () => ({
       hot: [
-        tip("hat", "Hat / cap", "sunny-outline"),
-        tip("sunscreen", "Sunscreen", "sunny-outline"),
-        tip("water", "Extra water", "water-outline"),
+        tip("hat", "tip_hat", "sunny-outline"),
+        tip("sunscreen", "tip_sunscreen", "sunny-outline"),
+        tip("water", "tip_water", "water-outline"),
       ],
       cold: [
-        tip("jacket", "Jacket / warm layer", "snow-outline"),
-        tip("layers", "Layered clothing", "shirt-outline"),
+        tip("jacket", "tip_jacket", "snow-outline"),
+        tip("layers", "tip_layers", "shirt-outline"),
       ],
       rainy: [
-        tip("umbrella", "Umbrella", "umbrella-outline"),
-        tip("rain_jacket", "Light rain jacket", "rainy-outline"),
-        tip("waterproof", "Waterproof bag for electronics", "lock-closed-outline"),
+        tip("umbrella", "tip_umbrella", "umbrella-outline"),
+        tip("rain_jacket", "tip_rain_jacket", "rainy-outline"),
+        tip("waterproof", "tip_waterproof", "lock-closed-outline"),
       ],
       windy: [
-        tip("windbreaker", "Windbreaker", "leaf-outline"),
+        tip("windbreaker", "tip_windbreaker", "leaf-outline"),
       ],
       mild: [
-        // optional mild defaults — keep minimal
-        tip("light_layer", "Light layer (just in case)", "shirt-outline"),
+        tip("light_layer", "tip_light_layer", "shirt-outline"),
       ],
     }),
     []
@@ -178,6 +178,23 @@ const PackingTips = () => {
     return t || "cultural/historical";
   }, [tripTypeRaw]);
 
+  const tripTypeLabel = useMemo(() => {
+    const keyMap = {
+      "cultural/historical": "triptype_cultural_historical",
+      educational: "triptype_educational",
+      entertainment: "triptype_entertainment",
+      family: "triptype_family",
+      kids: "triptype_kids",
+      nature: "triptype_nature",
+      relaxation: "triptype_relaxation",
+      religious: "triptype_religious",
+    };
+
+    const k = normalizedTripTypeKey || "cultural/historical";
+    const trKey = keyMap[k] || "triptype_cultural_historical";
+    return t(trKey);
+  }, [normalizedTripTypeKey, t]);
+
   // =============================
   // Fetch weather (Open-Meteo)
   // =============================
@@ -190,25 +207,25 @@ const PackingTips = () => {
         setError(null);
 
         if (!tripRequest) {
-          setError("Missing trip data.");
+          setError(t("missing_trip_data"));
           setLoading(false);
           return;
         }
 
         // ⛔ Skip weather if trip is too far in the future
         const isTooFarFuture = (dateStr) => {
-        const start = new Date(dateStr);
-        const now = new Date();
-        const diffDays = (start - now) / (1000 * 60 * 60 * 24);
-        return diffDays > 16; // forecast APIs usually allow ~14–16 days ahead
+          const start = new Date(dateStr);
+          const now = new Date();
+          const diffDays = (start - now) / (1000 * 60 * 60 * 24);
+          return diffDays > 16; // forecast APIs usually allow ~14–16 days ahead
         };
 
         if (isTooFarFuture(startDate)) {
-        setWeatherDaily(null);
-        setWeatherTags(new Set()); // no weather tags
-        setError("Weather forecast will be available closer to your trip date.");
-        setLoading(false);
-        return; // stop here — don't call API
+          setWeatherDaily(null);
+          setWeatherTags(new Set()); // no weather tags
+          setError(t("weather_available_later"));
+          setLoading(false);
+          return; // stop here — don't call API
         }
 
         // 1) Geocode destination name -> lat/lon
@@ -221,7 +238,7 @@ const PackingTips = () => {
 
         const first = geoData?.results?.[0];
         if (!first?.latitude || !first?.longitude) {
-          throw new Error("Could not find coordinates for this destination.");
+          throw new Error(t("geo_not_found"));
         }
 
         const lat = first.latitude;
@@ -235,7 +252,7 @@ const PackingTips = () => {
         const wData = await wRes.json();
 
         if (!wData?.daily?.time?.length) {
-          throw new Error("Weather data not available for these dates.");
+          throw new Error(t("weather_not_available"));
         }
 
         if (!alive) return;
@@ -303,13 +320,13 @@ const PackingTips = () => {
   if (!tripRequest) {
     return (
       <ThemedViewSecond style={{ flex: 1 }}>
-        <ThemedHeaderSecond showProfile={true} profileName="Packing Tips" />
+        <ThemedHeaderSecond showProfile={true} profileName={t("packing_title")} />
         <ThemedContent scrollable={false}>
           <View style={styles.center}>
-            <Text style={styles.errorText}>No trip data found.</Text>
+            <Text style={[styles.errorText, { textAlign: isRTL ? "right" : "left" }]}>{t("no_trip_data")}</Text>
             <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
               <Ionicons name="arrow-back-outline" size={18} color="#fff" />
-              <Text style={styles.backBtnText}>Go back</Text>
+              <Text style={styles.backBtnText}>{t("go_back")}</Text>
             </TouchableOpacity>
           </View>
         </ThemedContent>
@@ -325,14 +342,14 @@ const PackingTips = () => {
         <ScrollView contentContainerStyle={styles.container}>
           {/* Top summary */}
           <View style={styles.summaryCard}>
-            <Text style={styles.title}>
+            <Text style={[styles.title, { textAlign: isRTL ? "right" : "left" }]}>
               {destinationName}
             </Text>
 
-            <View style={styles.chipsRow}>
+            <View style={[styles.chipsRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
               <View style={styles.chip}>
                 <Ionicons name="pricetag-outline" size={14} color="#4A6741" />
-                <Text style={styles.chipText}>{normalizedTripTypeKey}</Text>
+                <Text style={styles.chipText}>{tripTypeLabel}</Text>
               </View>
 
               <View style={styles.chip}>
@@ -346,35 +363,37 @@ const PackingTips = () => {
             {loading ? (
               <View style={{ marginTop: 12, flexDirection: "row", alignItems: "center" }}>
                 <ActivityIndicator />
-                <Text style={{ marginLeft: 10, color: "#555" }}>Loading weather…</Text>
+                <Text style={{ marginLeft: 10, color: "#555" }}>{t("loading_weather")}</Text>
               </View>
             ) : error ? (
-              <Text style={styles.errorText}>{error}</Text>
+              <Text style={[styles.errorText, { textAlign: isRTL ? "right" : "left" }]}>{error}</Text>
             ) : (
               <View style={styles.weatherRow}>
                 <Ionicons name="partly-sunny-outline" size={18} color="#4A6741" />
-                <Text style={styles.weatherText}>{weatherSummaryText}</Text>
+                <Text style={[styles.weatherText, { textAlign: isRTL ? "right" : "left" }]}>
+                  {weatherSummaryText}
+                </Text>
               </View>
             )}
           </View>
 
           {/* Tips */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>What to pack</Text>
+            <Text style={[styles.sectionTitle, { textAlign: isRTL ? "right" : "left" }]}>{t("what_to_pack")}</Text>
 
             {loading && !weatherDaily ? (
               <View style={styles.centerSmall}>
                 <ActivityIndicator />
-                <Text style={{ marginTop: 8, color: "#666" }}>Preparing tips…</Text>
+                <Text style={{ marginTop: 8, color: "#666" }}>{t("preparing_tips")}</Text>
               </View>
             ) : (
               <View style={styles.tipsGrid}>
-                {mergedTips.map((t) => (
-                  <View key={t.id} style={styles.tipItem}>
+                {mergedTips.map((tipItem) => (
+                  <View key={tipItem.id} style={styles.tipItem}>
                     <View style={styles.tipIcon}>
-                      <Ionicons name={t.icon} size={22} color="#4A6741" />
+                      <Ionicons name={tipItem.icon} size={22} color="#4A6741" />
                     </View>
-                    <Text style={styles.tipLabel}>{t.label}</Text>
+                    <Text style={styles.tipLabel}>{t(tipItem.labelKey)}</Text>
                   </View>
                 ))}
               </View>
@@ -383,7 +402,7 @@ const PackingTips = () => {
 
           <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
             <Ionicons name="arrow-back-outline" size={18} color="#fff" />
-            <Text style={styles.backBtnText}>Back to plan</Text>
+            <Text style={styles.backBtnText}>{t("back_to_plan")}</Text>
           </TouchableOpacity>
         </ScrollView>
       </ThemedContent>
@@ -397,8 +416,11 @@ export default PackingTips;
    Helpers
 ========================= */
 
-function tip(id, label, icon) {
-  return { id, label, icon };
+// function tip(id, label, icon) {
+//   return { id, label, icon };
+// }
+function tip(id, labelKey, icon) {
+  return { id, labelKey, icon };
 }
 
 function classifyWeatherTags(daily) {
@@ -497,11 +519,13 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: "#333",
     marginBottom: 8,
+    textAlign: "left",
   },
   chipsRow: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
+    textAlign: "left",
   },
   chip: {
     flexDirection: "row",
@@ -527,6 +551,7 @@ const styles = StyleSheet.create({
   weatherText: {
     color: "#555",
     fontWeight: "700",
+    textAlign: "left",
   },
   section: {
     marginTop: 6,
@@ -536,6 +561,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: "#333",
     marginBottom: 10,
+    textAlign: "left",
   },
   tipsGrid: {
     flexDirection: "row",
@@ -580,6 +606,7 @@ const styles = StyleSheet.create({
     color: "#B00020",
     fontWeight: "700",
     marginTop: 10,
+    textAlign: "left",
   },
   backBtn: {
     marginTop: 14,

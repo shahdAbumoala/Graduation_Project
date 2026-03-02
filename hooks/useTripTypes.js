@@ -1,7 +1,10 @@
 import { useCallback, useState } from "react";
 import { API_URL } from "../constants/api";
+import { useLanguage } from "../i18n/LanguageProvider";
 
 export const useTripTypes = () => {
+    const { lang } = useLanguage();
+
     const [tripTypes, setTripTypes] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState(null);
@@ -10,7 +13,7 @@ export const useTripTypes = () => {
         setIsLoading(true);
         setError(null);
         try {
-            const res = await fetch(`${API_URL}/trip-types`);
+            const res = await fetch(`${API_URL}/trip-types?lang=${encodeURIComponent(lang)}`);
             const json = await res.json();
             setTripTypes(Array.isArray(json) ? json : []);
         } catch (err) {
@@ -20,7 +23,7 @@ export const useTripTypes = () => {
         } finally {
             setIsLoading(false);
         }
-    }, []);
+    }, [lang]);
 
     return { tripTypes, isLoading, error, fetchTripTypes };
 };

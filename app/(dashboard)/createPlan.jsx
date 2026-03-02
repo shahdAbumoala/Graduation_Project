@@ -11,6 +11,7 @@ import {
     Platform,
     Alert,
     ActivityIndicator,
+    I18nManager,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Colors } from "../../constants/Colors";
@@ -23,6 +24,8 @@ import { useCities } from "../../hooks/useCities";
 import { useTripTypes } from "../../hooks/useTripTypes";
 import { useLocations } from "../../hooks/useLocations";
 import { useLocalSearchParams } from "expo-router";
+import { useLanguage } from "../../i18n/LanguageProvider";
+import { useTranslation } from "react-i18next";
 
 
 const MIN_DIFF_MS = 30 * 60 * 1000; // 30 minutes in ms // The minimum time interval between the start and end times is (30 minutes).
@@ -79,6 +82,18 @@ const timeOptions = generateTimeOptions();
 
 const CreatePlan = () => {
     const router = useRouter();
+    const { t } = useTranslation();
+    const { lang } = useLanguage();
+
+    // الأفضل تعتمد على I18nManager.isRTL (لأنك بتعمل reload بعد forceRTL)
+    const isRTL = I18nManager.isRTL || lang === "ar";
+
+    // direction helpers
+    const rowDir = isRTL ? "row-reverse" : "row";
+    const textAlign = isRTL ? "right" : "left";
+    const alignStart = isRTL ? "flex-end" : "flex-start";
+    const alignEnd = isRTL ? "flex-start" : "flex-end";
+
     const [isSubmitting, setIsSubmitting] = useState(false);
     const locationsRef = useRef([]);
 
@@ -107,6 +122,9 @@ const CreatePlan = () => {
     const [tripTypeModalVisible, setTripTypeModalVisible] = useState(false);
 
     const AUDIENCE_TAGS = ["solo", "couples", "friends", "family", "kids", "elderly"];
+
+    // بدل labels hardcoded → i18n keys
+    const audienceLabelKey = (tag) => `audience_${tag}`;
 
     const [audienceTags, setAudienceTags] = useState([]); // array of selected tags
 
@@ -206,17 +224,16 @@ const CreatePlan = () => {
     //     if (!selectedCity?.id || !tripType) return;
     //     fetchLocations({ cityId: selectedCity.id, tripType, limit: 60 });
     // }, [selectedCity?.id, tripType, fetchLocations]);
+
     useEffect(() => {
         if (!selectedCity?.id || !tripType) {
             locationsRef.current = [];
             return;
         }
 
-        // ✅ fetch واحد فقط قبل submit (200)
         fetchLocations({ cityId: selectedCity.id, tripType, limit: 200 });
     }, [selectedCity?.id, tripType, fetchLocations]);
 
-    // ✅ لما dbPlaces تتحدث، خزّني snapshot
     useEffect(() => {
         locationsRef.current = Array.isArray(dbPlaces) ? dbPlaces : [];
     }, [dbPlaces]);
@@ -233,7 +250,7 @@ const CreatePlan = () => {
         c.name.toLowerCase().includes(destinationSearch.toLowerCase())
     );
 
-    // فلترة الأماكن اللي جبناها من Google حسب البحث
+
     const filteredCityPlaces = cityPlaces.filter((p) =>
         p.name.toLowerCase().includes(placesSearch.toLowerCase())
     );
@@ -263,25 +280,21 @@ const CreatePlan = () => {
             };
 
             let allResults = [];
-            // ======= الصفحة 1 =======
             const firstPage = await fetchPage(initialUrl);
 
             if (firstPage.results) {
                 allResults = [...allResults, ...firstPage.results];
             }
 
-            // لو جبنا 40 → وقف
             if (allResults.length >= 40) {
                 allResults = allResults.slice(0, 40);
                 setCityPlaces(allResults);
                 return;
             }
 
-            // ======= الصفحة 2 (لو موجود next_page_token) =======
             if (firstPage.next_page_token) {
                 const nextToken = firstPage.next_page_token;
 
-                // جوجل بتحكي: لازم تنتظر 2 ثانية قبل استخدام التوكن
                 await new Promise((r) => setTimeout(r, 2000));
 
                 const secondUrl =
@@ -296,11 +309,9 @@ const CreatePlan = () => {
                 }
             }
 
-            // لو صاروا أكثر من 40 → قصّهم
             if (allResults.length > 40) {
                 allResults = allResults.slice(0, 40);
             }
-
             setCityPlaces(allResults);
         } catch (e) {
             console.log("Error loading city places", e);
@@ -331,7 +342,6 @@ const CreatePlan = () => {
                 return;
             }
 
-            // شيل التكرار: ما نعيد اللي موجود أصلاً في cityPlaces
             const existingIds = new Set(cityPlaces.map((p) => p.place_id));
             const cleaned = (json.results || []).filter(
                 (p) => !existingIds.has(p.place_id)
@@ -348,7 +358,6 @@ const CreatePlan = () => {
 
     React.useEffect(() => {
         if (!placesSearch.trim()) {
-            // لو المستخدم مسح البحث -> رجّعي الزيادة فاضية
             setExtraPlaces([]);
             return;
         }
@@ -357,25 +366,21 @@ const CreatePlan = () => {
             p.name.toLowerCase().includes(placesSearch.toLowerCase())
         );
 
-        // لو مافي أماكن مطابقة في الليست الأساسية -> دوّر في الماب
         if (filtered.length === 0 && selectedCity) {
             searchPlaceByNameInCity(placesSearch, selectedCity);
         } else {
-            // في نتائج من الليست -> ما في داعي ندوّر في الماب
             setExtraPlaces([]);
         }
     }, [placesSearch, cityPlaces, selectedCity]);
 
     const handleSelectDestination = (city) => {
-        setDestination(city.name); // يظهر بالـ UI + يروح مع الـ payload
-        setSelectedCity(city);     // نخزّن lat/lng جوّا
+        setDestination(city.name);
+        setSelectedCity(city);
         setDestinationModalVisible(false);
-        // نفضّي الأشياء اللي تعتمد على المدينة السابقة
         setPreferredPlaces([]);
         setPlacesSearch("");
         setCityPlaces([]);
         setPlacesError(null);
-        // نجيب الأماكن من Google للمدينة الجديدة
         loadPlacesForCity(city);
     };
 
@@ -415,7 +420,9 @@ const CreatePlan = () => {
     // calendar helpers
     const firstDayOfMonth = (d) => { const x = new Date(d); x.setDate(1); x.setHours(0, 0, 0, 0); return x; };
     const daysInMonth = (d) => { const mm = new Date(d.getFullYear(), d.getMonth() + 1, 0); return mm.getDate(); };
-    const monthLabel = (d) => d.toLocaleString(undefined, { month: "long", year: "numeric" });
+    //const monthLabel = (d) => d.toLocaleString(undefined, { month: "long", year: "numeric" });
+    const monthLabel = (d) =>
+        d.toLocaleString(lang === "ar" ? "ar" : "en", { month: "long", year: "numeric" });
     const goPrevMonth = () => { const n = new Date(calendarMonth); n.setMonth(n.getMonth() - 1); setCalendarMonth(n); };
     const goNextMonth = () => { const n = new Date(calendarMonth); n.setMonth(n.getMonth() + 1); setCalendarMonth(n); };
 
@@ -498,7 +505,7 @@ const CreatePlan = () => {
     const onSelectTime = (timeDate) => {
         if (!timeTarget) { setTimeModalVisible(false); return; }
         const applyForSingle = (target, pickedTimeOnly) => {
-            if (!startDate) { Alert.alert("Missing date", "Select start date first."); return { ok: false }; }
+            if (!startDate) { Alert.alert(t("validation"), t("createplan_missing_start_date_first")); return { ok: false }; }
             const picked = combineDateWithTime(startDate, pickedTimeOnly);
 
             if (target === "tripStartTime") {
@@ -508,11 +515,10 @@ const CreatePlan = () => {
                     const minEnd = new Date(picked.getTime() + MIN_DIFF_MS);
                     if (tripEndTime.getTime() < minEnd.getTime()) {
                         setTripEndTime(minEnd);
-                        Alert.alert("Note", "Trip end adjusted to be at least 30 minutes after start.");
+                        Alert.alert(t("createplan_note"), t("createplan_end_adjusted_30m"));
                     }
                 }
 
-                // إذا اخترت global، امسح per-day لتجنب التضارب
                 setTripDayTimes({});
                 return { ok: true };
             }
@@ -521,7 +527,7 @@ const CreatePlan = () => {
                 if (tripStartTime) {
                     const minEnd = new Date(tripStartTime.getTime() + MIN_DIFF_MS);
                     if (picked.getTime() < minEnd.getTime()) {
-                        Alert.alert("Invalid time", "End time must be at least 30 minutes after start time.");
+                        Alert.alert(t("createplan_invalid_time"), t("createplan_end_must_be_30m"));
                         return { ok: false };
                     }
                 }
@@ -553,7 +559,7 @@ const CreatePlan = () => {
 
                     if (rec.end.getTime() < minEnd.getTime()) {
                         rec.end = minEnd;
-                        Alert.alert("Note", `End for ${k} adjusted to be at least 30 minutes after start.`);
+                        Alert.alert(t("createplan_note"), t("createplan_day_end_adjusted", { day: k }));
                     }
                 }
                 next[k] = rec;
@@ -571,7 +577,7 @@ const CreatePlan = () => {
                 if (rec.start) {
                     const minEnd = new Date(rec.start.getTime() + MIN_DIFF_MS);
                     if (timeDate.getTime() < minEnd.getTime()) {
-                        Alert.alert("Invalid time", `End must be at least 30 minutes after start for ${k}.`);
+                        Alert.alert(t("createplan_invalid_time"), t("createplan_day_end_must_30m", { day: k }));
                         setTimeModalVisible(false);
                         return next;
                     }
@@ -662,14 +668,12 @@ const CreatePlan = () => {
     // Open time picker with all guards (dates first + exclusive mode)
     const openGlobalTimePicker = (target) => {
         if (!startDate || !endDate) {
-            Alert.alert("Missing dates", "Please select start and end dates first.");
+            Alert.alert(t("createplan_missing_dates"), t("createplan_select_dates_first"));
             return;
         }
 
         if (isMultiDay && hasAnyPerDayTime()) {
-            Alert.alert(
-                "Choose one time mode",
-                "You already started customizing times per day. Please continue per-day, or clear per-day times to use global time.",
+            Alert.alert(t("createplan_choose_time_mode"), t("createplan_already_per_day"),
                 [
                     { text: "Cancel", style: "cancel" },
                     {
@@ -693,14 +697,12 @@ const CreatePlan = () => {
 
     const openPerDayTimePicker = (target) => {
         if (!startDate || !endDate) {
-            Alert.alert("Missing dates", "Please select start and end dates first.");
+            Alert.alert(t("createplan_missing_dates"), t("createplan_select_dates_first"));
             return;
         }
 
         if (hasAnyGlobalTime()) {
-            Alert.alert(
-                "Choose one time mode",
-                "You already started setting a global time for all days. Please continue global, or clear global time to customize per day.",
+            Alert.alert(t("createplan_choose_time_mode"), t("createplan_already_global"),
                 [
                     { text: "Cancel", style: "cancel" },
                     {
@@ -734,48 +736,28 @@ const CreatePlan = () => {
         const globalOk = hasGlobalTime();
         const perDayOk = hasCompletePerDayTimes();
 
-        // لازم واحدة منهم تكون صحيحة
         if (!globalOk && !perDayOk) {
-            Alert.alert(
-                "Missing trip time",
-                "Please select either:\n• Global daily time (start & end), OR\n• Time for each day."
-            );
+            Alert.alert(t("createplan_missing_trip_time"), t("createplan_pick_time_mode"));
             return false;
         }
 
-        // (اختياري لكن أنصح به) منع الاثنين معاً حتى لا يصير تضارب
         if (globalOk && perDayOk) {
-            Alert.alert(
-                "Choose one time mode",
-                "Please use either global time OR per-day times, not both."
-            );
+            Alert.alert(t("createplan_choose_time_mode"), t("createplan_not_both"));
             return false;
         }
         return true;
     };
 
     const onSubmit = async () => {
-        if (!destination) { alert("Please choose a destination city."); return; }
-        if (!startDate) { alert("Please choose a start date."); return; }
-        if (!endDate) { alert("Please choose an end date."); return; }
-        if (endDate < startDate) { alert("End date cannot be before start date."); return; }
+        if (!startDate) return alert(t("createplan_choose_start_date"));
+        if (!endDate) return alert(t("createplan_choose_end_date"));
+        if (endDate < startDate) return alert(t("createplan_end_before_start"));
         if (!validateTimeSelection()) return;
-
-        // Build tripDayTimes payload as ISO strings
-        // const tripDaysPayload = {};
-        // Object.keys(tripDayTimes).forEach((k) => {
-        //     tripDaysPayload[k] = {
-        //         start: tripDayTimes[k].start ? tripDayTimes[k].start.toISOString() : null,
-        //         end: tripDayTimes[k].end ? tripDayTimes[k].end.toISOString() : null,
-        //     };
-        // });
 
         const hasAnyPerDayTime = Object.values(tripDayTimes || {}).some(
             (v) => v?.start && v?.end
         );
 
-        // إذا المستخدم ما حط أوقات لكل يوم، لا تبعتي tripDayTimes (خليه {})
-        // عشان الـ engine يستخدم tripStartTime/tripEndTime كـ default لكل الأيام
         const tripDaysPayload = hasAnyPerDayTime
             ? Object.fromEntries(
                 Object.entries(tripDayTimes).map(([k, v]) => [
@@ -789,19 +771,18 @@ const CreatePlan = () => {
             : {};
 
         if (!audienceTag) {
-            Alert.alert("Missing selection", "Please choose who the trip is recommended for.");
+            Alert.alert(t("createplan_missing_selection"), t("createplan_choose_audience"));
             return;
         }
 
-        // ✅ Guard: إذا لسه بتحميل الأماكن أو ما وصل شيء
         if (dbPlacesLoading) {
-            Alert.alert("لحظة…", "لسه بحمّل الأماكن للمدينة/نوع الرحلة. جرّبي بعد ثواني.");
+            Alert.alert(t("createplan_wait_title"), t("createplan_wait_places_loading"));
             return;
         }
 
         const readyLocations = locationsRef.current || [];
         if (!readyLocations.length) {
-            Alert.alert("لحظة…", "ما وصلتني أماكن للمدينة/نوع الرحلة لسه. استني شوي أو جرّبي تغيّري Trip Type.");
+            Alert.alert(t("createplan_wait_title"), t("createplan_wait_no_places"));
             return;
         }
 
@@ -837,26 +818,15 @@ const CreatePlan = () => {
                 tripStartTime: tripStartTime ? tripStartTime.toISOString() : null,
                 tripEndTime: tripEndTime ? tripEndTime.toISOString() : null,
                 tripDayTimes: tripDaysPayload,
-                numPlaces: numPlaces ? Number(numPlaces) : null,
-                wantHotel,
-                hotelNights: hotelNights ? Number(hotelNights) : null,
-                selectedNights: selectedNightKeys,
+                // numPlaces: numPlaces ? Number(numPlaces) : null,
+                // wantHotel,
+                // hotelNights: hotelNights ? Number(hotelNights) : null,
+                // selectedNights: selectedNightKeys,
                 //placesPerDay,
             };
 
             console.log("Submitting Plan:\n", JSON.stringify(payload, null, 2));
 
-            // router.push({
-            //     pathname: "/TripPlan",
-            //     params: { plan: JSON.stringify(payload) },
-            // });
-            // router.push({
-            //     pathname: "/TripPlan",
-            //     params: {
-            //         plan: JSON.stringify(payload),
-            //         locationsJson: JSON.stringify(locationsRef.current || []), // ✅ نفس اللي جبتِه
-            //     },
-            // });
             router.replace({
                 pathname: "/TripPlan",
                 params: {
@@ -866,10 +836,6 @@ const CreatePlan = () => {
             });
 
         } finally {
-            // مهم: لا تطفيه مباشرة لأنه ممكن يختفي قبل ما تنتقل الصفحة
-            // خلي TripPlan يطفي loading تبعها. هون نخليه true لحد ما تتغير الشاشة.
-            // لكن لو بتحبي تطفيه بعد 500ms:
-            // setTimeout(() => setIsSubmitting(false), 500);
         }
     };
 
@@ -931,10 +897,10 @@ const CreatePlan = () => {
 
         // 7) باقي الحقول إذا بدك
         setNumPlaces(editPayload.numPlaces != null ? String(editPayload.numPlaces) : "");
-        setWantHotel(editPayload.wantHotel ?? null);
+        // setWantHotel(editPayload.wantHotel ?? null);
 
-        // nights
-        setSelectedNightKeys(Array.isArray(editPayload.selectedNights) ? editPayload.selectedNights : []);
+        // // nights
+        // setSelectedNightKeys(Array.isArray(editPayload.selectedNights) ? editPayload.selectedNights : []);
 
         // لو بتحب: رجّع search inputs فاضية
         setDestinationSearch("");
@@ -943,38 +909,19 @@ const CreatePlan = () => {
 
     return (
         <ThemedViewSecond style={{ flex: 1 }}>
-            <ThemedHeaderSecond showProfile={true} profileName="Fill Trip Form" />
+            <ThemedHeaderSecond showProfile={true} profileName={t("createplan_header")} />
 
             <ThemedContent scrollable={true} style={styles.content}>
+
                 {isSubmitting && (
-                    <View
-                        style={{
-                            position: "absolute",
-                            top: 0,
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            backgroundColor: "rgba(0,0,0,0.25)",
-                            justifyContent: "center",
-                            alignItems: "center",
-                            zIndex: 999,
-                        }}
-                    >
-                        <View
-                            style={{
-                                padding: 18,
-                                borderRadius: 14,
-                                backgroundColor: "#fff",
-                                minWidth: 260,
-                                alignItems: "center",
-                            }}
-                        >
+                    <View style={styles.overlay}>
+                        <View style={styles.overlayCard}>
                             <ActivityIndicator size="large" color="#5B7357" />
-                            <Text style={{ marginTop: 12, fontSize: 16, fontWeight: "600" }}>
-                                جاري تجهيز البلان...
+                            <Text style={[styles.overlayTitle, { textAlign }]}>
+                                {t("createplan_preparing_title")}
                             </Text>
-                            <Text style={{ marginTop: 6, fontSize: 13, color: "#666", textAlign: "center" }}>
-                                قد يستغرق الأمر بضع ثوانٍ
+                            <Text style={[styles.overlaySub, { textAlign }]}>
+                                {t("createplan_preparing_subtitle")}
                             </Text>
                         </View>
                     </View>
@@ -984,48 +931,67 @@ const CreatePlan = () => {
                 <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
 
                     {/* Destination */}
-                    <Text style={styles.label}>Destination</Text>
-                    <TouchableOpacity style={styles.dropdown} onPress={() => setDestinationModalVisible(true)}>
-                        <Text style={{ flex: 1 }}>{destination || "Select destination city"}</Text>
+                    <Text style={[styles.label, { textAlign }]}>{t("createplan_destination")}</Text>
+
+                    <TouchableOpacity
+                        style={styles.dropdown}
+                        onPress={() => setDestinationModalVisible(true)}
+                    >
+                        <Text style={{ flex: 1, textAlign: isRTL ? "right" : "left" }}>
+                            {destination || t("createplan_select_destination")}
+                        </Text>
+
                         <Ionicons name="chevron-down" size={18} color="#5B7357" />
                     </TouchableOpacity>
 
                     <Modal visible={destinationModalVisible} animationType="slide">
                         <View style={styles.modalHeader}>
                             <TextInput
-                                placeholder="Search city..."
+                                placeholder={t("createplan_search_city")}
                                 value={destinationSearch}
                                 onChangeText={setDestinationSearch}
-                                style={styles.searchInput}
+                                style={[styles.searchInput, { textAlign: isRTL ? "right" : "left" }]}
                             />
                             <TouchableOpacity
                                 onPress={() => setDestinationModalVisible(false)}
                                 style={styles.modalClose}
                             >
-                                <Text>Close</Text>
+                                <Text>{t("createplan_close")}</Text>
                             </TouchableOpacity>
                         </View>
 
-                        <ScrollView>
+                        <ScrollView contentContainerStyle={{
+                            alignItems: isRTL ? "flex-end" : "flex-start",
+                        }}>
                             {filteredCities.map((city) => (
                                 <TouchableOpacity
                                     key={city.id}
-                                    style={styles.modalRow}
-                                    onPress={() => handleSelectDestination({
-                                        id: city.id,
-                                        name: city.name,
-                                        lat: city.center_lat,
-                                        lng: city.center_lng
-                                    })}
-
+                                    style={[
+                                        styles.modalRow,
+                                        {
+                                            justifyContent: "flex-start",
+                                            alignItems: isRTL ? "flex-end" : "flex-start",
+                                            width: "100%",
+                                        },
+                                    ]}
+                                    onPress={() =>
+                                        handleSelectDestination({
+                                            id: city.id,
+                                            name: city.name,
+                                            lat: city.center_lat,
+                                            lng: city.center_lng,
+                                        })
+                                    }
                                 >
-                                    <Text>{city.name}</Text>
+                                    <Text style={{ textAlign: isRTL ? "right" : "left", width: "100%" }}>
+                                        {city.name}
+                                    </Text>
                                 </TouchableOpacity>
                             ))}
                         </ScrollView>
                     </Modal>
 
-                    <Text style={styles.label}>Recommended For (choose one)</Text>
+                    <Text style={[styles.label, { textAlign }]}>{t("createplan_recommended_for")}</Text>
 
                     <View style={{ marginTop: 6 }}>
                         {AUDIENCE_TAGS.map((tag) => {
@@ -1034,7 +1000,7 @@ const CreatePlan = () => {
                             return (
                                 <TouchableOpacity
                                     key={tag}
-                                    style={[styles.modalRow, { justifyContent: "flex-start" }]}
+                                    style={[styles.modalRow, { justifyContent: "flex-start", flexDirection: rowDir }]}
                                     onPress={() => setAudienceTag(tag)}
                                 >
                                     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -1043,7 +1009,7 @@ const CreatePlan = () => {
                                             size={20}
                                             color="#5B7357"
                                         />
-                                        <Text>{AUDIENCE_LABELS[tag]}</Text>
+                                        <Text style={{ textAlign }}>{t(audienceLabelKey(tag))}</Text>
                                     </View>
                                 </TouchableOpacity>
                             );
@@ -1055,21 +1021,23 @@ const CreatePlan = () => {
                             onPress={() => setAudienceTag("")}
                             style={{ marginTop: 8, alignSelf: "flex-start" }}
                         >
-                            <Text style={{ color: "#5B7357", fontWeight: "600" }}>Clear selection</Text>
+                            <Text style={{ color: "#5B7357", fontWeight: "600", textAlign }}>
+                                {t("createplan_clear_selection")}
+                            </Text>
                         </TouchableOpacity>
                     )}
 
                     {/* Budget */}
-                    <Text style={styles.label}>Max Budget for the whole trip</Text>
+                    <Text style={[styles.label, { textAlign }]}>{t("createplan_max_budget")}</Text>
                     <TextInput
-                        style={[styles.input]}
+                        style={[styles.input, { textAlign }]}
                         placeholder="Max budget"
                         keyboardType="numeric"
                         value={budgetMax}
                         onChangeText={setBudgetMax}
                     />
 
-                    {/* Start & End Date */}
+                    {/* Start & End Date
                     <Text style={styles.label}>Start & End Date</Text>
                     <View style={{ flexDirection: "row", gap: 8 }}>
                         <TouchableOpacity
@@ -1085,78 +1053,100 @@ const CreatePlan = () => {
                         >
                             <Text>{endDate ? formatDisplayDate(endDate) : "Select end"}</Text>
                         </TouchableOpacity>
+                    </View> */}
+                    {/* Start & End Date */}
+                    <Text style={[styles.label, { textAlign }]}>{t("createplan_start_end_date")}</Text>
+                    <View style={{ flexDirection: rowDir, gap: 8 }}>
+                        <TouchableOpacity
+                            style={[styles.input, { flex: 1, justifyContent: "center" }]}
+                            onPress={() => openPicker("start", "date")}
+                        >
+                            <Text style={{ textAlign }}>
+                                {startDate ? formatDisplayDate(startDate) : t("createplan_select_start")}
+                            </Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={[styles.input, { flex: 1, justifyContent: "center" }]}
+                            onPress={() => openPicker("end", "date")}
+                        >
+                            <Text style={{ textAlign }}>
+                                {endDate ? formatDisplayDate(endDate) : t("createplan_select_end")}
+                            </Text>
+                        </TouchableOpacity>
                     </View>
 
                     {!!hasAnyGlobalTime() && (
-                        <TouchableOpacity
-                            onPress={clearGlobalTimes}
-                            style={{ marginTop: 8, alignSelf: "flex-start" }}
-                        >
-                            <Text style={{ color: "#5B7357", fontWeight: "600" }}>Clear global time</Text>
+                        <TouchableOpacity onPress={clearGlobalTimes} style={{ marginTop: 8, alignSelf: alignStart }}>
+                            <Text style={{ color: "#5B7357", fontWeight: "600", textAlign }}>
+                                {t("createplan_clear_global_time")}
+                            </Text>
                         </TouchableOpacity>
                     )}
 
                     {/* Trip Time (daily) — single-day defaults */}
-                    <Text style={styles.label}>
-                        {isMultiDay
-                            ? "start and end time — either the same for all days or customized per day"
-                            : "Trip Time"
-                        }
-
+                    <Text style={[styles.label, { textAlign }]}>
+                        {isMultiDay ? t("createplan_time_multi_day") : t("createplan_trip_time")}
                     </Text>
 
-                    <View style={{ flexDirection: "row", gap: 8 }}>
+                    <View style={{ flexDirection: rowDir, gap: 8 }}>
                         <TouchableOpacity
                             style={[styles.input, { flex: 1, justifyContent: "center" }]}
                             onPress={() => openGlobalTimePicker("tripStartTime")}
-
                         >
-                            <Text>{tripStartTime ? formatTimeDisplay(tripStartTime) : "Start time"}</Text>
+                            <Text style={{ textAlign }}>
+                                {tripStartTime ? formatTimeDisplay(tripStartTime) : t("createplan_start_time")}
+                            </Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
                             style={[styles.input, { flex: 1, justifyContent: "center" }]}
                             onPress={() => openGlobalTimePicker("tripEndTime")}
-
                         >
-                            <Text>{tripEndTime ? formatTimeDisplay(tripEndTime) : "End time"}</Text>
+                            <Text style={{ textAlign }}>
+                                {tripEndTime ? formatTimeDisplay(tripEndTime) : t("createplan_end_time")}
+                            </Text>
                         </TouchableOpacity>
                     </View>
 
                     {/* If multi-day: show per-day time pickers */}
                     {isMultiDay && (
                         <View style={{ marginTop: 10 }}>
-                            <Text style={styles.label}>customize per day (set each day)</Text>
+                            <Text style={[styles.label, { textAlign }]}>{t("createplan_customize_per_day")}</Text>
 
                             {!!hasAnyPerDayTime() && (
-                                <TouchableOpacity
-                                    onPress={clearPerDayTimes}
-                                    style={{ marginTop: 8, alignSelf: "flex-start" }}
-                                >
-                                    <Text style={{ color: "#5B7357", fontWeight: "600" }}>Clear per-day times</Text>
+                                <TouchableOpacity onPress={clearPerDayTimes} style={{ marginTop: 8, alignSelf: alignStart }}>
+                                    <Text style={{ color: "#5B7357", fontWeight: "600", textAlign }}>
+                                        {t("createplan_clear_per_day_times")}
+                                    </Text>
                                 </TouchableOpacity>
                             )}
+
 
 
                             {dayKeys.map((dateKey) => {
                                 const dayRecord = tripDayTimes[dateKey] || { start: null, end: null };
                                 return (
                                     <View key={dateKey} style={{ marginTop: 8 }}>
-                                        <Text style={{ marginBottom: 6, fontWeight: "600" }}>{dateKey}</Text>
+                                        <Text style={{ marginBottom: 6, fontWeight: "600", textAlign }}>{dateKey}</Text>
 
-                                        <View style={{ flexDirection: "row", gap: 8 }}>
+                                        <View style={{ flexDirection: rowDir, gap: 8 }}>
                                             <TouchableOpacity
                                                 style={[styles.input, { flex: 1, justifyContent: "center" }]}
                                                 onPress={() => openPerDayTimePicker(`tripStartDay_${dateKey}`)}
                                             >
-                                                <Text>{dayRecord.start ? formatTimeDisplay(dayRecord.start) : "Start time"}</Text>
+                                                <Text style={{ textAlign }}>
+                                                    {dayRecord.start ? formatTimeDisplay(dayRecord.start) : t("createplan_start_time")}
+                                                </Text>
                                             </TouchableOpacity>
 
                                             <TouchableOpacity
                                                 style={[styles.input, { flex: 1, justifyContent: "center" }]}
                                                 onPress={() => openPerDayTimePicker(`tripEndDay_${dateKey}`)}
                                             >
-                                                <Text>{dayRecord.end ? formatTimeDisplay(dayRecord.end) : "End time"}</Text>
+                                                <Text style={{ textAlign }}>
+                                                    {dayRecord.end ? formatTimeDisplay(dayRecord.end) : t("createplan_end_time")}
+                                                </Text>
                                             </TouchableOpacity>
                                         </View>
                                     </View>
@@ -1166,66 +1156,79 @@ const CreatePlan = () => {
                     )}
 
                     {/* Trip Type */}
-                    <Text style={styles.label}>Trip Type</Text>
-                    <TouchableOpacity style={styles.dropdown} onPress={() => setTripTypeModalVisible(true)}>
-                        {/* <Text style={{ flex: 1 }}>{tripType || "Select trip type"}</Text> */}
-
-                        <Text style={{ flex: 1 }}>
-                            {selectedTripTypeObj?.name || "Select trip type"}
+                    <Text style={[styles.label, { textAlign }]}>{t("createplan_trip_type")}</Text>
+                    <TouchableOpacity
+                        style={[styles.dropdown, { flexDirection: rowDir }]}
+                        onPress={() => setTripTypeModalVisible(true)}
+                    >
+                        <Text style={{ flex: 1, textAlign }}>
+                            {selectedTripTypeObj?.name || t("createplan_select_trip_type")}
                         </Text>
 
-                        <Ionicons name="chevron-down" size={18} color="#5B7357" />
+                        <Ionicons
+                            name="chevron-down"
+                            size={18}
+                            color="#5B7357"
+                            style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }}
+                        />
                     </TouchableOpacity>
 
-                    <Text style={styles.label}>Preferred Places (Specific places you wish to visit) Optional</Text>
+                    {/* Preferred Places */}
+                    <Text style={[styles.label, { textAlign }]}>{t("createplan_preferred_places_label")}</Text>
+
                     <TouchableOpacity
-                        style={styles.dropdown}
+                        style={[styles.dropdown, { flexDirection: rowDir }]}
                         onPress={() => {
                             if (!selectedCity) {
-                                Alert.alert("Note", "Please select a destination first.");
+                                Alert.alert(t("createplan_note"), t("createplan_select_destination_first"));
                                 return;
                             }
                             setPlacesModalVisible(true);
                         }}
                     >
-                        <Text style={{ flex: 1 }}>
+                        <Text style={{ flex: 1, textAlign }}>
                             {preferredPlaces.length
                                 ? preferredPlaces.map((p) => p.name).join(", ")
-                                : "Select preferred places"}
+                                : t("createplan_select_preferred_places")}
                         </Text>
 
-                        <Ionicons name="chevron-down" size={18} color="#5B7357" />
+                        <Ionicons
+                            name="chevron-down"
+                            size={18}
+                            color="#5B7357"
+                            style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }}
+                        />
                     </TouchableOpacity>
 
 
+                    {/* Places Modal */}
                     <Modal visible={placesModalVisible} animationType="slide">
-                        <View style={styles.modalHeader}>
+                        <View style={[styles.modalHeader, { flexDirection: rowDir }]}>
                             <TextInput
                                 placeholder={
-                                    destination
-                                        ? `Search places in ${destination}...`
-                                        : "Choose a destination first"
+                                    destination ? t("createplan_search_places_in_city", { city: destination }) : t("createplan_choose_destination_first")
                                 }
                                 value={placesSearch}
                                 onChangeText={setPlacesSearch}
-                                style={styles.searchInput}
+                                style={[
+                                    styles.searchInput,
+                                    { textAlign, marginRight: 0, marginLeft: 0 },
+                                    isRTL ? { marginLeft: 12 } : { marginRight: 12 },
+                                ]}
                                 editable={!!selectedCity}
                             />
-                            <TouchableOpacity
-                                onPress={() => setPlacesModalVisible(false)}
-                                style={styles.modalClose}
-                            >
-                                <Text>Done</Text>
+                            <TouchableOpacity onPress={() => setPlacesModalVisible(false)} style={styles.modalClose}>
+                                <Text style={{ textAlign }}>{t("createplan_done")}</Text>
                             </TouchableOpacity>
                         </View>
 
                         {!selectedCity ? (
                             <View style={{ padding: 20 }}>
-                                <Text>Please select a destination first.</Text>
+                                <Text style={{ textAlign }}>{t("createplan_select_destination_first")}</Text>
                             </View>
                         ) : !tripType ? (
                             <View style={{ padding: 20 }}>
-                                <Text>Please select trip type first.</Text>
+                                <Text style={{ textAlign }}>{t("createplan_select_trip_type_first")}</Text>
                             </View>
                         ) : dbPlacesLoading ? (
                             <View style={{ padding: 20 }}>
@@ -1233,49 +1236,44 @@ const CreatePlan = () => {
                             </View>
                         ) : (dbPlacesError || placesError) ? (
                             <View style={{ padding: 20 }}>
-                                <Text style={{ color: "red" }}>{dbPlacesError || placesError}</Text>
+                                <Text style={{ color: "red", textAlign }}>{dbPlacesError || placesError}</Text>
                             </View>
                         ) : (
                             <ScrollView>
                                 {filteredDbPlaces.map((item) => (
                                     <TouchableOpacity
                                         key={item.id}
-                                        style={styles.modalRow}
+                                        style={[styles.modalRow, { flexDirection: rowDir }]}
                                         onPress={() =>
                                             togglePreferredPlace({
                                                 name: item.name,
-                                                // IMPORTANT: نخزن google_place_id عشان يطابق scoreLocations
-                                                placeId: item.googlePlaceId ?? item.google_place_id
-                                                ,
-                                                // اختياري: نخزن id كمان
+                                                placeId: item.googlePlaceId ?? item.google_place_id,
                                                 locationId: item.id,
                                             })
                                         }
                                     >
                                         <View style={{ flex: 1 }}>
-                                            <Text>{item.name}</Text>
+                                            <Text style={{ textAlign }}>{item.name}</Text>
                                             {item.categoryName ? (
-                                                // <Text style={{ fontSize: 12, color: "#666" }}>{item.categoryName}</Text>
-                                                <Text style={{ fontSize: 12, color: "#666" }}>
+                                                <Text style={{ fontSize: 12, color: "#666", textAlign }}>
                                                     {item.categoryNameAr || item.categoryName || item.categorySlug || ""}
                                                 </Text>
 
                                             ) : item.categorySlug ? (
-                                                <Text style={{ fontSize: 12, color: "#666" }}>{item.categorySlug}</Text>
+                                                <Text style={{ fontSize: 12, color: "#666", textAlign }}>{item.categorySlug}</Text>
                                             ) : null}
 
                                         </View>
 
-                                        {preferredPlaces.some((p) => p.placeId === (item.googlePlaceId ?? item.google_place_id)) && (
-                                            <Ionicons name="checkmark" size={18} color="#5B7357" />
-                                        )}
-
+                                        {preferredPlaces.some(
+                                            (p) => p.placeId === (item.googlePlaceId ?? item.google_place_id)
+                                        ) && <Ionicons name="checkmark" size={18} color="#5B7357" />}
                                     </TouchableOpacity>
                                 ))}
 
                                 {!filteredDbPlaces.length && (
                                     <View style={{ padding: 20 }}>
-                                        <Text>No locations found for this city/trip type.</Text>
+                                        <Text style={{ textAlign }}>{t("createplan_no_locations_found")}</Text>
                                     </View>
                                 )}
                             </ScrollView>
@@ -1283,44 +1281,36 @@ const CreatePlan = () => {
 
                     </Modal>
 
+                    {/* Trip Types Modal */}
                     <Modal visible={tripTypeModalVisible} animationType="slide">
-                        <View style={styles.modalHeader}>
-                            <Text style={{ fontWeight: "600" }}>Trip Types</Text>
+                        <View style={[styles.modalHeader, { flexDirection: rowDir }]}>
+                            <Text style={{ fontWeight: "600", textAlign }}>{t("createplan_trip_types_title")}</Text>
                             <TouchableOpacity onPress={() => setTripTypeModalVisible(false)} style={styles.modalClose}>
-                                <Text>Close</Text>
+                                <Text style={{ textAlign }}>{t("createplan_close")}</Text>
                             </TouchableOpacity>
                         </View>
 
                         {tripTypesLoading ? (
                             <View style={{ padding: 20 }}>
-                                <Text>Loading...</Text>
+                                <Text style={{ textAlign }}>{t("createplan_loading")}</Text>
                             </View>
                         ) : (
                             <ScrollView>
                                 {tripTypes.map((item) => (
                                     <TouchableOpacity
                                         key={item.id}
-                                        style={styles.modalRow}
-                                        // onPress={() => {
-                                        //     setTripType(item.slug);
-                                        //     setPreferredPlaces([]);
-                                        //     setPlacesSearch("");
-
-                                        //     setTripTypeModalVisible(false);
-                                        // }}
+                                        style={[styles.modalRow, { flexDirection: rowDir }]}
                                         onPress={() => {
                                             const nextSlug = item.slug;
-                                            setTripType(prev => {
+                                            setTripType((prev) => {
                                                 if (prev && prev !== nextSlug) setPreferredPlaces([]);
                                                 return nextSlug;
                                             });
                                             setPlacesSearch("");
                                             setTripTypeModalVisible(false);
                                         }}
-
                                     >
-                                        <Text>{item.name}</Text>
-                                        {/* لو بدك عربي: <Text>{item.name_ar}</Text> */}
+                                        <Text style={{ textAlign, flex: 1 }}>{item.name}</Text>
                                     </TouchableOpacity>
                                 ))}
                             </ScrollView>
@@ -1328,50 +1318,70 @@ const CreatePlan = () => {
                     </Modal>
 
                     {/* Buttons */}
-                    <View style={styles.buttonRow}>
-                        <TouchableOpacity style={styles.cancelButton} onPress={() => router.back()}>
-                            <Text style={styles.buttonText}>Cancel</Text>
+                    <View style={[styles.buttonRow, { flexDirection: rowDir }]}>
+                        <TouchableOpacity style={[styles.cancelButton]} onPress={() => router.back()}>
+                            <Text style={styles.buttonText}>{t("cancel")}</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={[styles.submitButton, (dbPlacesLoading ? { opacity: 0.6 } : null)]}
+                            style={[styles.submitButton, dbPlacesLoading ? { opacity: 0.6 } : null]}
                             onPress={onSubmit}
                             disabled={dbPlacesLoading}
                         >
                             <Text style={styles.buttonText}>
-                                {dbPlacesLoading ? "Loading places..." : "Submit"}
+                                {dbPlacesLoading ? t("createplan_loading_places") : t("submit")}
                             </Text>
                         </TouchableOpacity>
                     </View>
 
                     {/* Calendar Modal */}
                     <Modal visible={calendarModalVisible} animationType="fade" transparent>
-                        <TouchableOpacity style={styles.calendarBackdrop} activeOpacity={1} onPress={() => setCalendarModalVisible(false)} />
+                        <TouchableOpacity
+                            style={styles.calendarBackdrop}
+                            activeOpacity={1}
+                            onPress={() => setCalendarModalVisible(false)}
+                        />
                         <View style={styles.calendarContainer}>
-                            <View style={styles.calendarHeader}>
-                                <TouchableOpacity onPress={goPrevMonth} style={styles.calNavBtn}><Ionicons name="chevron-back" size={18} /></TouchableOpacity>
-                                <Text style={styles.calendarTitle}>{monthLabel(calendarMonth)}</Text>
-                                <TouchableOpacity onPress={goNextMonth} style={styles.calNavBtn}><Ionicons name="chevron-forward" size={18} /></TouchableOpacity>
+                            <View style={[styles.calendarHeader, { flexDirection: rowDir }]}>
+                                {/* swap icons in RTL */}
+                                <TouchableOpacity onPress={isRTL ? goNextMonth : goPrevMonth} style={styles.calNavBtn}>
+                                    <Ionicons name={isRTL ? "chevron-forward" : "chevron-back"} size={18} />
+                                </TouchableOpacity>
+
+                                <Text style={[styles.calendarTitle, { textAlign }]}>{monthLabel(calendarMonth)}</Text>
+
+                                <TouchableOpacity onPress={isRTL ? goPrevMonth : goNextMonth} style={styles.calNavBtn}>
+                                    <Ionicons name={isRTL ? "chevron-back" : "chevron-forward"} size={18} />
+                                </TouchableOpacity>
                             </View>
 
-                            <View style={styles.weekRow}>
-                                {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((w) => (
-                                    <Text key={w} style={styles.weekday}>{w}</Text>
-                                ))}
+                            <View style={[styles.weekRow, { flexDirection: rowDir }]}>
+                                {(isRTL ? ["ح", "س", "ج", "خ", "ر", "ث", "ن"] : ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]).map(
+                                    (w) => (
+                                        <Text key={w} style={[styles.weekday, { textAlign }]}>{w}</Text>
+                                    )
+                                )}
                             </View>
 
                             <View>
                                 {buildGrid(calendarMonth).map((row, ri) => (
-                                    <View key={ri} style={styles.weekRow}>
+                                    <View key={ri} style={[styles.weekRow, { flexDirection: rowDir }]}>
                                         {row.map((day, ci) => {
                                             if (day === null) return <View key={ci} style={styles.dayCell} />;
-                                            const dateObj = new Date(calendarMonth); dateObj.setDate(day);
+
+                                            const dateObj = new Date(calendarMonth);
+                                            dateObj.setDate(day);
                                             const key = formatDateKey(dateObj);
+
                                             const isStart = startDate && formatDateKey(startDate) === key;
                                             const isEnd = endDate && formatDateKey(endDate) === key;
                                             return (
-                                                <TouchableOpacity key={ci} style={[styles.dayCell, (isStart || isEnd) ? styles.daySelected : null]} onPress={() => onSelectCalendarDay(day)}>
-                                                    <Text style={(isStart || isEnd) ? styles.daySelectedText : styles.dayText}>{day}</Text>
+                                                <TouchableOpacity
+                                                    key={ci}
+                                                    style={[styles.dayCell, isStart || isEnd ? styles.daySelected : null]}
+                                                    onPress={() => onSelectCalendarDay(day)}
+                                                >
+                                                    <Text style={isStart || isEnd ? styles.daySelectedText : styles.dayText}>{day}</Text>
                                                 </TouchableOpacity>
                                             );
                                         })}
@@ -1383,13 +1393,19 @@ const CreatePlan = () => {
 
                     {/* Time Modal */}
                     <Modal visible={timeModalVisible} animationType="fade" transparent>
-                        <TouchableOpacity style={styles.calendarBackdrop} activeOpacity={1} onPress={() => setTimeModalVisible(false)} />
+                        <TouchableOpacity
+                            style={styles.calendarBackdrop}
+                            activeOpacity={1}
+                            onPress={() => setTimeModalVisible(false)}
+                        />
                         <View style={styles.timeContainer}>
-                            <Text style={styles.timeTitle}>Select time</Text>
+                            <Text style={[styles.timeTitle, { textAlign }]}>{t("createplan_select_time")}</Text>
                             <ScrollView style={styles.timeList}>
-                                {timeOptions.map((t, idx) => (
-                                    <TouchableOpacity key={idx} style={styles.timeRow} onPress={() => onSelectTime(t)}>
-                                        <Text>{t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text>
+                                {timeOptions.map((tt, idx) => (
+                                    <TouchableOpacity key={idx} style={styles.timeRow} onPress={() => onSelectTime(tt)}>
+                                        <Text style={{ textAlign }}>
+                                            {tt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                        </Text>
                                     </TouchableOpacity>
                                 ))}
                             </ScrollView>
@@ -1423,39 +1439,6 @@ const styles = StyleSheet.create({
         padding: 10,
         marginTop: 5,
     },
-    radioRow: {
-        flexDirection: "row",
-        gap: 15,
-        marginTop: 5,
-    },
-    radioOption: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 5,
-    },
-    radioText: {
-        color: "#333",
-        fontSize: 14,
-    },
-
-    ageRange: {
-        fontSize: 11,
-        color: "#666",
-    },
-    counterContainer: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 8,
-    },
-    counterButton: {
-        backgroundColor: "#5B7357",
-        borderRadius: 20,
-        width: 28,
-        height: 28,
-        justifyContent: "center",
-        alignItems: "center",
-    },
-
     dropdown: {
         flexDirection: "row",
         alignItems: "center",
@@ -1467,14 +1450,13 @@ const styles = StyleSheet.create({
         marginTop: 5,
     },
     buttonRow: {
-        flexDirection: "row",
         justifyContent: "space-between",
         marginVertical: 20,
+        gap: 16,
     },
     cancelButton: {
         backgroundColor: "#bbb",
         flex: 1,
-        marginRight: 8,
         paddingVertical: 10,
         borderRadius: 8,
         alignItems: "center",
@@ -1482,7 +1464,6 @@ const styles = StyleSheet.create({
     submitButton: {
         backgroundColor: "#5B7357",
         flex: 1,
-        marginLeft: 8,
         paddingVertical: 10,
         borderRadius: 8,
         alignItems: "center",
@@ -1497,7 +1478,6 @@ const styles = StyleSheet.create({
         paddingBottom: 10,
         borderBottomWidth: 1,
         borderColor: "#eee",
-        flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
     },
@@ -1507,7 +1487,6 @@ const styles = StyleSheet.create({
         borderColor: "#ddd",
         borderRadius: 8,
         padding: 8,
-        marginRight: 12,
     },
     modalClose: {
         paddingHorizontal: 8,
@@ -1517,12 +1496,28 @@ const styles = StyleSheet.create({
         padding: 16,
         borderBottomWidth: 1,
         borderColor: "#f1f1f1",
-        flexDirection: "row",
         justifyContent: "space-between",
         alignItems: "center",
     },
 
-    /****** Calendar styles ******/
+    overlay: {
+        position: "absolute",
+        top: 0, left: 0, right: 0, bottom: 0,
+        backgroundColor: "rgba(0,0,0,0.25)",
+        justifyContent: "center",
+        alignItems: "center",
+        zIndex: 999,
+    },
+    overlayCard: {
+        padding: 18,
+        borderRadius: 14,
+        backgroundColor: "#fff",
+        minWidth: 260,
+        alignItems: "center",
+    },
+    overlayTitle: { marginTop: 12, fontSize: 16, fontWeight: "600" },
+    overlaySub: { marginTop: 6, fontSize: 13, color: "#666" },
+
     calendarBackdrop: {
         position: "absolute",
         top: 0, left: 0, right: 0, bottom: 0,
@@ -1540,7 +1535,6 @@ const styles = StyleSheet.create({
         shadowRadius: 8,
     },
     calendarHeader: {
-        flexDirection: "row",
         justifyContent: "space-between",
         alignItems: "center",
         marginBottom: 8,
@@ -1552,12 +1546,10 @@ const styles = StyleSheet.create({
         padding: 6,
     },
     weekRow: {
-        flexDirection: "row",
         justifyContent: "space-between",
     },
     weekday: {
         width: `${100 / 7}%`,
-        textAlign: "center",
         color: "#777",
         paddingVertical: 6,
         fontSize: 12,
@@ -1569,9 +1561,7 @@ const styles = StyleSheet.create({
         alignItems: "center",
         padding: 4,
     },
-    dayText: {
-        color: "#333",
-    },
+    dayText: { color: "#333" },
     daySelected: {
         backgroundColor: "#5B7357",
         borderRadius: 6,
@@ -1580,12 +1570,8 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         alignItems: "center",
     },
-    daySelectedText: {
-        color: "#fff",
-        fontWeight: "700",
-    },
+    daySelectedText: { color: "#fff", fontWeight: "700" },
 
-    /****** Time modal styles ******/
     timeContainer: {
         marginTop: 120,
         marginHorizontal: 24,
@@ -1598,11 +1584,8 @@ const styles = StyleSheet.create({
     timeTitle: {
         fontWeight: "700",
         marginBottom: 8,
-        textAlign: "center",
     },
-    timeList: {
-        maxHeight: 320,
-    },
+    timeList: { maxHeight: 320 },
     timeRow: {
         paddingVertical: 12,
         borderBottomWidth: 1,
