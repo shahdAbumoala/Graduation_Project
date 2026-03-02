@@ -176,20 +176,6 @@ export default function Browse() {
 
   const [didRestoreCity, setDidRestoreCity] = useState(false);
 
-
-  // ✅ 4 main categories (UI)
-  // const categories = [
-  //   { id: "restaurant", label: "Restaurants", icon: "restaurant-outline", key: "restaurants" },
-  //   { id: "parks", label: "Parks", icon: "leaf-outline", key: "parks" },
-  //   { id: "museums", label: "Museums", icon: "business-outline", key: "museums" },
-  //   { id: "cafes", label: "Cafes", icon: "cafe-outline", key: "cafes" },
-  // ];
-  // const categories = [
-  //   { id: "restaurant", labelKey: "cat_restaurants", icon: "restaurant-outline", key: "restaurants" },
-  //   { id: "parks", labelKey: "cat_parks", icon: "leaf-outline", key: "parks" },
-  //   { id: "museums", labelKey: "cat_museums", icon: "business-outline", key: "museums" },
-  //   { id: "cafes", labelKey: "cat_cafes", icon: "cafe-outline", key: "cafes" },
-  // ];
   const categories = [
     { id: "restaurant", slug: "restaurant", fallback: "Restaurants", icon: "restaurant-outline", key: "restaurants" },
     { id: "parks", slug: "park", fallback: "Parks", icon: "leaf-outline", key: "parks" },
@@ -197,13 +183,6 @@ export default function Browse() {
     { id: "cafes", slug: "cafe", fallback: "Cafes", icon: "cafe-outline", key: "cafes" },
   ];
 
-  // const titleMap = {
-  //   restaurants: "Restaurants",
-  //   parks: "Parks",
-  //   museums: "Museums",
-  //   cafes: "Cafes",
-  //   other: "Other",
-  // };
   const titleMap = {
     restaurants: "cat_restaurants",
     parks: "cat_parks",
@@ -211,36 +190,6 @@ export default function Browse() {
     cafes: "cat_cafes",
     other: "cat_other",
   };
-
-  // Your real slugs (from DB)
-  // const ALL_CATEGORIES = [
-  //   { slug: "kids_activities", label: "Kids Activities", icon: "happy-outline" },
-  //   { slug: "spa", label: "Spa", icon: "flower-outline" },
-  //   { slug: "religious", label: "Religious Site", icon: "moon-outline" },
-  //   { slug: "museum", label: "Museum", icon: "business-outline" },
-  //   { slug: "nightlife", label: "Nightlife", icon: "wine-outline" },
-  //   { slug: "historic", label: "Historic Site", icon: "time-outline" },
-  //   { slug: "hiking", label: "Hiking & Trails", icon: "walk-outline" },
-  //   { slug: "lodging", label: "Lodging", icon: "bed-outline" },
-  //   { slug: "beach", label: "Beach", icon: "sunny-outline" },
-  //   { slug: "art_gallery", label: "Art Gallery", icon: "color-palette-outline" },
-  //   { slug: "market", label: "Market", icon: "basket-outline" },
-  //   { slug: "park", label: "Nature & Parks", icon: "leaf-outline" },
-  //   { slug: "restaurant", label: "Restaurant", icon: "restaurant-outline" },
-  //   { slug: "theater", label: "Theater", icon: "film-outline" },
-  //   { slug: "landmark", label: "Landmark", icon: "location-outline" },
-  //   { slug: "shopping", label: "Shopping", icon: "bag-outline" },
-  //   { slug: "cafe", label: "Cafe", icon: "cafe-outline" },
-  //   { slug: "entertainment", label: "Entertainment", icon: "sparkles-outline" },
-  //   { slug: "cultural_center", label: "Cultural Center", icon: "people-outline" },
-  // ];
-
-  // const MAIN_SLUGS = ["restaurant", "park", "museum", "cafe"];
-  // const MORE_CATEGORIES = useMemo(
-  //   () => ALL_CATEGORIES.filter((c) => !MAIN_SLUGS.includes(c.slug)),
-  //   []
-  // );
-
 
   // -------------------- Cities from DB --------------------
   const fetchCitiesFromDB = async () => {
