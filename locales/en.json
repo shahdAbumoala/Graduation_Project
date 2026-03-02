@@ -96,5 +96,8 @@
     "home_view_itinerary": "View Itinerary",
     "home_pre_made_trip_plans": "Pre Made Trip Plans",
     "common_days": "Days",
-    "home_days": "{{count}} Days"
+    "home_days": "{{count}} Days",
+    "browse_header_title": "Explore Palestinian Locations",
+    "browse_search_city_placeholder": "Search by city...",
+    "browse_categories_title": "Categories"
 }

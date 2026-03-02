@@ -96,5 +96,8 @@
     "home_view_itinerary": "عرض الجدول",
     "home_pre_made_trip_plans": "خطط رحلات جاهزة مسبقاً",
     "common_days": "أيام",
-    "home_days": "{{count}} يوم"
+    "home_days": "{{count}} يوم",
+    "browse_header_title": "استكشف الأماكن في فلسطين",
+    "browse_search_city_placeholder": "ابحث باسم المدينة...",
+    "browse_categories_title": "الفئات"
 }
