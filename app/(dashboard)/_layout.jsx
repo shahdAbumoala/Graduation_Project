@@ -122,25 +122,26 @@ import { useColorScheme, View, TouchableOpacity, Text, Dimensions } from "react-
 import { Colors } from "../../constants/Colors";
 import { Ionicons } from "@expo/vector-icons";
 import Svg, { Path } from "react-native-svg";
-
 import * as Notifications from "expo-notifications";
+import { useTranslation } from "react-i18next";
+import { useLanguage } from "../../i18n/LanguageProvider";
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
+    handleNotification: async () => ({
+        shouldShowAlert: true,
+        shouldPlaySound: true,
+        shouldSetBadge: false,
+    }),
 });
 
 const { width } = Dimensions.get("window");
 const tabHeight = 80;
 
-function CustomCreateButton({ onPress }) {
+function CustomCreateButton({ onPress, lang, t }) {
     return (
         <TouchableOpacity
             style={{
-                top: -30, //// The creat plan button appears above the bar
+                top: -30,
                 justifyContent: "center",
                 alignItems: "center",
             }}
@@ -168,7 +169,7 @@ function CustomCreateButton({ onPress }) {
                         textAlign: "center",
                     }}
                 >
-                    Create{"\n"}Plan
+                    {lang === "ar" ? t("tab_create_plan_ar_two_lines") : t("tab_create_plan_en_two_lines")}
                 </Text>
             </View>
         </TouchableOpacity>
@@ -211,7 +212,8 @@ function CurvedTabBackground() {
 export default function DashboardLayout() {
     const colorScheme = useColorScheme();
     const theme = Colors[colorScheme] ?? Colors.light;
-
+    const { t } = useTranslation();
+    const { lang } = useLanguage();
     return (
         <SafeAreaProvider>
             <Tabs
@@ -237,7 +239,7 @@ export default function DashboardLayout() {
                 <Tabs.Screen
                     name="home"
                     options={{
-                        title: "Home",
+                        title: t("tab_home"),
                         tabBarIcon: ({ focused, color }) => (
                             <Ionicons
                                 size={24}
@@ -251,7 +253,7 @@ export default function DashboardLayout() {
                 <Tabs.Screen
                     name="browse"
                     options={{
-                        title: "Browse",
+                        title: t("tab_browse"),
                         tabBarIcon: ({ focused, color }) => (
                             <Ionicons
                                 size={24}
@@ -265,16 +267,16 @@ export default function DashboardLayout() {
                 <Tabs.Screen
                     name="createPlan"
                     options={{
-                        title: "Create Plan",
+                        title: t("tab_create_plan"),
                         tabBarIcon: () => null,
-                        tabBarButton: (props) => <CustomCreateButton {...props} />,
+                        tabBarButton: (props) => <CustomCreateButton {...props} lang={lang} t={t} />,
                     }}
                 />
 
                 <Tabs.Screen
                     name="weatherForecast"
                     options={{
-                        title: "Weather Forecast",
+                        title: t("tab_weather"),
                         tabBarIcon: ({ focused, color }) => (
                             <Ionicons
                                 size={24}
@@ -288,7 +290,7 @@ export default function DashboardLayout() {
                 <Tabs.Screen
                     name="profile"
                     options={{
-                        title: "Profile",
+                        title: t("tab_profile"),
                         tabBarIcon: ({ focused, color }) => (
                             <Ionicons
                                 size={24}

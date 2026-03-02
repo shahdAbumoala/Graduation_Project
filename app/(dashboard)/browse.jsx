@@ -25,55 +25,59 @@ import { useRouter } from "expo-router";
 import { API_URL } from "../../constants/api";
 import { useLocalSearchParams } from "expo-router";
 import { GOOGLE_API_KEY } from "../../config";
+import { useTranslation } from "react-i18next";
+import { useLanguage } from "../../i18n/LanguageProvider";
 
 
 export default function Browse() {
   const theme = Colors.light;
   const router = useRouter();
   const params = useLocalSearchParams();
+  const { t } = useTranslation();
+  const { lang } = useLanguage();
 
   const cityParam =
-  typeof params.city === "string"
-    ? params.city
-    : Array.isArray(params.city)
-    ? params.city[0]
-    : null;
+    typeof params.city === "string"
+      ? params.city
+      : Array.isArray(params.city)
+        ? params.city[0]
+        : null;
 
   const buildGooglePhotoUrl = (photoRef, maxWidth = 400) => {
-  if (!photoRef) return null;
+    if (!photoRef) return null;
 
-  // ✅ NEW Places API v1 format: "places/.../photos/..."
-  if (photoRef.startsWith("places/")) {
-    // This returns an image (or a redirect to the image)
-    return `https://places.googleapis.com/v1/${photoRef}/media?maxWidthPx=${maxWidth}&key=${GOOGLE_API_KEY}`;
-  }
+    // ✅ NEW Places API v1 format: "places/.../photos/..."
+    if (photoRef.startsWith("places/")) {
+      // This returns an image (or a redirect to the image)
+      return `https://places.googleapis.com/v1/${photoRef}/media?maxWidthPx=${maxWidth}&key=${GOOGLE_API_KEY}`;
+    }
 
-  // ✅ OLD Places API format: just the "AcnlK..." photoreference
-  return `https://maps.googleapis.com/maps/api/place/photo?maxwidth=${maxWidth}&photoreference=${encodeURIComponent(
-    photoRef
-  )}&key=${GOOGLE_API_KEY}`;
-};
+    // ✅ OLD Places API format: just the "AcnlK..." photoreference
+    return `https://maps.googleapis.com/maps/api/place/photo?maxwidth=${maxWidth}&photoreference=${encodeURIComponent(
+      photoRef
+    )}&key=${GOOGLE_API_KEY}`;
+  };
 
-const getLocationImage = (loc) => {
-  if (!loc) return null;
+  const getLocationImage = (loc) => {
+    if (!loc) return null;
 
-  if (loc.photo_source === "admin" && loc.photo_url) {
-    // make sure it's https (http can appear blank on Android)
-    const safeUrl = loc.photo_url.startsWith("http://")
-      ? loc.photo_url.replace("http://", "https://")
-      : loc.photo_url;
+    if (loc.photo_source === "admin" && loc.photo_url) {
+      // make sure it's https (http can appear blank on Android)
+      const safeUrl = loc.photo_url.startsWith("http://")
+        ? loc.photo_url.replace("http://", "https://")
+        : loc.photo_url;
 
-    return { uri: safeUrl };
-  }
+      return { uri: safeUrl };
+    }
 
-  if (loc.photo_source === "google" && loc.photo_reference) {
-    const uri = buildGooglePhotoUrl(loc.photo_reference, 400);
-    return uri ? { uri } : null;
-  }
+    if (loc.photo_source === "google" && loc.photo_reference) {
+      const uri = buildGooglePhotoUrl(loc.photo_reference, 400);
+      return uri ? { uri } : null;
+    }
 
-  return null;
-};
-  
+    return null;
+  };
+
 
   // ---- Search / selection ----
   const [searchQuery, setSearchQuery] = useState("");
@@ -111,19 +115,32 @@ const getLocationImage = (loc) => {
 
 
   // ✅ 4 main categories (UI)
+  // const categories = [
+  //   { id: "restaurant", label: "Restaurants", icon: "restaurant-outline", key: "restaurants" },
+  //   { id: "parks", label: "Parks", icon: "leaf-outline", key: "parks" },
+  //   { id: "museums", label: "Museums", icon: "business-outline", key: "museums" },
+  //   { id: "cafes", label: "Cafes", icon: "cafe-outline", key: "cafes" },
+  // ];
   const categories = [
-    { id: "restaurant", label: "Restaurants", icon: "restaurant-outline", key: "restaurants" },
-    { id: "parks", label: "Parks", icon: "leaf-outline", key: "parks" },
-    { id: "museums", label: "Museums", icon: "business-outline", key: "museums" },
-    { id: "cafes", label: "Cafes", icon: "cafe-outline", key: "cafes" },
+    { id: "restaurant", labelKey: "cat_restaurants", icon: "restaurant-outline", key: "restaurants" },
+    { id: "parks", labelKey: "cat_parks", icon: "leaf-outline", key: "parks" },
+    { id: "museums", labelKey: "cat_museums", icon: "business-outline", key: "museums" },
+    { id: "cafes", labelKey: "cat_cafes", icon: "cafe-outline", key: "cafes" },
   ];
 
+  // const titleMap = {
+  //   restaurants: "Restaurants",
+  //   parks: "Parks",
+  //   museums: "Museums",
+  //   cafes: "Cafes",
+  //   other: "Other",
+  // };
   const titleMap = {
-    restaurants: "Restaurants",
-    parks: "Parks",
-    museums: "Museums",
-    cafes: "Cafes",
-    other: "Other",
+    restaurants: "cat_restaurants",
+    parks: "cat_parks",
+    museums: "cat_museums",
+    cafes: "cat_cafes",
+    other: "cat_other",
   };
 
   // Your real slugs (from DB)
@@ -250,7 +267,7 @@ const getLocationImage = (loc) => {
     );
 
     if (!match) {
-      setErrorMsg("Please select a city from the cities list of Palestine.");
+      setErrorMsg(t("browse_select_city_from_list"));
       setShowCityDropdown(true);
       return;
     }
@@ -262,7 +279,7 @@ const getLocationImage = (loc) => {
   const handlePlacePress = (loc) => {
     router.push({
       pathname: "/DetailsPage",
-      params: { 
+      params: {
         locationId: loc.id,
         returnTo: "/browse",
         city: selectedCity?.name || "",
@@ -299,26 +316,26 @@ const getLocationImage = (loc) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-    // ✅ Restore city when coming back from CategoryResults
+  // ✅ Restore city when coming back from CategoryResults
   useEffect(() => {
-  if (!cityParam) return;
-  if (didRestoreCity) return;
-  if (!cities || cities.length === 0) return;
+    if (!cityParam) return;
+    if (didRestoreCity) return;
+    if (!cities || cities.length === 0) return;
 
-  const match = cities.find(
-    (c) =>
-      (c.name || "").toLowerCase() === cityParam.toLowerCase() ||
-      c.id === cityParam
-  );
+    const match = cities.find(
+      (c) =>
+        (c.name || "").toLowerCase() === cityParam.toLowerCase() ||
+        c.id === cityParam
+    );
 
-  if (!match) return;
+    if (!match) return;
 
-  setDidRestoreCity(true);
-  handleCitySelect(match);
+    setDidRestoreCity(true);
+    handleCitySelect(match);
 
-  // ✅ clear params so it won't keep snapping back later
-  router.replace("/browse");
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // ✅ clear params so it won't keep snapping back later
+    router.replace("/browse");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cityParam, cities, didRestoreCity]);
 
 
@@ -331,7 +348,7 @@ const getLocationImage = (loc) => {
         {citiesLoading ? (
           <ActivityIndicator style={{ padding: 12 }} />
         ) : filteredCities.length === 0 ? (
-          <Text style={styles.dropdownEmpty}>City Not in Palestine</Text>
+          <Text style={styles.dropdownEmpty}>{t("browse_city_not_in_palestine")}</Text>
         ) : (
           <ScrollView
             style={{ maxHeight: 220 }}
@@ -341,11 +358,14 @@ const getLocationImage = (loc) => {
             {filteredCities.map((item) => (
               <TouchableOpacity
                 key={item.id}
-                style={styles.dropdownItem}
+                style={[
+                  styles.dropdownItem,
+                  { flexDirection: lang === "ar" ? "row-reverse" : "row" },
+                ]}
                 onPress={() => handleCitySelect(item)}
               >
                 <Ionicons name="location-outline" size={18} color="#4B6A50" />
-                <Text style={styles.dropdownText}>
+                <Text style={[styles.dropdownText, { textAlign: lang === "ar" ? "right" : "left" }]}>
                   {item.name}
                   {item.name_ar ? `  •  ${item.name_ar}` : ""}
                 </Text>
@@ -369,20 +389,20 @@ const getLocationImage = (loc) => {
 
       <View style={styles.bottomSheet}>
         <View style={styles.sheetHeader}>
-          <Text style={styles.sheetTitle}>More Categories</Text>
+          <Text style={styles.sheetTitle}>{t("browse_more_categories")}</Text>
           <TouchableOpacity onPress={() => setShowMoreModal(false)}>
             <Ionicons name="close" size={22} color="#333" />
           </TouchableOpacity>
         </View>
 
         {!selectedCity ? (
-          <Text style={styles.sheetHint}>Select a city first.</Text>
+          <Text style={styles.sheetHint}>{t("browse_select_city_first")}</Text>
         ) : (
           <ScrollView style={{ maxHeight: 420 }} keyboardShouldPersistTaps="handled">
             {MORE_CATEGORIES.map((cat) => (
               <TouchableOpacity
                 key={cat.slug}
-                style={styles.sheetItem}
+                style={[styles.sheetItem, { flexDirection: lang === "ar" ? "row-reverse" : "row" }]}
                 onPress={() => {
                   setShowMoreModal(false);
                   router.push({
@@ -411,16 +431,16 @@ const getLocationImage = (loc) => {
       <ThemedHeader
         showProfile={false}
         showLogo={false}
-        headerText="Explore Palestinian Locations"
+        headerText={t("browse_header")}
         showSearch={false}
       />
 
       <ThemedContent scrollable={true} style={{ flex: 1, paddingHorizontal: 16 }}>
         {/* Search Bar + Dropdown */}
         <View style={{ marginTop: 10, marginBottom: 8, zIndex: 10 }}>
-          <View style={styles.searchContainer}>
+          <View style={[styles.searchContainer, { flexDirection: lang === "ar" ? "row-reverse" : "row" }]}>
             <TextInput
-              placeholder="Search by city..."
+              placeholder={t("browse_search_placeholder")}
               placeholderTextColor="#777"
               style={styles.searchInput}
               value={searchQuery}
@@ -433,7 +453,11 @@ const getLocationImage = (loc) => {
             />
 
             <TouchableOpacity
-              style={styles.searchButton}
+              style={[
+                styles.searchButton,
+                { marginLeft: 0, marginRight: 0 },
+                lang === "ar" ? { marginRight: 8 } : { marginLeft: 8 },
+              ]}
               onPress={() => {
                 setShowCityDropdown(false);
                 handleSearch();
@@ -448,7 +472,7 @@ const getLocationImage = (loc) => {
 
         {/* Categories / Filters */}
         <ThemedText style={[textStyles.title, { color: theme.homeTitle, marginTop: 8 }]}>
-          Categories
+          {t("browse_categories")}
         </ThemedText>
         <Spacer />
 
@@ -478,7 +502,7 @@ const getLocationImage = (loc) => {
                     },
                   ]}
                 >
-                  {item.label}
+                  {t(item.labelKey)}
                 </Text>
               </TouchableOpacity>
             );
@@ -488,7 +512,7 @@ const getLocationImage = (loc) => {
           <TouchableOpacity style={styles.moreItem} onPress={() => setShowMoreModal(true)}>
             <Ionicons name="apps-outline" size={28} color={theme.iconColorFocused} />
             <Text style={[textStyles.subtitle, { marginTop: 4, color: theme.iconColorFocused }]}>
-              More
+              {t("browse_more")}
             </Text>
           </TouchableOpacity>
         </View>
@@ -496,7 +520,7 @@ const getLocationImage = (loc) => {
         {/* Empty state hint */}
         {!selectedCity && !loading && !errorMsg ? (
           <Text style={{ color: "#777", textAlign: "center", marginTop: 16 }}>
-            Select a city to start browsing.
+            {t("browse_select_city_hint")}
           </Text>
         ) : null}
 
@@ -520,7 +544,7 @@ const getLocationImage = (loc) => {
                 <View key={sectionKey}>
                   <Spacer size={20} />
                   <ThemedText style={[textStyles.listTitle, { color: theme.homeTitle }]}>
-                    Top {titleMap[sectionKey] || sectionKey}
+                    {t("browse_top")} {t(titleMap[sectionKey] || "cat_other")}
                   </ThemedText>
                   <Spacer size={10} />
 
@@ -532,25 +556,25 @@ const getLocationImage = (loc) => {
                     renderItem={({ item }) => {
                       const img = getLocationImage(item);
                       return (
-                      <TouchableOpacity style={styles.card} onPress={() => handlePlacePress(item)}>
-                        <Image
-                          source={img || require("../../assets/img/no-image.png")}
-                          style={styles.cardImage}
-                        />
-                        <Text
-                          style={[textStyles.subtitle, { color: theme.subText }]}
-                          numberOfLines={1}
-                        >
-                          {item.name}
-                        </Text>
-                        <Text
-                          style={[textStyles.body, { color: theme.placeholderTextColor }]}
-                          numberOfLines={1}
-                        >
-                          ⭐ {item.rating ?? "N/A"}
-                        </Text>
-                      </TouchableOpacity>
-                    );
+                        <TouchableOpacity style={styles.card} onPress={() => handlePlacePress(item)}>
+                          <Image
+                            source={img || require("../../assets/img/no-image.png")}
+                            style={styles.cardImage}
+                          />
+                          <Text
+                            style={[textStyles.subtitle, { color: theme.subText }]}
+                            numberOfLines={1}
+                          >
+                            {item.name}
+                          </Text>
+                          <Text
+                            style={[textStyles.body, { color: theme.placeholderTextColor }]}
+                            numberOfLines={1}
+                          >
+                            ⭐ {item.rating ?? "N/A"}
+                          </Text>
+                        </TouchableOpacity>
+                      );
                     }}
                     ListFooterComponent={
                       <TouchableOpacity
@@ -560,11 +584,11 @@ const getLocationImage = (loc) => {
                       >
                         <View style={styles.seeAllInner}>
                           <Ionicons
-                            name="arrow-forward-circle-outline"
+                            name={lang === "ar" ? "arrow-back-circle-outline" : "arrow-forward-circle-outline"}
                             size={36}
                             color="#4B6A50"
                           />
-                          <Text style={styles.seeAllText}>See all</Text>
+                          <Text style={styles.seeAllText}>{t("browse_see_all")}</Text>
                         </View>
                       </TouchableOpacity>
                     }

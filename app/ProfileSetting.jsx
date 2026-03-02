@@ -16,7 +16,6 @@ import { useRouter, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import { sendPasswordResetEmail } from "firebase/auth";
-
 import { auth } from "../firebaseConfig";
 import { useAuth } from "../context/authContext";
 import { useLogout } from "../hooks/authentication/useLogout";
@@ -25,6 +24,9 @@ import { useUpdateTheme } from "../hooks/editProfile/useUpdateTheme";
 import { useUpdateLanguage } from "../hooks/editProfile/useUpdateLanguage";
 import { useUpdateProfileImage } from "../hooks/editProfile/useUpdateProfileImage";
 import { uploadToCloudinary } from "../utils/cloudinary";
+import { useLanguage } from "../i18n/LanguageProvider";
+import { useTranslation } from "react-i18next";
+import { I18nManager } from "react-native";
 
 export default function ProfileSetting() {
   const router = useRouter();
@@ -37,6 +39,9 @@ export default function ProfileSetting() {
   const { updateTheme } = useUpdateTheme();
   const { updateLanguage } = useUpdateLanguage();
   const { updateProfileImage } = useUpdateProfileImage();
+
+  const { lang, setAppLanguage } = useLanguage();
+  const { t } = useTranslation();
 
   /* ===== local state ===== */
   const [profileImage, setProfileImage] = useState(null);
@@ -51,7 +56,13 @@ export default function ProfileSetting() {
 
     setTempName(user.name);
     setIsDark(user.theme === "dark");
-    setLanguage(user.language || "en");
+
+    const userLng = user.language || "en";
+    setLanguage(userLng);
+    if (lang !== userLng) {
+      setAppLanguage(userLng);
+    }
+
     setProfileImage(user.profile_image || null);
   }, [user]);
 
@@ -67,7 +78,7 @@ export default function ProfileSetting() {
         await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (!permission.granted) {
-        Alert.alert("Permission required", "Allow gallery access");
+        Alert.alert(t("permission_required"), t("allow_gallery_access"));
         return;
       }
 
@@ -101,16 +112,16 @@ export default function ProfileSetting() {
       setUser((prev) => ({ ...prev, profile_image: imageUrl }));
       setProfileImage(imageUrl);
 
-      Alert.alert("Success", "Profile photo updated!");
+      Alert.alert(t("success"), t("profile_photo_updated"));
     } catch (err) {
-      Alert.alert("Error", err.message);
+      Alert.alert(t("error"), err.message);
     }
   };
 
   /* ===== actions ===== */
   const handleSaveName = async () => {
     if (!tempName.trim()) {
-      Alert.alert("Validation", "Name is required");
+      Alert.alert(t("validation"), t("name_required"));
       return;
     }
 
@@ -133,6 +144,7 @@ export default function ProfileSetting() {
 
   const handleLanguageChange = async (lng) => {
     setLanguage(lng);
+    setAppLanguage(lng);
 
     await updateLanguage({ user_id: user.userId, language: lng });
     setUser((prev) => ({ ...prev, language: lng }));
@@ -140,7 +152,8 @@ export default function ProfileSetting() {
 
   const handleResetPassword = async () => {
     await sendPasswordResetEmail(auth, user.email);
-    Alert.alert("Success", "Password reset email sent!");
+    //Alert.alert("Success", "Password reset email sent!");
+    Alert.alert(t("success"), t("password_reset_sent"));
   };
 
   /* ===== UI ===== */
@@ -161,7 +174,7 @@ export default function ProfileSetting() {
           <Ionicons name="arrow-back" size={24} color="#4B5D4A" />
         </TouchableOpacity>
 
-        <Text style={styles.title}>Profile Setting</Text>
+        <Text style={styles.title}>{t("profile_settings_title")}</Text>
 
         {/* Profile Card */}
         <View style={styles.profileCard}>
@@ -196,14 +209,14 @@ export default function ProfileSetting() {
             style={styles.settingItem}
             onPress={handleResetPassword}
           >
-            <Text style={styles.settingText}>Reset Password</Text>
+            <Text style={styles.settingText}>{t("reset_password")}</Text>
           </TouchableOpacity>
 
           <View style={styles.settingRow}>
             <View>
-              <Text style={styles.settingText}>Appearance</Text>
+              <Text style={styles.settingText}>{t("appearance")}</Text>
               <Text style={styles.subText}>
-                {isDark ? "Dark Mode" : "Light Mode"}
+                {isDark ? t("dark_mode") : t("light_mode")}
               </Text>
             </View>
             <Switch
@@ -215,9 +228,9 @@ export default function ProfileSetting() {
 
           <View style={styles.settingRow}>
             <View>
-              <Text style={styles.settingText}>Language</Text>
+              <Text style={styles.settingText}>{t("language")}</Text>
               <Text style={styles.subText}>
-                {language === "ar" ? "Arabic" : "English"}
+                {language === "ar" ? t("arabic") : t("english")}
               </Text>
             </View>
 
@@ -247,7 +260,7 @@ export default function ProfileSetting() {
 
         {/* Logout */}
         <TouchableOpacity style={styles.logoutBtn} onPress={logout}>
-          <Text style={styles.logoutText}>Logout</Text>
+          <Text style={styles.logoutText}>{t("logout")}</Text>
         </TouchableOpacity>
       </ScrollView>
 
@@ -255,13 +268,14 @@ export default function ProfileSetting() {
       <Modal transparent visible={editOpen} animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Edit Name</Text>
+            <Text style={styles.modalTitle}>{t("edit_name")}</Text>
 
             <TextInput
               value={tempName}
               onChangeText={setTempName}
               style={styles.modalInput}
-              placeholder="Enter your name"
+              placeholder={t("enter_name")}
+              placeholderTextColor="#9CA3AF"
             />
 
             <View style={styles.modalActions}>
@@ -269,7 +283,8 @@ export default function ProfileSetting() {
                 style={styles.cancelBtn}
                 onPress={() => setEditOpen(false)}
               >
-                <Text>Cancel</Text>
+                <Text>{t("cancel")}</Text>
+                <Text style={{ color: "#fff" }}>{t("save")}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity

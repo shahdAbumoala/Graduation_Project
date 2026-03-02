@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useCallback } from "react";
 import {
   View,
   Text,
@@ -7,83 +7,24 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
+  ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useRouter, useFocusEffect } from "expo-router";
 import { useAuth } from "../context/authContext";
 import { usePendingSurveys } from "../hooks/surveys/needed_data/usePendingSurveys";
-
-import { ActivityIndicator } from "react-native";
 import { useSavedLocations } from "../hooks/useSavedLocations";
 import { useSavedTripPlans } from "../hooks/useSavedTripPlans";
-
-import { GOOGLE_API_KEY } from "../config";
-
 import { useConfirmedTripPlans } from "../hooks/useConfirmedTripPlans";
+import { useToggleSaveTripPlan } from "../hooks/home/useToggleSaveTripPlan";
+import { useToggleConfirmTripPlan } from "../hooks/home/useToggleConfirmTripPlan";
+import { GOOGLE_API_KEY } from "../config";
 import { API_URL } from "../constants/api";
+import { useTranslation } from "react-i18next";
+import { useLanguage } from "../i18n/LanguageProvider";
 
+/* ================= HELPERS ================= */
 
-
-/* ================= REALISTIC MOCK DATA ================= */
-
-const confirmedTripPlans = [
-  {
-    id: "1",
-    name: "Ramallah City Tour",
-    image:
-      "https://images.unsplash.com/photo-1545569341-9eb8b30979d9?w=400",
-  },
-  {
-    id: "2",
-    name: "Jenin Historical Trip",
-    image:
-      "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400",
-  },
-  {
-    id: "3",
-    name: "Tulkarm Nature Walk",
-    image:
-      "https://images.unsplash.com/photo-1559827260-dc66d52bef19?w=400",
-  },
-];
-
-const savedTripPlans = [
-  {
-    id: "4",
-    name: "Jericho Adventure",
-    image:
-      "https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=400",
-  },
-  {
-    id: "5",
-    name: "Nablus Old City",
-    image:
-      "https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=400",
-  },
-];
-
-const savedPlaces = [
-  {
-    id: "6",
-    name: "Marania Restaurant",
-    image:
-      "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=400",
-  },
-  {
-    id: "7",
-    name: "Mukhmas",
-    image:
-      "https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=400",
-  },
-  {
-    id: "8",
-    name: "Royal Suites Hotel",
-    image:
-      "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=400",
-  },
-];
-
-/* helper to build the image (like the DetailsPage) */
 const buildGooglePhotoUrl = (photoRef, maxWidth = 400) => {
   if (!photoRef) return null;
 
@@ -111,10 +52,8 @@ const getLocationImageUri = (loc) => {
 };
 
 const getPlanCoverUri = (plan) => {
-  // 1) direct URL from DB (admin uploaded)
   if (plan?.cover_photo_url) return plan.cover_photo_url;
 
-  // 2) photo reference (google/admin stored in DB) -> use YOUR backend /api/photos
   if (plan?.cover_photo_reference) {
     return `${API_URL}/photos?ref=${encodeURIComponent(
       plan.cover_photo_reference
@@ -124,16 +63,34 @@ const getPlanCoverUri = (plan) => {
   return null;
 };
 
-
-
 /* ================= CARD ================= */
 
-function HorizontalCard({ item }) {
+function HorizontalCard({
+  item,
+  onPress,
+  showSave,
+  onSavePress,
+}) {
   return (
     <View style={styles.cardWrapper}>
-      <View style={styles.card}>
-        <Image source={{ uri: item.image }} style={styles.cardImage} />
-      </View>
+      <TouchableOpacity activeOpacity={0.8} onPress={onPress}>
+        <View style={styles.card}>
+          <Image source={{ uri: item.image }} style={styles.cardImage} />
+
+          {showSave && (
+            <TouchableOpacity
+              style={styles.saveButton}
+              onPress={(e) => {
+                e.stopPropagation();
+                onSavePress?.();
+              }}
+            >
+              <Ionicons name="bookmark" size={16} color="#fff" />
+            </TouchableOpacity>
+          )}
+        </View>
+      </TouchableOpacity>
+
       <Text style={styles.cardText}>{item.name}</Text>
     </View>
   );
@@ -144,29 +101,45 @@ function HorizontalCard({ item }) {
 export default function Profile() {
   const router = useRouter();
   const { user, loading } = useAuth();
+  const { t } = useTranslation();
+  const { lang } = useLanguage();
+  const isRtl = lang === "ar";
 
-  /* REAL pending surveys from backend */
+  const firebaseUid = user?.firebase_uid;
+
+  const {
+    data: savedTripPlansData,
+    loading: loadingSavedTripPlans,
+    refetch: refetchSavedPlans,
+  } = useSavedTripPlans(firebaseUid);
+
+  const {
+    data: confirmedPlans,
+    loading: loadingConfirmed,
+    refetch: refetchConfirmedPlans,
+  } = useConfirmedTripPlans(firebaseUid);
+
+  const {
+    data: savedLocations,
+    loading: loadingSavedLocations,
+  } = useSavedLocations(firebaseUid);
+
   const {
     data: pendingSurveys,
     loading: loadingSurveys,
   } = usePendingSurveys(user?.userId);
 
-  /* Gets Saved Locations from backend */
-  const firebaseUid = user?.firebase_uid;
-  const { data: savedLocations, loading: loadingSavedLocations } =
-    useSavedLocations(firebaseUid);
+  const { toggleSave } = useToggleSaveTripPlan();
+  const { toggleConfirm } = useToggleConfirmTripPlan();
 
-  const { data: savedTripPlansData, loading: loadingSavedTripPlans } =
-  useSavedTripPlans(firebaseUid);
+  /* Refresh when screen focused */
+  useFocusEffect(
+    useCallback(() => {
+      refetchSavedPlans();
+      refetchConfirmedPlans();
+    }, [refetchSavedPlans, refetchConfirmedPlans])
+  );
 
-  /* Gets Confirmed Plans from backend */
-  const { data: confirmedPlans, loading: loadingConfirmed } =
-  useConfirmedTripPlans(firebaseUid);
-
-
-
-
-  /* Guards */
   if (loading) return null;
 
   if (!user) {
@@ -176,9 +149,11 @@ export default function Profile() {
 
   return (
     <View style={styles.container}>
-      {/* ================= HEADER ================= */}
+      {/* HEADER */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>User Profile</Text>
+        <Text style={styles.headerTitle}>
+          {t("profile_title")}
+        </Text>
 
         <TouchableOpacity
           style={styles.menuButton}
@@ -188,32 +163,36 @@ export default function Profile() {
         </TouchableOpacity>
       </View>
 
-      {/* ================= PROFILE INFO ================= */}
+      {/* PROFILE INFO */}
       <View style={styles.profileSection}>
         <View style={styles.avatar}>
           {user?.profile_image ? (
-            <Image source={{ uri: user.profile_image }} style={styles.avatarImage} />
+            <Image
+              source={{ uri: user.profile_image }}
+              style={styles.avatarImage}
+            />
           ) : (
-            <Ionicons name="person" size={42} color="#9CA3AF" />
+            <Ionicons
+              name="person"
+              size={42}
+              color="#9CA3AF"
+            />
           )}
         </View>
-
 
         <Text style={styles.userName}>{user.name}</Text>
         <Text style={styles.userEmail}>{user.email}</Text>
       </View>
 
-      {/* ================= CONTENT ================= */}
+      {/* CONTENT */}
       <ScrollView
         contentContainerStyle={{ paddingBottom: 120 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Confirmed Trips */}
-        <Section title="Confirmed Trip Plans">
+        {/* CONFIRMED TRIPS */}
+        <Section title={t("confirmed_trip_plans")} isRtl={isRtl}>
           {loadingConfirmed ? (
-            <View style={{ paddingVertical: 10 }}>
-              <ActivityIndicator />
-            </View>
+            <ActivityIndicator />
           ) : (
             <FlatList
               horizontal
@@ -226,79 +205,79 @@ export default function Profile() {
               }))}
               keyExtractor={(item) => item.id}
               renderItem={({ item }) => (
-                <TouchableOpacity
-                  activeOpacity={0.8}
+                <HorizontalCard
+                  item={item}
+                  showSave
+                  onSavePress={async () => {
+                    await toggleConfirm(item.id);
+                    await refetchConfirmedPlans();
+                  }}
                   onPress={() =>
                     router.push({
-                      pathname: "/TripPlanDetails", // opens details screen 
-                      params: { planId: item.id, returnTo: "/(dashboard)/profile" },
+                      pathname: "/TripPlanDetails",
+                      params: {
+                        planId: item.id,
+                        returnTo: "/(dashboard)/profile",
+                      },
                     })
                   }
-                >
-                  <HorizontalCard item={item} />
-                </TouchableOpacity>
+                />
               )}
               showsHorizontalScrollIndicator={false}
-              ListEmptyComponent={
-                <Text style={{ color: "#6B7280" }}>No confirmed trip plans yet.</Text>
-              }
             />
           )}
         </Section>
 
-        {/* Saved Trips */}
-        <Section title="Saved Trip Plans">
+        {/* SAVED TRIPS */}
+        <Section title={t("saved_trip_plans")} isRtl={isRtl}>
           {loadingSavedTripPlans ? (
-            <View style={{ paddingVertical: 10 }}>
-              <ActivityIndicator />
-            </View>
+            <ActivityIndicator />
           ) : (
             <FlatList
-              horizontal 
+              horizontal
               data={savedTripPlansData.map((p) => ({
-                id: p.id,                   // UUID
+                id: p.id,
                 name: p.title || "Trip Plan",
-                // keep same card design: just show a nice fallback image for now
-                image: 
+                image:
                   getPlanCoverUri(p) ||
                   "https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=400",
               }))}
               keyExtractor={(item) => item.id}
               renderItem={({ item }) => (
-                <TouchableOpacity
-                  activeOpacity={0.8}
+                <HorizontalCard
+                  item={item}
+                  showSave
+                  onSavePress={async () => {
+                    await toggleSave(item.id);
+                    await refetchSavedPlans();
+                  }}
                   onPress={() =>
                     router.push({
-                      pathname: "/TripPlanDetails", // opens trip plan details screen 
-                      params: { planId: item.id, returnTo: "/(dashboard)/profile" },
+                      pathname: "/TripPlanDetails",
+                      params: {
+                        planId: item.id,
+                        returnTo: "/(dashboard)/profile",
+                      },
                     })
                   }
-                >
-                  <HorizontalCard item={item} />
-                </TouchableOpacity>
+                />
               )}
               showsHorizontalScrollIndicator={false}
-              ListEmptyComponent={
-                <Text style={{ color: "#6B7280" }}>No saved trip plans yet.</Text>
-              }
             />
           )}
         </Section>
 
-
-        {/* Saved Locations */}
-        <Section title="Saved Locations">
+        {/* SAVED LOCATIONS (UNCHANGED) */}
+        <Section title={t("saved_locations")} isRtl={isRtl}>
           {loadingSavedLocations ? (
-            <View style={{ paddingVertical: 10 }}>
-              <ActivityIndicator />
-            </View>
+            <ActivityIndicator />
           ) : (
             <FlatList
               horizontal
               data={savedLocations.map((loc) => ({
-                id: loc.location_id,               // UUID
+                id: loc.location_id,
                 name: loc.name,
-                image: getLocationImageUri(loc),   // uri or null
+                image: getLocationImageUri(loc),
               }))}
               keyExtractor={(item) => item.id}
               renderItem={({ item }) => (
@@ -307,14 +286,20 @@ export default function Profile() {
                   onPress={() =>
                     router.push({
                       pathname: "/DetailsPage",
-                      params: { locationId: item.id, returnTo: "/(dashboard)/profile" },
+                      params: {
+                        locationId: item.id,
+                        returnTo: "/(dashboard)/profile",
+                      },
                     })
                   }
                 >
                   <View style={styles.cardWrapper}>
                     <View style={styles.card}>
                       {item.image ? (
-                        <Image source={{ uri: item.image }} style={styles.cardImage} />
+                        <Image
+                          source={{ uri: item.image }}
+                          style={styles.cardImage}
+                        />
                       ) : (
                         <Image
                           source={require("../assets/img/no-image.png")}
@@ -322,34 +307,29 @@ export default function Profile() {
                         />
                       )}
                     </View>
-                    <Text style={styles.cardText}>{item.name}</Text>
+                    <Text style={styles.cardText}>
+                      {item.name}
+                    </Text>
                   </View>
                 </TouchableOpacity>
               )}
               showsHorizontalScrollIndicator={false}
-              ListEmptyComponent={
-                <Text style={{ color: "#6B7280" }}>No saved locations yet.</Text>
-              }
             />
           )}
         </Section>
 
-
-        {/* ================= Pending Surveys ================= */}
+        {/* PENDING SURVEYS (UNCHANGED) */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Pending Surveys</Text>
+          <Text
+            style={[
+              styles.sectionTitle,
+              { textAlign: isRtl ? "right" : "left" },
+            ]}
+          >
+            {t("pending_surveys")}
+          </Text>
 
-          {loadingSurveys && (
-            <Text style={{ color: "#6B7280" }}>
-              Loading pending surveys...
-            </Text>
-          )}
-
-          {!loadingSurveys && pendingSurveys.length === 0 && (
-            <Text style={{ color: "#6B7280" }}>
-              No pending surveys 🎉
-            </Text>
-          )}
+          {loadingSurveys && <ActivityIndicator />}
 
           {!loadingSurveys &&
             pendingSurveys.map((survey) => (
@@ -359,13 +339,19 @@ export default function Profile() {
                 onPress={() =>
                   router.push({
                     pathname: "/survey",
-                    params: { planId: survey.id, cityID: survey.city_id, tripType: survey.trip_type_slug },
+                    params: {
+                      planId: survey.id,
+                      cityID: survey.city_id,
+                      tripType: survey.trip_type_slug,
+                    },
                   })
                 }
               >
-                <Text style={styles.surveyTitle}>{survey.name}</Text>
+                <Text style={styles.surveyTitle}>
+                  {survey.name}
+                </Text>
                 <Text style={styles.surveySubtitle}>
-                  Complete your survey
+                  {t("complete_your_survey")}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -377,10 +363,17 @@ export default function Profile() {
 
 /* ================= SECTION ================= */
 
-function Section({ title, children }) {
+function Section({ title, children, isRtl }) {
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
+      <Text
+        style={[
+          styles.sectionTitle,
+          { textAlign: isRtl ? "right" : "left" },
+        ]}
+      >
+        {title}
+      </Text>
       {children}
     </View>
   );
@@ -397,14 +390,25 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  headerTitle: { color: "#fff", fontSize: 18, fontWeight: "700" },
-  menuButton: { position: "absolute", top: 50, right: 20 },
+
+  headerTitle: {
+    color: "#fff",
+    fontSize: 18,
+    fontWeight: "700",
+  },
+
+  menuButton: {
+    position: "absolute",
+    top: 50,
+    right: 20,
+  },
 
   profileSection: {
     alignItems: "center",
     marginTop: -50,
     marginBottom: 20,
   },
+
   avatar: {
     width: 100,
     height: 100,
@@ -415,6 +419,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
+
+  avatarImage: {
+    width: "100%",
+    height: "100%",
+    borderRadius: 50,
+  },
+
   userName: { fontSize: 20, fontWeight: "700" },
   userEmail: { fontSize: 14, color: "#6B7280" },
 
@@ -423,6 +434,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
     marginTop: 15,
   },
+
   sectionTitle: {
     fontSize: 16,
     fontWeight: "700",
@@ -430,14 +442,33 @@ const styles = StyleSheet.create({
   },
 
   cardWrapper: { marginRight: 14, width: 110 },
+
   card: {
     width: 110,
     height: 110,
     borderRadius: 18,
     overflow: "hidden",
   },
+
   cardImage: { width: "100%", height: "100%" },
-  cardText: { fontSize: 12, textAlign: "center", marginTop: 6 },
+
+  cardText: {
+    fontSize: 12,
+    textAlign: "center",
+    marginTop: 6,
+  },
+
+  saveButton: {
+    position: "absolute",
+    top: 5,
+    right: 5,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
 
   surveyCard: {
     backgroundColor: "#F0F5F3",
@@ -447,16 +478,12 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 10,
   },
+
   surveyTitle: { fontWeight: "600", fontSize: 14 },
+
   surveySubtitle: {
     fontSize: 12,
     color: "#5B7357",
     marginTop: 4,
   },
-  avatarImage: {
-  width: "100%",
-  height: "100%",
-  borderRadius: 50,
-},
-
 });

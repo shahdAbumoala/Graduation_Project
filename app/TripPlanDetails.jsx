@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import {
   View,
   Text,
@@ -18,95 +18,99 @@ import ThemedContent from "../components/ThemedContent";
 
 import { API_URL } from "../constants/api";
 import { useAuth } from "../context/authContext";
+import { useIncrementTripPlanSeens } from "../hooks/home/useIncrementTripPlanSeens";
 
-const DEFAULT_IMG = Image.resolveAssetSource(
+/* ================= CONSTANTS ================= */
+
+const DEFAULT_IMAGE = Image.resolveAssetSource(
   require("../assets/img/no-image.png")
 ).uri;
 
-function safeHttps(url) {
-  if (!url) return null;
-  return url.startsWith("http://")
+/* ================= HELPERS ================= */
+
+const formatDateOnly = (value) =>
+  value ? String(value).slice(0, 10) : "";
+
+const safeHttps = (url) =>
+  url?.startsWith("http://")
     ? url.replace("http://", "https://")
     : url;
-}
 
-/* 🔹 FORMAT DATE ONLY */
-const formatDateOnly = (value) => {
-  if (!value) return "";
-  const s = String(value);
-  return s.includes("T") ? s.slice(0, 10) : s;
-};
+const getPlaceImageUri = (place) => {
+  if (place?.photo_source === "admin" && place?.photo_url)
+    return safeHttps(place.photo_url);
 
-const getPlaceImageUri = (p) => {
-  if (p?.photo_source === "admin" && p?.photo_url)
-    return safeHttps(p.photo_url);
-
-  if (p?.photo_reference) {
+  if (place?.photo_reference)
     return `${API_URL}/photos?ref=${encodeURIComponent(
-      p.photo_reference
+      place.photo_reference
     )}&maxWidth=800`;
-  }
 
-  return DEFAULT_IMG;
+  return DEFAULT_IMAGE;
 };
 
-async function readJsonOrThrow(res) {
+const parseJsonResponse = async (res) => {
   const text = await res.text();
-  const contentType = res.headers.get("content-type") || "";
 
-  if (!contentType.includes("application/json")) {
-    throw new Error(
-      `Server returned non-JSON (${res.status}). ${text.slice(0, 120)}`
-    );
-  }
-
-  let data;
   try {
-    data = JSON.parse(text);
+    const data = JSON.parse(text);
+    if (!res.ok)
+      throw new Error(data?.message || "Request failed");
+    return data;
   } catch {
-    throw new Error(
-      `JSON parse failed (${res.status}): ${text.slice(0, 120)}`
-    );
+    throw new Error("Invalid server response");
   }
+};
 
-  if (!res.ok)
-    throw new Error(data?.message || `Request failed (${res.status})`);
-
-  return data;
-}
+/* ================= MAIN ================= */
 
 export default function TripPlanDetails() {
   const router = useRouter();
   const { planId } = useLocalSearchParams();
   const { user, loading: authLoading } = useAuth();
+  const { incrementSeens } = useIncrementTripPlanSeens();
 
   const [loading, setLoading] = useState(true);
   const [plan, setPlan] = useState(null);
   const [days, setDays] = useState([]);
   const [activeDayIndex, setActiveDayIndex] = useState(0);
 
+  /* ================= INCREMENT VIEWS ================= */
+
+  useEffect(() => {
+    if (!planId || authLoading) return;
+    incrementSeens(planId);
+  }, [planId, authLoading]);
+
+  /* ================= FETCH PLAN ================= */
+
   const fetchPlan = useCallback(async () => {
     if (!planId) return;
     if (!user?.userId && !user?.firebase_uid) return;
 
-    setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/trip-plans/${planId}`, {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          "user-id": String(user?.userId || ""),
-          "firebase-uid": String(user?.firebase_uid || ""),
-        },
-      });
+      setLoading(true);
 
-      const data = await readJsonOrThrow(res);
+      const res = await fetch(
+        `${API_URL}/trip-plans/${planId}`,
+        {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+            "user-id": String(user?.userId || ""),
+            "firebase-uid": String(
+              user?.firebase_uid || ""
+            ),
+          },
+        }
+      );
+
+      const data = await parseJsonResponse(res);
 
       setPlan(data.plan || null);
       setDays(Array.isArray(data.days) ? data.days : []);
       setActiveDayIndex(0);
-    } catch (e) {
-      Alert.alert("Error", e.message);
+    } catch (error) {
+      Alert.alert("Error", error.message);
       setPlan(null);
       setDays([]);
     } finally {
@@ -115,85 +119,42 @@ export default function TripPlanDetails() {
   }, [planId, user?.userId, user?.firebase_uid]);
 
   useEffect(() => {
-    if (authLoading) return;
-    fetchPlan();
+    if (!authLoading) fetchPlan();
   }, [authLoading, fetchPlan]);
+
+  /* ================= DERIVED ================= */
 
   const activeDay = days?.[activeDayIndex];
 
-  const headerTitle = useMemo(() => {
-    return plan?.title || "Trip Plan";
-  }, [plan]);
+  const headerTitle = useMemo(
+    () => plan?.title || "Trip Plan",
+    [plan]
+  );
 
-  /*
-
-  const handlePlanAction = useCallback(() => {
-    if (!plan?.id) return;
-
-    const isConfirmed = !!plan.confirmed;
-    const isSaved = !!plan.saved;
-
-    if (!isConfirmed && !isSaved) return;
-
-    const actionText = isConfirmed ? "Delete" : "Unsave";
-    const url = isConfirmed
-      ? `${API_URL}/confirmed-trip-plans/${plan.id}`
-      : `${API_URL}/saved-trip-plans/${plan.id}/unsave`;
-
-    const method = isConfirmed ? "DELETE" : "PATCH";
-
-    Alert.alert(
-      `${actionText} plan?`,
-      isConfirmed
-        ? "This will remove the plan permanently."
-        : "This will remove the plan from Saved Trip Plans.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: actionText,
-          style: "destructive",
-          onPress: async () => {
-            try {
-              const res = await fetch(url, {
-                method,
-                headers: {
-                  "Content-Type": "application/json",
-                  "user-id": String(user?.userId || ""),
-                  "firebase-uid": String(user?.firebase_uid || ""),
-                },
-              });
-
-              const data = await readJsonOrThrow(res);
-              Alert.alert("Done ✅", data?.message || "Done ✅");
-              router.replace("/(dashboard)/profile");
-            } catch (e) {
-              Alert.alert("Error", e.message);
-            }
-          },
-        },
-      ]
-    );
-  }, [plan?.id, plan?.confirmed, plan?.saved]);
-
-  */
+  /* ================= RENDER PLACE ================= */
 
   const renderPlace = ({ item }) => {
     const imageUrl = getPlaceImageUri(item);
 
     return (
       <View style={styles.placeRow}>
+        {/* LEFT TIME COLUMN */}
         <View style={styles.leftCol}>
           <Text style={styles.timeText}>
-            {String(item.start_time || "").slice(0, 5)}
+            {item.start_time?.slice(0, 5)}
           </Text>
 
           <View style={styles.circle}>
-            <Text style={styles.circleText}>{item.position}</Text>
+            <Text style={styles.circleText}>
+              {item.position}
+            </Text>
           </View>
         </View>
 
+        {/* PLACE CARD */}
         <TouchableOpacity
           activeOpacity={0.85}
+          style={styles.card}
           onPress={() =>
             router.push({
               pathname: "/DetailsPage",
@@ -203,14 +164,20 @@ export default function TripPlanDetails() {
               },
             })
           }
-          style={styles.card}
         >
-          <Image source={{ uri: imageUrl }} style={styles.image} />
+          <Image
+            source={{ uri: imageUrl }}
+            style={styles.image}
+          />
+
           <View style={styles.cardBody}>
-            <Text style={styles.placeName}>{item.name}</Text>
+            <Text style={styles.placeName}>
+              {item.name}
+            </Text>
+
             <Text style={styles.durationText}>
-              {String(item.start_time || "").slice(0, 5)} –{" "}
-              {String(item.end_time || "").slice(0, 5)}
+              {item.start_time?.slice(0, 5)} –{" "}
+              {item.end_time?.slice(0, 5)}
             </Text>
           </View>
         </TouchableOpacity>
@@ -218,16 +185,20 @@ export default function TripPlanDetails() {
     );
   };
 
+  /* ================= LOADING ================= */
+
   if (authLoading || loading) {
     return (
       <ThemedViewSecond style={{ flex: 1 }}>
         <ThemedHeaderSecond
-          showProfile={true}
+          showProfile
           profileName="Trip Plan"
         />
-        <View style={{ padding: 20 }}>
+        <View style={styles.centered}>
           <ActivityIndicator />
-          <Text style={{ marginTop: 10 }}>Loading plan…</Text>
+          <Text style={{ marginTop: 10 }}>
+            Loading plan…
+          </Text>
         </View>
       </ThemedViewSecond>
     );
@@ -237,50 +208,56 @@ export default function TripPlanDetails() {
     return (
       <ThemedViewSecond style={{ flex: 1 }}>
         <ThemedHeaderSecond
-          showProfile={true}
+          showProfile
           profileName="Trip Plan"
         />
-        <View style={{ padding: 20 }}>
+        <View style={styles.centered}>
           <Text>Plan not found.</Text>
         </View>
       </ThemedViewSecond>
     );
   }
 
+  /* ================= MAIN UI ================= */
+
   return (
     <ThemedViewSecond style={{ flex: 1 }}>
       <ThemedHeaderSecond
-        showProfile={true}
+        showProfile
         profileName={headerTitle}
       />
 
       <ThemedContent scrollable={false}>
         <View style={styles.container}>
-          {/* Days Row */}
+          {/* ===== DAYS SELECTOR ===== */}
           <View style={styles.daysRow}>
-            {days.map((d, i) => (
+            {days.map((day, index) => (
               <TouchableOpacity
-                key={d.day_id}
-                onPress={() => setActiveDayIndex(i)}
+                key={day.day_id}
+                onPress={() =>
+                  setActiveDayIndex(index)
+                }
                 style={[
                   styles.dayBox,
-                  i === activeDayIndex && styles.dayActive,
+                  index === activeDayIndex &&
+                    styles.dayActive,
                 ]}
               >
                 <Text style={styles.dayLabel}>
-                  Day {i + 1}
+                  Day {index + 1}
                 </Text>
                 <Text style={styles.dayDate}>
-                  {formatDateOnly(d.day_key)}
+                  {formatDateOnly(day.day_key)}
                 </Text>
               </TouchableOpacity>
             ))}
           </View>
 
+          {/* ===== PLACES ===== */}
           <FlatList
             data={activeDay?.places || []}
-            keyExtractor={(p) =>
-              `${p.day_id}-${p.position}-${p.location_id}`
+            keyExtractor={(item) =>
+              `${item.day_id}-${item.position}-${item.location_id}`
             }
             renderItem={renderPlace}
             showsVerticalScrollIndicator={false}
@@ -291,6 +268,8 @@ export default function TripPlanDetails() {
   );
 }
 
+/* ================= STYLES ================= */
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -300,9 +279,13 @@ const styles = StyleSheet.create({
     padding: 15,
   },
 
+  centered: {
+    padding: 20,
+    alignItems: "center",
+  },
+
   daysRow: {
     flexDirection: "row",
-    alignItems: "center",
     marginBottom: 12,
   },
 
@@ -315,7 +298,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
 
-  dayActive: { backgroundColor: "#4A6741" },
+  dayActive: {
+    backgroundColor: "#4A6741",
+  },
 
   dayLabel: {
     fontWeight: "600",
@@ -331,10 +316,12 @@ const styles = StyleSheet.create({
   placeRow: {
     flexDirection: "row",
     marginBottom: 18,
-    alignItems: "flex-start",
   },
 
-  leftCol: { width: 60, alignItems: "center" },
+  leftCol: {
+    width: 60,
+    alignItems: "center",
+  },
 
   timeText: {
     fontSize: 12,
@@ -369,7 +356,9 @@ const styles = StyleSheet.create({
     height: 120,
   },
 
-  cardBody: { padding: 10 },
+  cardBody: {
+    padding: 10,
+  },
 
   placeName: {
     fontSize: 16,

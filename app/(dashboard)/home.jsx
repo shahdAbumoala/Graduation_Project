@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   StyleSheet,
   Text,
@@ -8,10 +8,10 @@ import {
   ActivityIndicator,
   ScrollView,
 } from "react-native";
-
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useRouter, useFocusEffect } from "expo-router";
+import { useTranslation } from "react-i18next";
 
 import ThemedViewSecond from "../../components/ThemedViewSecond";
 import ThemedHeader from "../../components/ThemedHeader";
@@ -22,7 +22,9 @@ import { useAuth } from "../../context/authContext";
 import { usePublishedTripPlans } from "../../hooks/home/usePublishedTripPlans";
 import { useRateTripPlan } from "../../hooks/home/useRateTripPlan";
 import { useTodayTripPlan } from "../../hooks/home/useTodayTripPlan";
+import { useToggleSaveTripPlan } from "../../hooks/home/useToggleSaveTripPlan";
 
+import { useLanguage } from "../../i18n/LanguageProvider";
 import { API_URL } from "../../constants/api";
 
 /* ================= HELPERS ================= */
@@ -32,15 +34,13 @@ const formatDate = (date) => date?.split("T")[0];
 const getTripImage = (trip) => {
   const firstItem = trip?.days?.[0]?.items?.[0];
 
-  if (!firstItem) {
+  if (!firstItem)
     return "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee";
-  }
 
   if (firstItem.photo_url) return firstItem.photo_url;
 
-  if (firstItem.photo_reference) {
+  if (firstItem.photo_reference)
     return `${API_URL}/photos?ref=${firstItem.photo_reference}&maxWidth=800`;
-  }
 
   return "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee";
 };
@@ -51,51 +51,95 @@ export default function Home() {
   const { user } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
+  const { lang } = useLanguage();
+  const isRTL = lang === "ar";
 
-  const { data: trips = [], loading } = usePublishedTripPlans();
-  const { rateTripPlan } = useRateTripPlan();
+  const { data: trips = [], loading, refetch } =
+    usePublishedTripPlans();
+
   const { data: todayTrip, loading: todayLoading } =
     useTodayTripPlan(user?.userId);
 
-  const [userRatings, setUserRatings] = useState({});
-  const [globalRatings, setGlobalRatings] = useState({});
+  const { rateTripPlan } = useRateTripPlan();
+  const { toggleSave: toggleSaveAPI } = useToggleSaveTripPlan();
+
+  const [ratings, setRatings] = useState({});
   const [ratingLoading, setRatingLoading] = useState(null);
   const [savedPlans, setSavedPlans] = useState({});
 
-  useEffect(() => {
-    const userMap = {};
-    const globalMap = {};
+  /* ================= REFRESH ON RETURN ================= */
 
-    trips.forEach((t) => {
-      userMap[t.id] = t.user_rating;
-      globalMap[t.id] = Number(t.rating || 0);
+  useFocusEffect(
+    useCallback(() => {
+      refetch();
+    }, [refetch])
+  );
+
+  /* ================= INIT RATINGS ================= */
+
+  useEffect(() => {
+    const ratingMap = {};
+    const savedMap = {};
+
+    trips.forEach((trip) => {
+      ratingMap[trip.id] = {
+        rating: Number(trip.rating || 0),
+        total: Number(trip.total_ratings || 0),
+        userRating: trip.user_rating || 0,
+      };
+
+      savedMap[trip.id] = trip.saved || false; // <-- important
     });
 
-    setUserRatings(userMap);
-    setGlobalRatings(globalMap);
+    setRatings(ratingMap);
+    setSavedPlans(savedMap);
   }, [trips]);
 
-  const handleRate = async (planId, rating) => {
+  /* ================= RATE ================= */
+
+  const handleRate = async (planId, value) => {
     try {
       setRatingLoading(planId);
-      const res = await rateTripPlan(planId, rating);
 
-      setUserRatings((p) => ({ ...p, [planId]: rating }));
-      setGlobalRatings((p) => ({
-        ...p,
-        [planId]: Number(res.rating),
+      const res = await rateTripPlan(planId, value);
+
+      setRatings((prev) => ({
+        ...prev,
+        [planId]: {
+          rating: Number(res.rating),
+          total: Number(res.total_ratings),
+          userRating: value,
+        },
       }));
     } finally {
       setRatingLoading(null);
     }
   };
 
-  const toggleSave = (planId) => {
-    setSavedPlans((prev) => ({
-      ...prev,
-      [planId]: !prev[planId],
-    }));
+  /* ================= NAVIGATION ================= */
+
+  const openPlan = (planId) => {
+    router.push({
+      pathname: "/TripPlanDetails",
+      params: { planId },
+    });
   };
+
+  const handleToggleSave = async (planId) => {
+    try {
+      const newValue = await toggleSaveAPI(planId);
+
+      setSavedPlans((prev) => ({
+        ...prev,
+        [planId]: newValue,
+      }));
+    } catch (err) {
+      console.error("Save error:", err);
+    }
+  };
+
+  /* ================= RENDER ================= */
 
   return (
     <ThemedViewSecond style={{ flex: 1 }}>
@@ -122,7 +166,8 @@ export default function Home() {
         <ScrollView showsVerticalScrollIndicator={false}>
           <Spacer />
 
-          {/* ================= TODAY TRIP ================= */}
+          {/* ================= TODAY ================= */}
+
           {!todayLoading && todayTrip && (
             <View style={styles.todayCard}>
               <Image
@@ -130,20 +175,35 @@ export default function Home() {
                 style={styles.todayImage}
               />
 
-              <View style={styles.todayBadge}>
-                <Text style={styles.todayBadgeText}>Today</Text>
+              <View
+                style={[
+                  styles.todayBadge,
+                  isRTL ? { left: 12 } : { right: 12 },
+                ]}
+              >
+                <Text style={styles.todayBadgeText}>
+                  {t("home_today")}
+                </Text>
               </View>
 
               <View style={styles.todayBody}>
-                <Text style={styles.title}>{todayTrip.title}</Text>
+                <Text
+                  style={[
+                    styles.title,
+                    { textAlign: isRTL ? "right" : "left" },
+                  ]}
+                >
+                  {todayTrip.title}
+                </Text>
 
                 <Text style={styles.metaText}>
-                  {todayTrip.city_id} | {todayTrip.trip_type_slug} |{" "}
+                  {todayTrip.city_id} |{" "}
+                  {todayTrip.trip_type_slug} |{" "}
                   {todayTrip.audience_tag}
                 </Text>
 
                 <Text style={styles.metaText}>
-                  Budget = ${todayTrip.budget_max}
+                  {t("home_budget")} ${todayTrip.budget_max}
                 </Text>
 
                 <Text style={styles.metaText}>
@@ -152,20 +212,15 @@ export default function Home() {
                 </Text>
 
                 <Text style={styles.daysText}>
-                  {todayTrip.total_days} Days
+                  {todayTrip.total_days} {t("common_days")}
                 </Text>
 
                 <TouchableOpacity
                   style={styles.itineraryBtn}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/TripPlanDetails",
-                      params: { planId: todayTrip.id },
-                    })
-                  }
+                  onPress={() => openPlan(todayTrip.id)}
                 >
                   <Text style={styles.itineraryBtnText}>
-                    View Itinerary
+                    {t("home_view_itinerary")}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -174,50 +229,66 @@ export default function Home() {
 
           <Spacer />
 
-          <Text style={styles.sectionTitle}>
-            Pre Made Trip Plans
+          <Text
+            style={[
+              styles.sectionTitle,
+              { textAlign: isRTL ? "right" : "left" },
+            ]}
+          >
+            {t("home_pre_made_trip_plans")}
           </Text>
 
           <Spacer />
 
           {loading && <ActivityIndicator size="large" />}
 
-          {trips.map((item) => {
-            const userRating = userRatings[item.id] || 0;
-            const rating =
-              globalRatings[item.id] ??
-              Number(item.rating ?? 0);
-
-            const isSaved = savedPlans[item.id];
+          {trips.map((trip) => {
+            const state = ratings[trip.id] || {};
+            const rating = state.rating || 0;
+            const total = state.total || 0;
+            const userRating = state.userRating || 0;
+            const isSaved = savedPlans[trip.id];
 
             return (
               <TouchableOpacity
-                key={item.id}
+                key={trip.id}
                 style={styles.card}
                 activeOpacity={0.9}
-                onPress={() =>
-                  router.push({
-                    pathname: "/TripPlanDetails",
-                    params: { planId: item.id },
-                  })
-                }
+                onPress={() => openPlan(trip.id)}
               >
                 <Image
-                  source={{ uri: getTripImage(item) }}
+                  source={{ uri: getTripImage(trip) }}
                   style={styles.image}
                 />
 
                 <View style={styles.body}>
                   {/* TITLE + SAVE */}
-                  <View style={styles.titleRow}>
-                    <Text style={styles.title}>
-                      {item.title}
+                  <View
+                    style={[
+                      styles.titleRow,
+                      {
+                        flexDirection: isRTL
+                          ? "row-reverse"
+                          : "row",
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.title,
+                        { textAlign: isRTL ? "right" : "left" },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {trip.title}
                     </Text>
 
                     {!!user && (
                       <TouchableOpacity
-                        onPress={() => toggleSave(item.id)}
-                        style={styles.saveInlineBtn}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          handleToggleSave(trip.id);
+                        }}
                       >
                         <Ionicons
                           name={
@@ -237,15 +308,16 @@ export default function Home() {
                   </View>
 
                   <Text style={styles.metaText}>
-                    {item.city_id} | {item.trip_type_slug} |{" "}
-                    {item.audience_tag}
+                    {trip.city_id} |{" "}
+                    {trip.trip_type_slug} |{" "}
+                    {trip.audience_tag}
                   </Text>
 
                   <Text style={styles.metaText}>
-                    Budget = ${item.budget_max}
+                    {t("home_budget")} ${trip.budget_max}
                   </Text>
 
-                  {/* RATING + STARS + VIEWS */}
+                  {/* RATING + VIEWS */}
                   <View style={styles.ratingRow}>
                     <View style={styles.ratingLeft}>
                       <Ionicons
@@ -257,32 +329,38 @@ export default function Home() {
                         {rating.toFixed(1)}
                       </Text>
                       <Text style={styles.totalRatingText}>
-                        ({item.total_ratings})
+                        ({total})
                       </Text>
 
                       {!!user && (
                         <View style={styles.inlineStars}>
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <TouchableOpacity
-                              key={star}
-                              disabled={
-                                ratingLoading === item.id
-                              }
-                              onPress={() =>
-                                handleRate(item.id, star)
-                              }
-                            >
-                              <Ionicons
-                                name={
-                                  star <= userRating
-                                    ? "star"
-                                    : "star-outline"
+                          {[1, 2, 3, 4, 5].map(
+                            (star) => (
+                              <TouchableOpacity
+                                key={star}
+                                disabled={
+                                  ratingLoading ===
+                                  trip.id
                                 }
-                                size={18}
-                                color="#FACC15"
-                              />
-                            </TouchableOpacity>
-                          ))}
+                                onPress={() =>
+                                  handleRate(
+                                    trip.id,
+                                    star
+                                  )
+                                }
+                              >
+                                <Ionicons
+                                  name={
+                                    star <= userRating
+                                      ? "star"
+                                      : "star-outline"
+                                  }
+                                  size={18}
+                                  color="#FACC15"
+                                />
+                              </TouchableOpacity>
+                            )
+                          )}
                         </View>
                       )}
                     </View>
@@ -294,7 +372,7 @@ export default function Home() {
                         color="#9CA3AF"
                       />
                       <Text style={styles.viewsText}>
-                        {item.number_of_seens}
+                        {trip.number_of_seens}
                       </Text>
                     </View>
                   </View>
@@ -319,7 +397,6 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     marginTop: 20,
   },
-
   card: {
     backgroundColor: "#FFF",
     borderRadius: 18,
@@ -328,76 +405,58 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#E5E7EB",
   },
-
   image: {
     width: "100%",
     height: 160,
   },
-
   body: {
     padding: 14,
   },
-
   titleRow: {
-    flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-
   title: {
     fontSize: 16,
     fontWeight: "700",
     flex: 1,
   },
-
-  saveInlineBtn: {
-    padding: 6,
-  },
-
   metaText: {
     fontSize: 13,
     color: "#6B7280",
     marginTop: 4,
   },
-
   ratingRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginTop: 8,
   },
-
   ratingLeft: {
     flexDirection: "row",
     alignItems: "center",
   },
-
   ratingText: {
     marginLeft: 4,
     fontWeight: "700",
   },
-
   totalRatingText: {
     marginLeft: 4,
     color: "#9CA3AF",
   },
-
   inlineStars: {
     flexDirection: "row",
     marginLeft: 8,
   },
-
   viewsRow: {
     flexDirection: "row",
     alignItems: "center",
   },
-
   viewsText: {
     marginLeft: 4,
     fontSize: 13,
     color: "#9CA3AF",
   },
-
   todayCard: {
     borderRadius: 18,
     overflow: "hidden",
@@ -405,38 +464,31 @@ const styles = StyleSheet.create({
     borderColor: "#5F7F73",
     marginBottom: 20,
   },
-
   todayImage: {
     width: "100%",
     height: 170,
   },
-
   todayBadge: {
     position: "absolute",
     top: 12,
-    right: 12,
     backgroundColor: "#5B7357",
     paddingHorizontal: 14,
     paddingVertical: 4,
     borderRadius: 20,
   },
-
   todayBadgeText: {
     color: "#FFF",
     fontWeight: "700",
     fontSize: 12,
   },
-
   todayBody: {
     padding: 16,
   },
-
   daysText: {
     marginTop: 6,
     fontWeight: "700",
     color: "#047857",
   },
-
   itineraryBtn: {
     marginTop: 14,
     backgroundColor: "#5B7357",
@@ -444,7 +496,6 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
   },
-
   itineraryBtnText: {
     color: "#FFF",
     fontWeight: "700",
