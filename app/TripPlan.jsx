@@ -16,24 +16,26 @@ import { ActivityIndicator } from "react-native";
 import ThemedHeaderSecond from "../components/ThemedHeaderSecond";
 import ThemedViewSecond from "../components/ThemedViewSecond";
 import ThemedContent from "../components/ThemedContent";
-
 import { runTripEngine } from "./tripEngine";
 import { optimizeDayRoute } from "./googleDirections";
 import { useLocations } from "../hooks/useLocations";
-
 import { GOOGLE_API_KEY } from "../config";
 import { useRouter, useNavigation } from "expo-router";
 import { useTripTypeRules } from "../hooks/useTripTypeRules";
 import { useCategories } from "../hooks/useCategories";
 import { useAuth } from "../context/authContext";
-
 import { scheduleTripReminder, computeTripStartDateTime } from "../utils/notifications";
 import { Alert } from "react-native";
+import { useTranslation } from "react-i18next";
+import { useLanguage } from "../i18n/LanguageProvider";
+import { I18nManager } from "react-native";
 
 const TripPlan = () => {
     const router = useRouter();
     const { user, loading } = useAuth();
-
+    const { t } = useTranslation();
+    const { lang } = useLanguage();
+    const isRTL = I18nManager.isRTL;
 
     const [isConfirmed, setIsConfirmed] = useState(false);
 
@@ -320,7 +322,7 @@ const TripPlan = () => {
         const failed = engineResult.favoritePlacementReport?.failed || [];
         if (failed.length) {
             Alert.alert(
-                "Some favorites couldn’t be added",
+                t("tripplan_favorites_failed_title"),
                 failed.map((f) => `• ${f.name}: ${f.reason}`).join("\n")
             );
             setFavoritesAlertShown(true);
@@ -662,21 +664,19 @@ const TripPlan = () => {
                 />
 
                 <View style={styles.cardBody}>
-                    <Text style={styles.place}>{item.name}</Text>
+                    <Text style={[styles.place, { textAlign: isRTL ? "right" : "left" }]}>{item.name}</Text>
 
-                    <View style={styles.details}>
+                    <View style={[styles.details, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
                         <Ionicons name="time-outline" size={14} color="#777" />
-                        <Text style={styles.duration}>{item.duration}</Text>
+                        <Text style={[styles.duration, isRTL ? { marginRight: 4 } : { marginLeft: 4 }]}>
+                            {item.duration}
+                        </Text>
                     </View>
                 </View>
 
                 {/* Pencil (edit) */}
                 <TouchableOpacity
-                    style={styles.edit}
-                    onPress={(e) => {
-                        e?.stopPropagation?.();
-                        openEditModal(index);
-                    }}
+                    style={[styles.edit, isRTL ? { left: 10 } : { right: 10 }]}
                 >
                     <Ionicons name="pencil" size={18} color="#4A6741" />
                 </TouchableOpacity>
@@ -704,7 +704,7 @@ const TripPlan = () => {
                         textAlign: "center",
                     }}
                 >
-                    Please wait, the trip plan is loading.
+                    {t("tripplan_loading")}
                 </Text>
             </View>
         );
@@ -720,12 +720,12 @@ const TripPlan = () => {
             const firebase_uid = user?.firebase_uid;
 
             if (!user_id || !firebase_uid) {
-                alert("You need to login first.");
+                alert(t("tripplan_login_first"));
                 return;
             }
 
             if (loading) {
-                alert("Loading your account... try again in a moment.");
+                alert(t("tripplan_account_loading"));
                 return;
             }
 
@@ -763,12 +763,12 @@ const TripPlan = () => {
             }
 
             Alert.alert(
-                "Reminder",
-                "Do you want a notification 1 day before your trip?",
+                t("tripplan_reminder_title"),
+                t("tripplan_reminder_question"),
                 [
-                    { text: "No thanks", style: "cancel" },
+                    { text: t("no_thanks"), style: "cancel" },
                     {
-                        text: "Yes",
+                        text: t("yes"),
                         onPress: async () => {
                             const tripId = data?.id || data?.saved_trip_plan_id || "trip";
                             const tripStart = computeTripStartDateTime(tripRequest);
@@ -781,18 +781,17 @@ const TripPlan = () => {
 
                             if (!notifId) {
                                 Alert.alert(
-                                    "Couldn’t schedule reminder",
-                                    "Notifications are disabled or the reminder time is already in the past."
+                                    t("tripplan_reminder_failed_title")
                                 );
                             } else {
-                                Alert.alert("Done ✅", "Reminder scheduled for 1 day before your trip.");
+                                Alert.alert(t("done"), t("tripplan_reminder_scheduled"));
                             }
                         },
                     },
                 ]
             );
 
-            alert("Plan confirmed successfully!");
+            alert(t("tripplan_confirmed_success"));
             if (goHomeAfter) goHome();
             return true;
         } catch (e) {
@@ -814,12 +813,12 @@ const TripPlan = () => {
         }
 
         Alert.alert(
-            "Confirm trip?",
-            "You haven't confirmed this trip yet. Do you want to confirm it now?",
+            t("tripplan_confirm_leave_title"),
+            t("tripplan_confirm_leave_body"),
             [
-                { text: "No", style: "cancel", onPress: goHome },
+                { text: t("no"), style: "cancel", onPress: goHome },
                 {
-                    text: "Yes",
+                    text: t("yes"),
                     onPress: async () => {
                         await onConfirmPlan({ goHomeAfter: true });
                     },
@@ -832,21 +831,21 @@ const TripPlan = () => {
         <ThemedViewSecond style={{ flex: 1 }}>
             <ThemedHeaderSecond
                 showProfile={true}
-                profileName="Trip Plan"
+                profileName={t("tripplan_title")}
                 onBack={handleHeaderBack}
             />
 
             <ThemedContent scrollable={false}>
                 <View style={styles.container}>
                     {/* ===== Days Header ===== */}
-                    <View style={styles.daysRow}>
+                    <View style={[styles.daysRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
                         {days.map((day, i) => (
                             <TouchableOpacity
                                 key={day}
                                 onPress={() => setActiveDayIndex(i)}
                                 style={[styles.dayBox, i === activeDayIndex && styles.dayActive]}
                             >
-                                <Text style={styles.dayLabel}>Day {i + 1}</Text>
+                                <Text style={styles.dayLabel}>{t("tripplan_day", { count: i + 1 })}</Text>
                                 <Text style={styles.dayDate}>{day}</Text>
                             </TouchableOpacity>
                         ))}
@@ -889,8 +888,8 @@ const TripPlan = () => {
 
                     {/* ===== Column headers ===== */}
                     <View style={styles.headers}>
-                        <Text style={styles.headerText}>Time</Text>
-                        <Text style={styles.headerText}>Locations</Text>
+                        <Text style={[styles.headerText, { textAlign: isRTL ? "right" : "left" }]}>{t("tripplan_time")}</Text>
+                        <Text style={[styles.headerText, { textAlign: isRTL ? "left" : "right" }]}>{t("tripplan_locations")}</Text>
                     </View>
 
                     {/* ===== Schedule ===== */}
@@ -922,7 +921,7 @@ const TripPlan = () => {
                         }}
                     >
                         <Text style={{ textAlign: "center", fontWeight: "700", color: "#333" }}>
-                            Edit Form
+                            {t("tripplan_edit_form")}
                         </Text>
                     </TouchableOpacity>
 
@@ -938,7 +937,7 @@ const TripPlan = () => {
                         }}
                     >
                         <Text style={{ color: "#fff", textAlign: "center", fontWeight: "700" }}>
-                            {savingPlan ? "Confirming..." : "Confirm this plan"}
+                            {savingPlan ? t("tripplan_confirming") : t("tripplan_confirm")}
                         </Text>
                     </TouchableOpacity>
                 </View>
@@ -955,7 +954,7 @@ const TripPlan = () => {
                     <View style={styles.modalBackdrop}>
                         <View style={styles.modalSheet}>
                             <View style={styles.modalHeader}>
-                                <Text style={styles.modalTitle}>Choose a replacement</Text>
+                                <Text style={styles.modalTitle}>t("tripplan_choose_replacement")</Text>
                                 <TouchableOpacity onPress={() => setEditModalVisible(false)}>
                                     <Ionicons name="close" size={22} color="#333" />
                                 </TouchableOpacity>
@@ -966,7 +965,7 @@ const TripPlan = () => {
                                 <TextInput
                                     value={editSearch}
                                     onChangeText={setEditSearch}
-                                    placeholder="Search places..."
+                                    placeholder={t("tripplan_search_places")}
                                     placeholderTextColor="#999"
                                     style={styles.modalSearchInput}
                                 />
@@ -978,7 +977,7 @@ const TripPlan = () => {
                                 showsVerticalScrollIndicator={false}
                                 ListEmptyComponent={
                                     <Text style={{ color: "#777", padding: 14 }}>
-                                        No similar places found (category/cost/hours filters may be strict).
+                                        t("tripplan_no_similar_places")
                                     </Text>
                                 }
                                 renderItem={({ item }) => {
@@ -1001,12 +1000,12 @@ const TripPlan = () => {
                                             <View style={{ flex: 1 }}>
                                                 <Text style={styles.modalItemTitle}>{item.name}</Text>
                                                 <Text style={styles.modalItemSub}>
-                                                    {item.categoryName || item.categorySlug || "Place"} • Cost:{" "}
+                                                    {item.categoryName || item.categorySlug || t("tripplan_place")} • t("tripplan_cost"){" "}
                                                     {Number(item.maxCost || 0)} • ⭐{" "}
                                                     {item.rating ? Number(item.rating).toFixed(1) : "—"}
                                                 </Text>
                                             </View>
-                                            <Ionicons name="chevron-forward" size={18} color="#666" />
+                                            <Ionicons name={isRTL ? "chevron-back" : "chevron-forward"} size={18} color="#666" />
                                         </TouchableOpacity>
                                     );
                                 }}
@@ -1139,12 +1138,10 @@ const styles = StyleSheet.create({
     duration: {
         fontSize: 12,
         color: "#777",
-        marginLeft: 4,
     },
     edit: {
         position: "absolute",
         top: 10,
-        right: 10,
         backgroundColor: "#fff",
         padding: 6,
         borderRadius: 10,
