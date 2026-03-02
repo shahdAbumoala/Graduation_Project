@@ -3,9 +3,13 @@ import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import MapView, { Marker, Polyline } from "react-native-maps";
 import polyline from "@mapbox/polyline";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useTranslation } from "react-i18next";
+import { I18nManager } from "react-native";
 
 export default function TripMap() {
     const router = useRouter();
+    const { t } = useTranslation();
+    const isRTL = I18nManager.isRTL;
     const mapRef = useRef(null);
 
     const { day, placesJson, polylineStr, distance, duration } = useLocalSearchParams();
@@ -67,27 +71,22 @@ export default function TripMap() {
             {/* Top bar */}
             <View style={styles.topBar}>
                 <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-                    <Text style={{ fontSize: 18 }}>←</Text>
+                    <Text style={{ fontSize: 18 }}>{isRTL ? "→" : "←"}</Text>
                 </TouchableOpacity>
 
                 <View style={{ flex: 1 }}>
-                    <Text style={styles.title}>🗺️ Route for {day}</Text>
-                    <Text style={styles.sub}>
-                        {places.length} places
-                        {km && min ? ` • 🚗 ${min} min • ${km} km` : ""}
+                    <Text style={[styles.title, { textAlign: isRTL ? "right" : "left" }]}>
+                        🗺️ {t("tripmap_route_for", { day })}
+                    </Text>
+
+                    <Text style={[styles.sub, { textAlign: isRTL ? "right" : "left" }]}>
+                        {t("tripmap_places_count", { count: places.length })}
+                        {km && min ? ` • 🚗 ${t("tripmap_minutes", { count: min })} • ${t("tripmap_km", { count: km })}` : ""}
                     </Text>
                 </View>
             </View>
 
             <MapView ref={mapRef} style={{ flex: 1 }} initialRegion={initialRegion}>
-                {/* Markers */}
-                {/* {places.map((p, idx) => (
-                    <Marker
-                        key={p.id || String(idx)}
-                        coordinate={{ latitude: p.lat, longitude: p.lng }}
-                        title={`${idx + 1}. ${p.name}`}
-                    />
-                ))} */}
 
                 {/* Markers */}
                 {places.map((p, idx) => {
