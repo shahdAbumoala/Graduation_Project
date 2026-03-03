@@ -4,10 +4,14 @@ import { useAuth } from "../../context/authContext";
 
 /*
   Fetch published trip plans
-  - If user logged in → include user_id to fetch user_rating
-  - If guest → user_rating will be null
-  - Returns ONLY first location image (photo_url / photo_reference / source)
+  - If user logged in → include user_id
+  - Returns plans with:
+      basic info
+      rating
+      user_rating
+      days with locations & times
 */
+
 export function usePublishedTripPlans() {
   const { user } = useAuth();
 
@@ -20,7 +24,6 @@ export function usePublishedTripPlans() {
       setLoading(true);
       setError(null);
 
-      // Attach user_id ONLY if logged in
       const query = user?.userId
         ? `?user_id=${user.userId}`
         : "";
@@ -35,23 +38,14 @@ export function usePublishedTripPlans() {
 
       const json = await res.json();
 
-      /*
-        Expected shape per item:
-        {
-          plan_id,
-          title,
-          city_id,
-          trip_type_slug,
-          rating,
-          total_ratings,
-          user_rating,        // null if guest
-          photo_url,
-          photo_reference,
-          source
-        }
-      */
+      // Ensure days is always array
+      const normalized = json.map(plan => ({
+        ...plan,
+        days: plan.days || []
+      }));
 
-      setData(json);
+      setData(normalized);
+
     } catch (err) {
       console.error("usePublishedTripPlans error:", err.message);
       setError(err.message);
@@ -65,9 +59,9 @@ export function usePublishedTripPlans() {
   }, [fetchPublishedTripPlans]);
 
   return {
-    data,        // published trip plans
-    loading,     // boolean
-    error,       // string | null
+    data,
+    loading,
+    error,
     refetch: fetchPublishedTripPlans,
   };
 }
