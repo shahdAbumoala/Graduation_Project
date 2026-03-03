@@ -36,6 +36,8 @@ const TripPlan = () => {
     const { t } = useTranslation();
     const { lang } = useLanguage();
     const isRTL = I18nManager.isRTL;
+    const { i18n } = useTranslation();
+    const isArabic = String(i18n.language || "").toLowerCase().startsWith("ar");
 
     const [isConfirmed, setIsConfirmed] = useState(false);
 
@@ -361,6 +363,7 @@ const TripPlan = () => {
                     planCopy[day].distance = result.distance;
                     planCopy[day].duration = result.duration;
                     planCopy[day].legDurationsMin = result.legDurationsMin || [];
+                    planCopy[day].legDistancesMeters = result.legDistancesMeters || [];
                 }
 
                 if (isMounted) {
@@ -413,6 +416,19 @@ const TripPlan = () => {
 
     const DEFAULT_IMG = Image.resolveAssetSource(require("../assets/img/ramallah.jpg")).uri;
 
+    const formatLegDistance = (meters) => {
+        const m = Number(meters || 0);
+        if (!m || m <= 0) return "—";
+
+        if (m >= 1000) {
+            const val = (m / 1000).toFixed(1);
+            return isArabic ? `${val} كم` : `${val} km`;
+        }
+
+        const val = Math.round(m);
+        return isArabic ? `${val} م` : `${val} m`;
+    };
+
     const dayLocations = useMemo(() => {
         if (!finalPlan || !activeDay) return [];
 
@@ -431,7 +447,9 @@ const TripPlan = () => {
 
         const travelBuffer = 15;
 
-        return places.map((loc) => {
+        const legDistances = finalPlan?.[activeDay]?.legDistancesMeters || [];
+
+        return places.map((loc, idx) => {
             const estMin = Number(loc.estimatedTime) || 60;
             const startStr = minutesToHHMM(cursor);
 
@@ -451,6 +469,9 @@ const TripPlan = () => {
                         )}&maxWidth=800`
                         : DEFAULT_IMG;
 
+            const meters = Number(legDistances[idx] || 0);
+            const distanceText = formatLegDistance(legDistances[idx]);
+
             return {
                 id: loc.id,
                 time: startStr,
@@ -458,7 +479,7 @@ const TripPlan = () => {
                 duration: `${startStr} – ${finishStr}`,
                 imageUrl,
                 transport: "car",
-                distance: "—",
+                distance: distanceText,
                 exceedsTimeWindow: exceeds,
             };
         });
@@ -601,9 +622,11 @@ const TripPlan = () => {
                 newPlan[dayKey].distance = result.distance;
                 newPlan[dayKey].duration = result.duration;
                 newPlan[dayKey].legDurationsMin = result.legDurationsMin || [];
+                newPlan[dayKey].legDistancesMeters = result.legDistancesMeters || [];
             } else {
                 newPlan[dayKey].polyline = "";
                 newPlan[dayKey].legDurationsMin = [];
+                newPlan[dayKey].legDistancesMeters = [];
             }
 
             setFinalPlan(newPlan);

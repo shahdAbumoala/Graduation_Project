@@ -484,7 +484,6 @@ export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized,
     return { plan, favoritePlacementReport };
 }
 
-
 export function runTripEngine(tripRequest, allLocations, dayPattern = []) {
     const safeLocations = Array.isArray(allLocations) ? allLocations : [];
     const filtered = filterLocations(tripRequest, safeLocations);
@@ -498,15 +497,4 @@ export function runTripEngine(tripRequest, allLocations, dayPattern = []) {
         dailyPlan: built.plan,
         favoritePlacementReport: built.favoritePlacementReport,
     };
-
 }
-
-
-
-// const dailyPlan = buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized, scored);
-
-// return {
-//     allCandidates: filtered,
-//     scoredCandidates: scored,
-//     dailyPlan,
-// };
