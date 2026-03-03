@@ -61,16 +61,16 @@ export async function optimizeDayRoute(places, apiKey) {
 
     const safePlaces = sanitizePlaces(places);
 
-    // (اختياري) Logs
-    console.log("START PLACE:", JSON.stringify(start, null, 2));
     console.log("PLACES FULL:", JSON.stringify(places, null, 2));
+
+    const start = safePlaces[0];
+    const candidates = safePlaces.slice(1);
+    console.log("START PLACE:", JSON.stringify(start, null, 2));
 
     if (safePlaces.length < 2) {
         return { orderedPlaces: safePlaces, polyline: null, distance: 0, duration: 0, modeUsed: null };
     }
 
-    const start = safePlaces[0];
-    const candidates = safePlaces.slice(1);
 
     let best = null;
 
@@ -180,10 +180,11 @@ export async function optimizeDayRoute(places, apiKey) {
 
             let finalDistance = totalDistance;
             let finalDuration = totalDuration;
+            let estLegDistancesMeters = null;
 
             if (isFallbackWalking) {
                 const est = estimateDrivingFromStraightLine(orderedPlaces);
-                const estLegDistancesMeters = estimateLegDistancesFromStraightLine(orderedPlaces);
+                estLegDistancesMeters = estimateLegDistancesFromStraightLine(orderedPlaces);
                 finalDistance = est.distanceMeters;
                 finalDuration = est.durationSeconds;
             }
@@ -195,7 +196,9 @@ export async function optimizeDayRoute(places, apiKey) {
                 (l) => Math.round(Number(l?.duration?.value || 0) / 60)
             );
 
-            const finalLegDistances = isFallbackWalking ? estLegDistancesMeters : legDistancesMeters;
+            const finalLegDistances = isFallbackWalking && Array.isArray(estLegDistancesMeters)
+                ? estLegDistancesMeters
+                : legDistancesMeters;
 
             best = {
                 score,
@@ -224,8 +227,14 @@ export async function optimizeDayRoute(places, apiKey) {
         console.log("Directions failures:", failures);
         console.log("⚠️ Fallback to estimated route (no polyline):", summary);
 
-        // ✅ fallback: keep current order + estimate
+        // fallback: keep current order + estimate
         const est = estimateDrivingFromStraightLine(safePlaces);
+        const legDistancesMeters = estimateLegDistancesFromStraightLine(safePlaces);
+        const legDurationsMin = legDistancesMeters.map(m => {
+            const SPEED_KMH = 30;
+            const hours = (m / 1000) / SPEED_KMH;
+            return Math.max(1, Math.round(hours * 60));
+        });
         return {
             orderedPlaces: safePlaces,
             polyline: null,
@@ -233,6 +242,8 @@ export async function optimizeDayRoute(places, apiKey) {
             duration: est.durationSeconds,
             modeUsed: "estimated",
             durationIsEstimated: true,
+            legDistancesMeters,
+            legDurationsMin,
         };
     }
 

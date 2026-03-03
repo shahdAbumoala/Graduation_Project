@@ -44,13 +44,144 @@ export function filterLocations(tripRequest, allLocations) {
         const suitableDays = getLocationSuitableDays(tripRequest, loc);
         if (suitableDays.length === 0) return acc; //If no suitable days are available, the location will be removed.
 
-        // 6) التكلفة
         if (tripRequest.budgetMax && loc.maxCost > tripRequest.budgetMax) return acc;
 
         acc.push({ ...loc, suitableDays });
 
         return acc;
     }, []);
+}
+
+function buildPreferredDiagnostics(tripRequest, allLocations, filteredLocations, favoritePlacementReport) {
+    const preferred = Array.isArray(tripRequest?.preferredPlaces) ? tripRequest.preferredPlaces : [];
+    const preferredIds = preferred.map(p => p?.placeId).filter(Boolean);
+
+    // map googlePlaceId -> { name } from the request (if any)
+    const reqNameById = new Map(preferred.map(p => [p?.placeId, p?.name]).filter(([id]) => !!id));
+
+    const byGoogleIdAll = new Map(
+        (Array.isArray(allLocations) ? allLocations : [])
+            .filter(l => l?.googlePlaceId)
+            .map(l => [l.googlePlaceId, l])
+    );
+
+    const byGoogleIdFiltered = new Map(
+        (Array.isArray(filteredLocations) ? filteredLocations : [])
+            .filter(l => l?.googlePlaceId)
+            .map(l => [l.googlePlaceId, l])
+    );
+
+    // what engine already tried to place (PASS 0)
+    const placedSet = new Set((favoritePlacementReport?.placed || []).map(x => x.placeId).filter(Boolean));
+
+    // normalize existing failures from placement stage
+    const placementFailedMap = new Map(
+        (favoritePlacementReport?.failed || []).map(f => [f.placeId, f]).filter(([id]) => !!id)
+    );
+
+    const failed = [];
+
+    for (const placeId of preferredIds) {
+        // if already placed -> no message
+        if (placedSet.has(placeId)) continue;
+
+        // if engine tried but failed at placement stage -> keep that reason
+        const pf = placementFailedMap.get(placeId);
+        if (pf) {
+            // convert text reasons to codes (best-effort)
+            let code = "NO_SUITABLE_DAY_TIME";
+            if (String(pf.reason || "").toLowerCase().includes("estimatedtime")) code = "MISSING_ESTIMATED_TIME";
+            failed.push({
+                placeId,
+                name: pf.name || reqNameById.get(placeId) || "",
+                code,
+                meta: {},
+            });
+            continue;
+        }
+
+        // Not even reached placement stage -> diagnose why
+        const loc = byGoogleIdAll.get(placeId);
+
+        if (!loc) {
+            failed.push({
+                placeId,
+                name: reqNameById.get(placeId) || "",
+                code: "NOT_FOUND",
+                meta: {},
+            });
+            continue;
+        }
+
+        // same city?
+        if (loc.cityId !== tripRequest.destinationId) {
+            failed.push({
+                placeId,
+                name: loc.name || reqNameById.get(placeId) || "",
+                code: "WRONG_CITY",
+                meta: { cityId: loc.cityId, destId: tripRequest.destinationId },
+            });
+            continue;
+        }
+
+        // tripType tag?
+        if (tripRequest.tripType && Array.isArray(loc.tripTypes) && loc.tripTypes.length) {
+            if (!loc.tripTypes.includes(tripRequest.tripType)) {
+                failed.push({
+                    placeId,
+                    name: loc.name || reqNameById.get(placeId) || "",
+                    code: "WRONG_TRIPTYPE",
+                    meta: { tripType: tripRequest.tripType },
+                });
+                continue;
+            }
+        }
+
+        // open days?
+        if (!locationOpenOnTripDays(tripRequest, loc)) {
+            failed.push({
+                placeId,
+                name: loc.name || reqNameById.get(placeId) || "",
+                code: "CLOSED_ON_TRIP_DAYS",
+                meta: {},
+            });
+            continue;
+        }
+
+        // suitable days by time windows?
+        const suitableDays = getLocationSuitableDays(tripRequest, loc);
+        if (!suitableDays.length) {
+            failed.push({
+                placeId,
+                name: loc.name || reqNameById.get(placeId) || "",
+                code: "NO_SUITABLE_TIME",
+                meta: {},
+            });
+            continue;
+        }
+
+        // budget?
+        if (tripRequest.budgetMax && loc.maxCost > tripRequest.budgetMax) {
+            failed.push({
+                placeId,
+                name: loc.name || reqNameById.get(placeId) || "",
+                code: "OVER_BUDGET",
+                meta: { maxCost: loc.maxCost, budgetMax: tripRequest.budgetMax },
+            });
+            continue;
+        }
+
+        // if it passed all filters but still not placed, it's probably due to remaining time constraints
+        // (engine didn't place it because day time got filled)
+        failed.push({
+            placeId,
+            name: loc.name || reqNameById.get(placeId) || "",
+            code: "NO_REMAINING_TIME",
+            meta: {},
+        });
+    }
+
+    return { failed };
 }
 
 //This function returns the days between startDate and endDate in a tripRequest
@@ -491,10 +622,18 @@ export function runTripEngine(tripRequest, allLocations, dayPattern = []) {
     const categorized = applyTripTypeRules(dayPattern, scored);
     const built = buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized, scored);
 
+    const preferredDiagnostics = buildPreferredDiagnostics(
+        tripRequest,
+        safeLocations,
+        filtered,
+        built.favoritePlacementReport
+    );
+
     return {
         allCandidates: filtered,
         scoredCandidates: scored,
         dailyPlan: built.plan,
         favoritePlacementReport: built.favoritePlacementReport,
+        preferredDiagnostics,
     };
 }

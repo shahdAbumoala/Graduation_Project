@@ -281,5 +281,14 @@
     "day_wed": "الأربعاء",
     "day_thu": "الخميس",
     "day_fri": "الجمعة",
-    "day_sat": "السبت"
+    "day_sat": "السبت",
+    "tripplan_fav_reason_not_found": "هذا المكان غير متوفر في قاعدة البيانات لهذه الرحلة.",
+    "tripplan_fav_reason_wrong_city": "هذا المكان يتبع مدينة مختلفة عن وجهتك.",
+    "tripplan_fav_reason_wrong_triptype": "هذا المكان لا يناسب نوع الرحلة المختار.",
+    "tripplan_fav_reason_closed_days": "هذا المكان مغلق في أيام رحلتك.",
+    "tripplan_fav_reason_no_suitable_time": "لا يناسب نافذة الوقت التي اخترتها.",
+    "tripplan_fav_reason_over_budget": "تكلفته أعلى من ميزانيتك.",
+    "tripplan_fav_reason_missing_estimated": "لا توجد معلومات مدة الزيارة (الوقت المتوقع).",
+    "tripplan_fav_reason_no_remaining_time": "لا يوجد وقت كافي في الجدول لإضافته.",
+    "tripplan_fav_reason_generic": "تعذر إضافته إلى الخطة."
 }

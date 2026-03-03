@@ -80,6 +80,11 @@ const TripPlan = () => {
         return `tripplan_edit_${d}_${t}_${s}`;
     }, [tripRequest]);
 
+    const ALERT_SHOWN_KEY = useMemo(() => {
+        if (!EDIT_KEY) return null;
+        return `${EDIT_KEY}_preferred_alert_shown`;
+    }, [EDIT_KEY]);
+
     const [restoredFromStorage, setRestoredFromStorage] = useState(false);
 
     const navigation = useNavigation();
@@ -317,19 +322,63 @@ const TripPlan = () => {
         return runTripEngine(tripRequest, normalizedLocations, dayPatternIds);
     }, [tripRequest, normalizedLocations, loadingLocations, loadingRules, loadingCategories, dayPatternIds]);
 
+    const favoriteReasonText = (f) => {
+        const name = f?.name || t("tripplan_place");
+        const code = f?.code;
+
+        switch (code) {
+            case "NOT_FOUND":
+                return `• ${name}: ${t("tripplan_fav_reason_not_found")}`;
+            case "WRONG_CITY":
+                return `• ${name}: ${t("tripplan_fav_reason_wrong_city")}`;
+            case "WRONG_TRIPTYPE":
+                return `• ${name}: ${t("tripplan_fav_reason_wrong_triptype")}`;
+            case "CLOSED_ON_TRIP_DAYS":
+                return `• ${name}: ${t("tripplan_fav_reason_closed_days")}`;
+            case "NO_SUITABLE_TIME":
+                return `• ${name}: ${t("tripplan_fav_reason_no_suitable_time")}`;
+            case "OVER_BUDGET":
+                return `• ${name}: ${t("tripplan_fav_reason_over_budget")}`;
+            case "MISSING_ESTIMATED_TIME":
+                return `• ${name}: ${t("tripplan_fav_reason_missing_estimated")}`;
+            case "NO_REMAINING_TIME":
+                return `• ${name}: ${t("tripplan_fav_reason_no_remaining_time")}`;
+            default:
+                return `• ${name}: ${t("tripplan_fav_reason_generic")}`;
+        }
+    };
+
+    useEffect(() => {
+        if (!ALERT_SHOWN_KEY) return;
+
+        (async () => {
+            try {
+                const v = await AsyncStorage.getItem(ALERT_SHOWN_KEY);
+                if (v === "1") {
+                    setFavoritesAlertShown(true); // already shown before
+                }
+            } catch (e) {
+                // ignore
+            }
+        })();
+    }, [ALERT_SHOWN_KEY]);
+
     // Favorite warnings
     useEffect(() => {
         if (!engineResult || favoritesAlertShown) return;
+        if (!ALERT_SHOWN_KEY) return;
 
-        const failed = engineResult.favoritePlacementReport?.failed || [];
+        //const failed = engineResult.favoritePlacementReport?.failed || [];
+        const failed = engineResult.preferredDiagnostics?.failed || [];
         if (failed.length) {
             Alert.alert(
                 t("tripplan_favorites_failed_title"),
-                failed.map((f) => `• ${f.name}: ${f.reason}`).join("\n")
+                failed.map(favoriteReasonText).join("\n")
             );
             setFavoritesAlertShown(true);
         }
-    }, [engineResult, favoritesAlertShown]);
+        AsyncStorage.setItem(ALERT_SHOWN_KEY, "1").catch(() => { });
+    }, [engineResult, favoritesAlertShown, ALERT_SHOWN_KEY]);
 
     // Build routes initially ONLY if we did not restore an edited plan
     useEffect(() => {
@@ -780,9 +829,9 @@ const TripPlan = () => {
 
             setIsConfirmed(true);
 
-            // ✅ After confirming, clear local edits
-            if (EDIT_KEY) {
-                await AsyncStorage.removeItem(EDIT_KEY);
+            if (EDIT_KEY) await AsyncStorage.removeItem(EDIT_KEY);
+            if (ALERT_SHOWN_KEY) {
+                await AsyncStorage.removeItem(ALERT_SHOWN_KEY);
             }
 
             Alert.alert(
