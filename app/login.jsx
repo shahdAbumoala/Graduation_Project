@@ -26,8 +26,12 @@ import { ButtonStyles } from "../constants/ButtonStyles";
 import { useLanguage } from "../i18n/LanguageProvider";
 import { useTranslation } from "react-i18next";
 import { Link } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 
 export default function Login() {
+  const router = useRouter();
+  const { returnTo, pendingKey } = useLocalSearchParams();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -35,7 +39,6 @@ export default function Login() {
   const theme = Colors[colorScheme] ?? Colors.light;
   const googleButtonBorder = theme.googleButton;
 
-  // language
   const { lang, setAppLanguage } = useLanguage();
   const { t } = useTranslation();
 
@@ -48,6 +51,8 @@ export default function Login() {
 
     try {
       await signInWithEmailAndPassword(auth, email, password);
+      //goBackAfterLogin();
+
     } catch (error) {
       if (error.code === "auth/invalid-email") {
         Alert.alert("Error", "Invalid email address");
@@ -59,6 +64,7 @@ export default function Login() {
       Alert.alert("Error", "Something went wrong, try again later");
     }
   };
+
 
   /* Google Login */
   const [request, response, promptAsync] =

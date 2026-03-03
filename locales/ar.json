@@ -290,5 +290,9 @@
     "tripplan_fav_reason_over_budget": "تكلفته أعلى من ميزانيتك.",
     "tripplan_fav_reason_missing_estimated": "لا توجد معلومات مدة الزيارة (الوقت المتوقع).",
     "tripplan_fav_reason_no_remaining_time": "لا يوجد وقت كافي في الجدول لإضافته.",
-    "tripplan_fav_reason_generic": "تعذر إضافته إلى الخطة."
+    "tripplan_fav_reason_generic": "تعذر إضافته إلى الخطة.",
+    "tripplan_login_first_title": "تسجيل الدخول مطلوب",
+    "tripplan_login_first_body": "لازم تسجل دخول أول عشان تأكد الخطة.",
+    "login_now": "سجّل الآن",
+    "tripplan_pending_save_failed": "ما قدرنا نحفظ خطتك مؤقتًا. جرّب مرة ثانية."
 }

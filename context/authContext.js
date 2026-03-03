@@ -4,6 +4,7 @@ import { auth } from "../firebaseConfig";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { useRouter } from "expo-router";
 import { useLogin } from "../hooks/authentication/useLogin";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const AuthContext = createContext(null);
 
@@ -60,6 +61,27 @@ export function AuthProvider({ children }) {
 
         setUser(restoredUser);
         setLoading(false);
+
+        const POST_LOGIN_REDIRECT_KEY = "post_login_redirect";
+
+        try {
+          const redirect = await AsyncStorage.getItem(POST_LOGIN_REDIRECT_KEY);
+
+          if (redirect) {
+            await AsyncStorage.removeItem(POST_LOGIN_REDIRECT_KEY);
+
+            const parsed = JSON.parse(redirect);
+            if (parsed?.pathname) {
+              router.replace({
+                pathname: parsed.pathname,
+                params: parsed.params || {},
+              });
+              return;
+            }
+          }
+        } catch (e) {
+          // ignore redirect errors and continue normal flow
+        }
 
         // Role-based redirect
         if (userData.role === "admin") {

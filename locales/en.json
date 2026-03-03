@@ -290,5 +290,9 @@
     "tripplan_fav_reason_over_budget": "It exceeds your budget.",
     "tripplan_fav_reason_missing_estimated": "Missing duration info (estimated time).",
     "tripplan_fav_reason_no_remaining_time": "Not enough time left in the schedule to include it.",
-    "tripplan_fav_reason_generic": "Could not be included in the plan."
+    "tripplan_fav_reason_generic": "Could not be included in the plan.",
+    "tripplan_login_first_title": "Login required",
+    "tripplan_login_first_body": "You need to login first to confirm this plan.",
+    "login_now": "Login now",
+    "tripplan_pending_save_failed": "Could not save your plan. Please try again."
 }

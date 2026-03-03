@@ -41,16 +41,23 @@ const TripPlan = () => {
 
     const [isConfirmed, setIsConfirmed] = useState(false);
 
-    const { plan, locationsJson } = useLocalSearchParams();
+    const { plan, locationsJson, pendingKey, returnTo } = useLocalSearchParams();
+    console.log("TripPlan params:", { hasPlan: !!plan, pendingKey, returnTo });
+
+    const [tripRequestState, setTripRequestState] = useState(null);
 
     const tripRequest = useMemo(() => {
-        try {
-            return plan ? JSON.parse(plan) : null;
-        } catch (e) {
-            console.error("❌ Failed to parse plan:", e);
-            return null;
+        if (plan) {
+            try {
+                return plan ? JSON.parse(plan) : null;
+            } catch (e) {
+                console.error("❌ Failed to parse plan:", e);
+                // return null;
+            }
         }
-    }, [plan]);
+        return tripRequestState;
+    }, [plan, tripRequestState]);
+
 
     const passedLocations = useMemo(() => {
         try {
@@ -85,20 +92,77 @@ const TripPlan = () => {
         return `${EDIT_KEY}_preferred_alert_shown`;
     }, [EDIT_KEY]);
 
+    const PENDING_PLAN_KEY = useMemo(() => {
+        if (!EDIT_KEY) return null;
+        return `${EDIT_KEY}_pending_login_plan`;
+    }, [EDIT_KEY]);
+
     const [restoredFromStorage, setRestoredFromStorage] = useState(false);
 
+    const POST_LOGIN_REDIRECT_KEY = "post_login_redirect";
+
     const navigation = useNavigation();
+    const goHome = () => router.replace("/(dashboard)/home");
 
     const safeGoBack = () => {
         if (navigation?.canGoBack?.()) {
             router.back();
         } else {
             // pick the screen you want as fallback
-            router.replace("/(dashboard)/home");
-            // OR: router.replace("/createPlan");
+            // router.replace({
+            //     pathname: returnTo || "/(dashboard)/home",
+            //     params: pendingKey ? { pendingKey } : {},
+            // });
+            router.replace(returnTo || "/(dashboard)/home");
         }
-
     };
+
+    useEffect(() => {
+        //if (!pendingKey) return;
+        const key = pendingKey ? String(pendingKey) : null;
+        if (!key) return;
+
+        (async () => {
+            try {
+                //const saved = await AsyncStorage.getItem(String(pendingKey));
+                const saved = await AsyncStorage.getItem(key);
+                if (!saved) return;
+
+                const parsed = JSON.parse(saved);
+
+                if (parsed?.tripRequest) {
+                    setTripRequestState(parsed.tripRequest);
+                }
+
+                if (parsed?.locationsJson) {
+                    try {
+                        const locs = JSON.parse(parsed.locationsJson);
+                        if (Array.isArray(locs) && locs.length) {
+                            setLocationsDirect(locs);
+                        }
+                    } catch { }
+                }
+
+                if (parsed?.finalPlan) {
+                    setFinalPlan(parsed.finalPlan);
+                    setLoadingRoutes(false);
+                    setRestoredFromStorage(true);
+
+                    if (EDIT_KEY) {
+                        await AsyncStorage.setItem(EDIT_KEY, JSON.stringify(parsed.finalPlan));
+                    }
+                }
+
+                await AsyncStorage.removeItem(key);
+            } catch (e) {
+                console.log("Failed to restore pending plan:", e?.message);
+            }
+            console.log("Pending restore key:", key);
+            const saved = await AsyncStorage.getItem(key);
+            console.log("Pending restore saved length:", saved?.length || 0);
+        })();
+
+    }, [pendingKey, EDIT_KEY, setLocationsDirect]);
 
     // Restore saved edited plan (if exists)
     useEffect(() => {
@@ -274,6 +338,10 @@ const TripPlan = () => {
 
     useEffect(() => {
         if (!tripRequest?.destinationId || !tripRequest?.tripType) return;
+
+        if (restoredFromStorage) return;
+
+        if (Array.isArray(locations) && locations.length) return;
 
         if (Array.isArray(passedLocations) && passedLocations.length) {
             setLocationsDirect(passedLocations);
@@ -756,7 +824,9 @@ const TripPlan = () => {
         </View>
     );
 
-    if (!tripRequest || loadingLocations || loadingRules || loadingCategories || loadingRoutes || !finalPlan) {
+    const mustWaitForEngine = !restoredFromStorage && (loadingLocations || loadingRules || loadingCategories || loadingRoutes);
+
+    if (!tripRequest || mustWaitForEngine || !finalPlan) {
         return (
             <View
                 style={{
@@ -782,7 +852,7 @@ const TripPlan = () => {
         );
     }
 
-    const goHome = () => router.replace("/home");
+    //const goHome = () => router.replace("/home");
 
     async function onConfirmPlan({ goHomeAfter = false } = {}) {
         try {
@@ -791,10 +861,63 @@ const TripPlan = () => {
             const user_id = user?.userId;
             const firebase_uid = user?.firebase_uid;
 
+            // alert(t("tripplan_login_first"));
+            // return;
             if (!user_id || !firebase_uid) {
-                alert(t("tripplan_login_first"));
+                Alert.alert(
+                    t("tripplan_login_first_title"),
+                    t("tripplan_login_first_body"),
+                    [
+                        { text: t("cancel"), style: "cancel" },
+                        {
+                            text: t("login_now"),
+                            onPress: async () => {
+                                try {
+                                    if (!PENDING_PLAN_KEY) {
+                                        Alert.alert(t("error"), t("tripplan_pending_save_failed"));
+                                        return;
+                                    }
+                                    // await AsyncStorage.setItem(
+                                    //     PENDING_PLAN_KEY,
+                                    //     JSON.stringify({
+                                    //         tripRequest,
+                                    //         finalPlan,
+                                    //         createdAt: Date.now(),
+                                    //     })
+                                    // );
+                                    await AsyncStorage.setItem(
+                                        PENDING_PLAN_KEY,
+                                        JSON.stringify({
+                                            tripRequest,
+                                            finalPlan,
+                                            locationsJson: JSON.stringify(normalizedLocations || []),
+                                            createdAt: Date.now(),
+                                        })
+                                    );
+
+                                    await AsyncStorage.setItem(
+                                        POST_LOGIN_REDIRECT_KEY,
+                                        JSON.stringify({
+                                            pathname: "/TripPlan",
+                                            params: { pendingKey: PENDING_PLAN_KEY || "" },
+                                        })
+                                    );
+
+                                    router.push({
+                                        pathname: "/login",
+                                        params: { pendingKey: PENDING_PLAN_KEY },
+                                    });
+                                } catch (e) {
+                                    console.log("Failed to save pending plan:", e?.message);
+                                    Alert.alert(t("error"), t("tripplan_pending_save_failed"));
+                                }
+                            },
+                        },
+                    ]
+                );
                 return;
             }
+
 
             if (loading) {
                 alert(t("tripplan_account_loading"));
@@ -875,7 +998,7 @@ const TripPlan = () => {
     }
 
     const handleHeaderBack = () => {
-        const goHome = () => router.replace("/home");
+        // const goHome = () => router.replace("/home");
 
         if (savingPlan) return;
 
