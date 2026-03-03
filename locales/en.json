@@ -282,6 +282,7 @@
     "day_thu": "Thursday",
     "day_fri": "Friday",
     "day_sat": "Saturday",
+<<<<<<< HEAD
     "weather_title": "🌤️ 10-Day Weather Forecast",
     "weather_city_placeholder": "Enter city name",
     "weather_get_forecast": "Get Forecast",
@@ -331,4 +332,15 @@
     "weather_select_city_from_list_title": "Select a city",
   "weather_select_city_from_list_body": "Please choose a Palestinian city from the list.",
   "weather_city_missing_coords": "City coordinates are missing for {{city}}. Please add latitude/longitude in the database."
+=======
+    "tripplan_fav_reason_not_found": "This place isn't available in our database for this trip.",
+    "tripplan_fav_reason_wrong_city": "This place belongs to a different city than your destination.",
+    "tripplan_fav_reason_wrong_triptype": "This place doesn't match the selected trip type.",
+    "tripplan_fav_reason_closed_days": "This place is closed on your trip days.",
+    "tripplan_fav_reason_no_suitable_time": "It doesn't fit within your selected time window.",
+    "tripplan_fav_reason_over_budget": "It exceeds your budget.",
+    "tripplan_fav_reason_missing_estimated": "Missing duration info (estimated time).",
+    "tripplan_fav_reason_no_remaining_time": "Not enough time left in the schedule to include it.",
+    "tripplan_fav_reason_generic": "Could not be included in the plan."
+>>>>>>> ea7f85b6f1cb91147d5f733d801330590fdd3863
 }

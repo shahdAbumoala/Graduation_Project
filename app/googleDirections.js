@@ -45,6 +45,15 @@ function sanitizePlaces(places) {
     return out;
 }
 
+function estimateLegDistancesFromStraightLine(orderedPlaces) {
+    const ROAD_FACTOR = 1.3;
+    const out = [];
+    for (let i = 0; i < orderedPlaces.length - 1; i++) {
+        out.push(Math.round(haversineMeters(orderedPlaces[i], orderedPlaces[i + 1]) * ROAD_FACTOR));
+    }
+    return out;
+}
+
 export async function optimizeDayRoute(places, apiKey) {
     if (!places || places.length < 2) {
         return { orderedPlaces: places, polyline: null, distance: 0, duration: 0, modeUsed: null };
@@ -52,16 +61,16 @@ export async function optimizeDayRoute(places, apiKey) {
 
     const safePlaces = sanitizePlaces(places);
 
-    // (اختياري) Logs
-    console.log("START PLACE:", JSON.stringify(start, null, 2));
     console.log("PLACES FULL:", JSON.stringify(places, null, 2));
+
+    const start = safePlaces[0];
+    const candidates = safePlaces.slice(1);
+    console.log("START PLACE:", JSON.stringify(start, null, 2));
 
     if (safePlaces.length < 2) {
         return { orderedPlaces: safePlaces, polyline: null, distance: 0, duration: 0, modeUsed: null };
     }
 
-    const start = safePlaces[0];
-    const candidates = safePlaces.slice(1);
 
     let best = null;
 
@@ -171,12 +180,25 @@ export async function optimizeDayRoute(places, apiKey) {
 
             let finalDistance = totalDistance;
             let finalDuration = totalDuration;
+            let estLegDistancesMeters = null;
 
             if (isFallbackWalking) {
                 const est = estimateDrivingFromStraightLine(orderedPlaces);
+                estLegDistancesMeters = estimateLegDistancesFromStraightLine(orderedPlaces);
                 finalDistance = est.distanceMeters;
                 finalDuration = est.durationSeconds;
             }
+
+            const legDistancesMeters = (route.legs || []).map(
+                (l) => Number(l?.distance?.value || 0)
+            );
+            const legDurationsMin = (route.legs || []).map(
+                (l) => Math.round(Number(l?.duration?.value || 0) / 60)
+            );
+
+            const finalLegDistances = isFallbackWalking && Array.isArray(estLegDistancesMeters)
+                ? estLegDistancesMeters
+                : legDistancesMeters;
 
             best = {
                 score,
@@ -185,10 +207,14 @@ export async function optimizeDayRoute(places, apiKey) {
                 distance: finalDistance,
                 duration: finalDuration,
                 modeUsed,
-                durationIsEstimated: isFallbackWalking, // مفيد للـ UI
+                durationIsEstimated: isFallbackWalking,
+                legDistancesMeters: finalLegDistances,
+                legDurationsMin,
             };
         }
     }
+
+
 
     if (!best) {
         const top = failures[0] || {};
@@ -201,8 +227,14 @@ export async function optimizeDayRoute(places, apiKey) {
         console.log("Directions failures:", failures);
         console.log("⚠️ Fallback to estimated route (no polyline):", summary);
 
-        // ✅ fallback: keep current order + estimate
+        // fallback: keep current order + estimate
         const est = estimateDrivingFromStraightLine(safePlaces);
+        const legDistancesMeters = estimateLegDistancesFromStraightLine(safePlaces);
+        const legDurationsMin = legDistancesMeters.map(m => {
+            const SPEED_KMH = 30;
+            const hours = (m / 1000) / SPEED_KMH;
+            return Math.max(1, Math.round(hours * 60));
+        });
         return {
             orderedPlaces: safePlaces,
             polyline: null,
@@ -210,6 +242,8 @@ export async function optimizeDayRoute(places, apiKey) {
             duration: est.durationSeconds,
             modeUsed: "estimated",
             durationIsEstimated: true,
+            legDistancesMeters,
+            legDurationsMin,
         };
     }
 

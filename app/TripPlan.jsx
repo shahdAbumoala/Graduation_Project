@@ -36,6 +36,8 @@ const TripPlan = () => {
     const { t } = useTranslation();
     const { lang } = useLanguage();
     const isRTL = I18nManager.isRTL;
+    const { i18n } = useTranslation();
+    const isArabic = String(i18n.language || "").toLowerCase().startsWith("ar");
 
     const [isConfirmed, setIsConfirmed] = useState(false);
 
@@ -77,6 +79,11 @@ const TripPlan = () => {
         const s = tripRequest?.tripStartTime ? String(tripRequest.tripStartTime).slice(0, 10) : "date";
         return `tripplan_edit_${d}_${t}_${s}`;
     }, [tripRequest]);
+
+    const ALERT_SHOWN_KEY = useMemo(() => {
+        if (!EDIT_KEY) return null;
+        return `${EDIT_KEY}_preferred_alert_shown`;
+    }, [EDIT_KEY]);
 
     const [restoredFromStorage, setRestoredFromStorage] = useState(false);
 
@@ -315,19 +322,63 @@ const TripPlan = () => {
         return runTripEngine(tripRequest, normalizedLocations, dayPatternIds);
     }, [tripRequest, normalizedLocations, loadingLocations, loadingRules, loadingCategories, dayPatternIds]);
 
+    const favoriteReasonText = (f) => {
+        const name = f?.name || t("tripplan_place");
+        const code = f?.code;
+
+        switch (code) {
+            case "NOT_FOUND":
+                return `• ${name}: ${t("tripplan_fav_reason_not_found")}`;
+            case "WRONG_CITY":
+                return `• ${name}: ${t("tripplan_fav_reason_wrong_city")}`;
+            case "WRONG_TRIPTYPE":
+                return `• ${name}: ${t("tripplan_fav_reason_wrong_triptype")}`;
+            case "CLOSED_ON_TRIP_DAYS":
+                return `• ${name}: ${t("tripplan_fav_reason_closed_days")}`;
+            case "NO_SUITABLE_TIME":
+                return `• ${name}: ${t("tripplan_fav_reason_no_suitable_time")}`;
+            case "OVER_BUDGET":
+                return `• ${name}: ${t("tripplan_fav_reason_over_budget")}`;
+            case "MISSING_ESTIMATED_TIME":
+                return `• ${name}: ${t("tripplan_fav_reason_missing_estimated")}`;
+            case "NO_REMAINING_TIME":
+                return `• ${name}: ${t("tripplan_fav_reason_no_remaining_time")}`;
+            default:
+                return `• ${name}: ${t("tripplan_fav_reason_generic")}`;
+        }
+    };
+
+    useEffect(() => {
+        if (!ALERT_SHOWN_KEY) return;
+
+        (async () => {
+            try {
+                const v = await AsyncStorage.getItem(ALERT_SHOWN_KEY);
+                if (v === "1") {
+                    setFavoritesAlertShown(true); // already shown before
+                }
+            } catch (e) {
+                // ignore
+            }
+        })();
+    }, [ALERT_SHOWN_KEY]);
+
     // Favorite warnings
     useEffect(() => {
         if (!engineResult || favoritesAlertShown) return;
+        if (!ALERT_SHOWN_KEY) return;
 
-        const failed = engineResult.favoritePlacementReport?.failed || [];
+        //const failed = engineResult.favoritePlacementReport?.failed || [];
+        const failed = engineResult.preferredDiagnostics?.failed || [];
         if (failed.length) {
             Alert.alert(
                 t("tripplan_favorites_failed_title"),
-                failed.map((f) => `• ${f.name}: ${f.reason}`).join("\n")
+                failed.map(favoriteReasonText).join("\n")
             );
             setFavoritesAlertShown(true);
         }
-    }, [engineResult, favoritesAlertShown]);
+        AsyncStorage.setItem(ALERT_SHOWN_KEY, "1").catch(() => { });
+    }, [engineResult, favoritesAlertShown, ALERT_SHOWN_KEY]);
 
     // Build routes initially ONLY if we did not restore an edited plan
     useEffect(() => {
@@ -361,6 +412,7 @@ const TripPlan = () => {
                     planCopy[day].distance = result.distance;
                     planCopy[day].duration = result.duration;
                     planCopy[day].legDurationsMin = result.legDurationsMin || [];
+                    planCopy[day].legDistancesMeters = result.legDistancesMeters || [];
                 }
 
                 if (isMounted) {
@@ -413,6 +465,19 @@ const TripPlan = () => {
 
     const DEFAULT_IMG = Image.resolveAssetSource(require("../assets/img/ramallah.jpg")).uri;
 
+    const formatLegDistance = (meters) => {
+        const m = Number(meters || 0);
+        if (!m || m <= 0) return "—";
+
+        if (m >= 1000) {
+            const val = (m / 1000).toFixed(1);
+            return isArabic ? `${val} كم` : `${val} km`;
+        }
+
+        const val = Math.round(m);
+        return isArabic ? `${val} م` : `${val} m`;
+    };
+
     const dayLocations = useMemo(() => {
         if (!finalPlan || !activeDay) return [];
 
@@ -431,7 +496,9 @@ const TripPlan = () => {
 
         const travelBuffer = 15;
 
-        return places.map((loc) => {
+        const legDistances = finalPlan?.[activeDay]?.legDistancesMeters || [];
+
+        return places.map((loc, idx) => {
             const estMin = Number(loc.estimatedTime) || 60;
             const startStr = minutesToHHMM(cursor);
 
@@ -451,6 +518,9 @@ const TripPlan = () => {
                         )}&maxWidth=800`
                         : DEFAULT_IMG;
 
+            const meters = Number(legDistances[idx] || 0);
+            const distanceText = formatLegDistance(legDistances[idx]);
+
             return {
                 id: loc.id,
                 time: startStr,
@@ -458,7 +528,7 @@ const TripPlan = () => {
                 duration: `${startStr} – ${finishStr}`,
                 imageUrl,
                 transport: "car",
-                distance: "—",
+                distance: distanceText,
                 exceedsTimeWindow: exceeds,
             };
         });
@@ -601,9 +671,11 @@ const TripPlan = () => {
                 newPlan[dayKey].distance = result.distance;
                 newPlan[dayKey].duration = result.duration;
                 newPlan[dayKey].legDurationsMin = result.legDurationsMin || [];
+                newPlan[dayKey].legDistancesMeters = result.legDistancesMeters || [];
             } else {
                 newPlan[dayKey].polyline = "";
                 newPlan[dayKey].legDurationsMin = [];
+                newPlan[dayKey].legDistancesMeters = [];
             }
 
             setFinalPlan(newPlan);
@@ -757,9 +829,9 @@ const TripPlan = () => {
 
             setIsConfirmed(true);
 
-            // ✅ After confirming, clear local edits
-            if (EDIT_KEY) {
-                await AsyncStorage.removeItem(EDIT_KEY);
+            if (EDIT_KEY) await AsyncStorage.removeItem(EDIT_KEY);
+            if (ALERT_SHOWN_KEY) {
+                await AsyncStorage.removeItem(ALERT_SHOWN_KEY);
             }
 
             Alert.alert(
