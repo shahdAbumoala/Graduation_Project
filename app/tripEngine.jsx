@@ -451,18 +451,186 @@ export function applyTripTypeRules(dayPattern, scoredLocations) {
 }
 
 //The function that converts a list of locations (scoredLocations) + rules (dayPattern) into a daily plan.
+// export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized, scoredLocations) {
+//     const days = getDateStringsBetween(tripRequest.startDate, tripRequest.endDate);
+//     const plan = {};
+//     const remainingHours = {};
+//     const usedPlaceIds = new Set(); //Set to prevent the same place from being used more than once a day.
+
+//     // init for each day
+//     for (const day of days) {
+//         plan[day] = { places: [], totalHours: 0 }; //totalHours: Total hours of the places that were placed
+//         remainingHours[day] = getTripHoursForDay(tripRequest, day);//Available hours of day
+//     }
+
+//     const avgPlace = estimateAvgPlaceHours(scoredLocations);
+//     const maxPlacesPerDay = {};
+//     for (const day of days) {
+//         const hours = remainingHours[day] || 0;
+//         maxPlacesPerDay[day] = hours > 0 ? Math.max(1, Math.floor(hours / avgPlace)) : 0;
+//     }
+
+
+//     // PASS 0: FAVORITES FIRST
+//     // Try to place user's preferred places first (but still respect time + suitableDays)
+//     const favoriteGoogleIds = new Set(
+//         (tripRequest.preferredPlaces || [])
+//             .map(p => p?.placeId)
+//             .filter(Boolean)
+//     );
+
+//     console.log("PREFERRED PLACES RAW:", tripRequest.preferredPlaces);
+//     console.log("FAVORITE GOOGLE IDS:", [...favoriteGoogleIds]);
+//     console.log("SAMPLE SCORED googlePlaceId:", scoredLocations.slice(0, 3).map(x => x.googlePlaceId));
+
+//     // favorites must be chosen from scoredLocations
+//     const favorites = (Array.isArray(scoredLocations) ? scoredLocations : [])
+//         .filter(loc => favoriteGoogleIds.has(loc.googlePlaceId))
+//         .sort((a, b) => (b.score || 0) - (a.score || 0));
+
+//     const favoritePlacementReport = { //find out if a favorite wasn't added and why.
+//         placed: [],   // { placeId, name, day }
+//         failed: [],   // { placeId, name, reason }
+//     };
+
+//     for (const fav of favorites) {
+//         if (!fav || usedPlaceIds.has(fav.id)) continue;
+//         const durHours = (Number(fav.estimatedTime) || 0) / 60;
+//         //If estimatedTime is not valid:
+//         if (durHours <= 0) {
+//             favoritePlacementReport.failed.push({
+//                 placeId: fav.googlePlaceId,
+//                 name: fav.name,
+//                 reason: "Missing/invalid estimatedTime",
+//             });
+//             continue;
+//         }
+//         let placed = false;
+
+//         // Try earliest suitable day that has enough remaining time
+//         for (const day of days) {
+//             if (!fav.suitableDays?.includes(day)) continue;
+//             const rem = remainingHours[day] || 0;
+//             if (rem <= 0) continue;
+//             if (durHours > rem) continue;
+
+//             plan[day].places.push(fav);
+//             plan[day].totalHours += durHours;
+//             remainingHours[day] -= durHours;
+//             usedPlaceIds.add(fav.id);
+//             favoritePlacementReport.placed.push({
+//                 placeId: fav.googlePlaceId,
+//                 name: fav.name,
+//                 day,
+//             });
+//             placed = true;
+//             break;
+//         }
+//         if (!placed) {
+//             favoritePlacementReport.failed.push({
+//                 placeId: fav.googlePlaceId,
+//                 name: fav.name,
+//                 reason: "No suitable day/time available (suitableDays/time remaining)",
+//             });
+//         }
+//     }
+
+//     const idx = {}; //idx for each category
+//     Object.keys(categorized || {}).forEach((cat) => (idx[cat] = 0)); //categorized is the buckets that applyTripTypeRules returned
+
+//     //This is a "choose next place" function from a set of categories.
+//     const pickNextFromCats = (day, cats) => {
+//         for (const cat of cats) {
+//             const bucket = categorized?.[cat] || [];
+//             let i = idx[cat] || 0;
+//             while (i < bucket.length) {
+//                 const p = bucket[i];
+//                 i++;
+//                 if (!p) continue;
+//                 if (usedPlaceIds.has(p.id)) continue;
+//                 if (!p.suitableDays?.includes(day)) continue;
+//                 const durHours = (Number(p.estimatedTime) || 0) / 60;
+//                 if (durHours <= 0) continue;
+//                 if (durHours > (remainingHours[day] || 0)) continue;
+//                 idx[cat] = i;
+//                 return p;
+//             }
+//             idx[cat] = i;
+//         }
+//         return null;
+//     };
+
+//     // PASS 1 — Applying rules to each day
+//     for (const day of days) {
+//         if (!remainingHours[day] || remainingHours[day] <= 0) continue;
+//         for (const rule of (Array.isArray(dayPattern) ? dayPattern : [])) {
+//             const need = Math.max(0, Number(rule?.count) || 0);
+//             const cats = Array.isArray(rule?.categories) ? rule.categories : [];
+//             for (let k = 0; k < need; k++) {
+//                 if ((maxPlacesPerDay[day] || 0) && plan[day].places.length >= maxPlacesPerDay[day]) break;
+
+//                 const picked = pickNextFromCats(day, cats);
+//                 if (!picked) break;
+
+//                 const durHours = (Number(picked.estimatedTime) || 0) / 60;
+//                 plan[day].places.push(picked);
+//                 plan[day].totalHours += durHours;
+//                 remainingHours[day] -= durHours;
+//                 usedPlaceIds.add(picked.id);
+//             }
+//         }
+//     }
+
+//     // PASS 2: FALLBACK (After we finish the rules for all days)
+//     // Distribute the remaining locations across the days with time (without duplication)
+//     // Round-robin distribution so that no day fills up before the others
+//     const leftovers = (Array.isArray(scoredLocations) ? scoredLocations : [])
+//         .filter((p) => p && !usedPlaceIds.has(p.id))
+//         .sort((a, b) => (b.score || 0) - (a.score || 0));
+
+//     let dayPtr = 0;
+//     for (const loc of leftovers) {
+//         const durHours = (Number(loc.estimatedTime) || 0) / 60;
+//         if (durHours <= 0) continue;
+//         let placed = false;
+//         for (let tries = 0; tries < days.length; tries++) {
+//             const day = days[(dayPtr + tries) % days.length];
+//             if (usedPlaceIds.has(loc.id)) continue;
+//             if (!loc.suitableDays?.includes(day)) continue;
+//             const cap = maxPlacesPerDay[day] || 0;
+//             if (cap && plan[day].places.length >= cap) continue;
+//             const rem = remainingHours[day] || 0;
+//             if (rem <= 0) continue;
+//             if (durHours > rem) continue;
+//             plan[day].places.push(loc);
+//             plan[day].totalHours += durHours;
+//             remainingHours[day] -= durHours;
+//             usedPlaceIds.add(loc.id);
+//             dayPtr = (dayPtr + tries + 1) % days.length;
+//             placed = true;
+//             break;
+//         }
+//         if (!placed) continue;
+//     }
+//     return { plan, favoritePlacementReport };
+// }
+
+
+
+
 export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized, scoredLocations) {
     const days = getDateStringsBetween(tripRequest.startDate, tripRequest.endDate);
     const plan = {};
     const remainingHours = {};
-    const usedPlaceIds = new Set(); //Set to prevent the same place from being used more than once a day.
+    const usedPlaceIds = new Set();
 
     // init for each day
     for (const day of days) {
-        plan[day] = { places: [], totalHours: 0 }; //totalHours: Total hours of the places that were placed
-        remainingHours[day] = getTripHoursForDay(tripRequest, day);//Available hours of day
+        plan[day] = { places: [], totalHours: 0 };
+        remainingHours[day] = getTripHoursForDay(tripRequest, day);
     }
 
+    // cap by time (your existing idea)
     const avgPlace = estimateAvgPlaceHours(scoredLocations);
     const maxPlacesPerDay = {};
     for (const day of days) {
@@ -470,34 +638,95 @@ export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized,
         maxPlacesPerDay[day] = hours > 0 ? Math.max(1, Math.floor(hours / avgPlace)) : 0;
     }
 
+    // ---------- Build ordered slots per day from dayPattern ----------
+    const safePattern = Array.isArray(dayPattern) ? dayPattern : [];
+    const slots = [];
+    for (const rule of safePattern) {
+        const need = Math.max(0, Number(rule?.count) || 0);
+        const cats = Array.isArray(rule?.categories) ? rule.categories.filter(Boolean) : [];
+        for (let i = 0; i < need; i++) {
+            slots.push({ cats }); // ordered slot
+        }
+    }
 
-    // PASS 0: FAVORITES FIRST
-    // Try to place user's preferred places first (but still respect time + suitableDays)
+    // If no pattern, fallback to old behavior: just return empty-ish plan
+    // (or you can keep your previous PASS logic here)
+    if (!slots.length) {
+        return { plan, favoritePlacementReport: { placed: [], failed: [] } };
+    }
+
+    // we should not exceed cap (optional: you can let slots exceed cap, but then some slots will remain empty)
+    const slotsPerDay = {};
+    for (const day of days) {
+        const cap = maxPlacesPerDay[day] || 0;
+        // keep slot order but limit by cap
+        slotsPerDay[day] = cap ? slots.slice(0, cap) : [];
+    }
+
+    // For tracking which slot indexes filled per day
+    const filledSlot = {};
+    const filledCount = {};
+    for (const day of days) {
+        filledSlot[day] = new Array(slotsPerDay[day].length).fill(false);
+        filledCount[day] = 0;
+    }
+
+    // Helper: duration hours
+    const durHoursOf = (p) => (Number(p?.estimatedTime) || 0) / 60;
+
+    // ---------- PASS 0: Favorites into matching slots with balancing ----------
     const favoriteGoogleIds = new Set(
-        (tripRequest.preferredPlaces || [])
-            .map(p => p?.placeId)
-            .filter(Boolean)
+        (tripRequest.preferredPlaces || []).map(p => p?.placeId).filter(Boolean)
     );
 
-    console.log("PREFERRED PLACES RAW:", tripRequest.preferredPlaces);
-    console.log("FAVORITE GOOGLE IDS:", [...favoriteGoogleIds]);
-    console.log("SAMPLE SCORED googlePlaceId:", scoredLocations.slice(0, 3).map(x => x.googlePlaceId));
-
-    // favorites must be chosen from scoredLocations
     const favorites = (Array.isArray(scoredLocations) ? scoredLocations : [])
         .filter(loc => favoriteGoogleIds.has(loc.googlePlaceId))
         .sort((a, b) => (b.score || 0) - (a.score || 0));
 
-    const favoritePlacementReport = { //find out if a favorite wasn't added and why.
-        placed: [],   // { placeId, name, day }
-        failed: [],   // { placeId, name, reason }
-    };
+    const favoritePlacementReport = { placed: [], failed: [] };
+
+    // Find best day+slot for a favorite:
+    // - slot cats includes fav.categoryId
+    // - slot not filled
+    // - fav suitableDays includes day
+    // - time fits
+    // - balance: prefer day with smaller filledCount, then more remainingHours
+    function findBestSlotForFav(fav) {
+        const favCat = fav?.categoryId;
+        if (!favCat) return null;
+
+        const dur = durHoursOf(fav);
+        if (dur <= 0) return null;
+
+        let best = null;
+
+        for (const day of days) {
+            if (!fav.suitableDays?.includes(day)) continue;
+            if ((remainingHours[day] || 0) < dur) continue;
+
+            const daySlots = slotsPerDay[day] || [];
+            for (let sIdx = 0; sIdx < daySlots.length; sIdx++) {
+                if (filledSlot[day][sIdx]) continue;
+                const cats = daySlots[sIdx]?.cats || [];
+                if (!cats.includes(favCat)) continue;
+
+                const score =
+                    (filledCount[day] * 100000) - (remainingHours[day] || 0); // smaller filledCount wins; more remainingHours wins
+
+                if (!best || score < best.score) {
+                    best = { day, sIdx, score };
+                }
+            }
+        }
+
+        return best;
+    }
 
     for (const fav of favorites) {
         if (!fav || usedPlaceIds.has(fav.id)) continue;
-        const durHours = (Number(fav.estimatedTime) || 0) / 60;
-        //If estimatedTime is not valid:
-        if (durHours <= 0) {
+
+        const dur = durHoursOf(fav);
+        if (dur <= 0) {
             favoritePlacementReport.failed.push({
                 placeId: fav.googlePlaceId,
                 name: fav.name,
@@ -505,113 +734,135 @@ export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized,
             });
             continue;
         }
-        let placed = false;
 
-        // Try earliest suitable day that has enough remaining time
-        for (const day of days) {
-            if (!fav.suitableDays?.includes(day)) continue;
-            const rem = remainingHours[day] || 0;
-            if (rem <= 0) continue;
-            if (durHours > rem) continue;
+        const slotPick = findBestSlotForFav(fav);
 
-            plan[day].places.push(fav);
-            plan[day].totalHours += durHours;
-            remainingHours[day] -= durHours;
-            usedPlaceIds.add(fav.id);
-            favoritePlacementReport.placed.push({
-                placeId: fav.googlePlaceId,
-                name: fav.name,
-                day,
-            });
-            placed = true;
-            break;
-        }
-        if (!placed) {
+        if (!slotPick) {
+            // couldn't fit into a matching slot; (optional) fallback to any day like your old logic
             favoritePlacementReport.failed.push({
                 placeId: fav.googlePlaceId,
                 name: fav.name,
-                reason: "No suitable day/time available (suitableDays/time remaining)",
+                reason: "No matching slot/day/time available for this favorite",
             });
+            continue;
         }
+
+        const { day, sIdx } = slotPick;
+
+        // place it
+        plan[day].places.push(fav);
+        plan[day].totalHours += dur;
+        remainingHours[day] -= dur;
+        usedPlaceIds.add(fav.id);
+
+        filledSlot[day][sIdx] = true;
+        filledCount[day] += 1;
+
+        favoritePlacementReport.placed.push({
+            placeId: fav.googlePlaceId,
+            name: fav.name,
+            day,
+        });
     }
 
-    const idx = {}; //idx for each category
-    Object.keys(categorized || {}).forEach((cat) => (idx[cat] = 0)); //categorized is the buckets that applyTripTypeRules returned
+    // ---------- PASS 1: Fill remaining slots in pattern order ----------
+    const idx = {};
+    Object.keys(categorized || {}).forEach((cat) => (idx[cat] = 0));
 
-    //This is a "choose next place" function from a set of categories.
-    const pickNextFromCats = (day, cats) => {
+    function pickNextFromCats(day, cats) {
         for (const cat of cats) {
             const bucket = categorized?.[cat] || [];
             let i = idx[cat] || 0;
+
             while (i < bucket.length) {
                 const p = bucket[i];
                 i++;
+
                 if (!p) continue;
                 if (usedPlaceIds.has(p.id)) continue;
                 if (!p.suitableDays?.includes(day)) continue;
-                const durHours = (Number(p.estimatedTime) || 0) / 60;
-                if (durHours <= 0) continue;
-                if (durHours > (remainingHours[day] || 0)) continue;
+
+                const dur = durHoursOf(p);
+                if (dur <= 0) continue;
+                if (dur > (remainingHours[day] || 0)) continue;
+
                 idx[cat] = i;
                 return p;
             }
+
             idx[cat] = i;
         }
         return null;
-    };
+    }
 
-    // PASS 1 — Applying rules to each day
     for (const day of days) {
-        if (!remainingHours[day] || remainingHours[day] <= 0) continue;
-        for (const rule of (Array.isArray(dayPattern) ? dayPattern : [])) {
-            const need = Math.max(0, Number(rule?.count) || 0);
-            const cats = Array.isArray(rule?.categories) ? rule.categories : [];
-            for (let k = 0; k < need; k++) {
-                if ((maxPlacesPerDay[day] || 0) && plan[day].places.length >= maxPlacesPerDay[day]) break;
+        const cap = maxPlacesPerDay[day] || 0;
+        if (!cap || cap <= 0) continue;
 
-                const picked = pickNextFromCats(day, cats);
-                if (!picked) break;
+        const daySlots = slotsPerDay[day] || [];
 
-                const durHours = (Number(picked.estimatedTime) || 0) / 60;
-                plan[day].places.push(picked);
-                plan[day].totalHours += durHours;
-                remainingHours[day] -= durHours;
-                usedPlaceIds.add(picked.id);
-            }
+        // Fill slots in strict order
+        for (let sIdx = 0; sIdx < daySlots.length; sIdx++) {
+            if (plan[day].places.length >= cap) break;
+            if (filledSlot[day][sIdx]) continue; // already filled by favorite
+
+            const cats = daySlots[sIdx]?.cats || [];
+            const picked = pickNextFromCats(day, cats);
+            if (!picked) continue;
+
+            const dur = durHoursOf(picked);
+            plan[day].places.push(picked);
+            plan[day].totalHours += dur;
+            remainingHours[day] -= dur;
+            usedPlaceIds.add(picked.id);
+
+            filledSlot[day][sIdx] = true;
+            filledCount[day] += 1;
         }
     }
 
-    // PASS 2: FALLBACK (After we finish the rules for all days)
-    // Distribute the remaining locations across the days with time (without duplication)
-    // Round-robin distribution so that no day fills up before the others
+    // ---------- PASS 2: Leftovers but KEEP THEME (only pattern categories) ----------
+    const patternCatsSet = new Set();
+    for (const rule of safePattern) {
+        for (const c of (rule?.categories || [])) patternCatsSet.add(c);
+    }
+
     const leftovers = (Array.isArray(scoredLocations) ? scoredLocations : [])
         .filter((p) => p && !usedPlaceIds.has(p.id))
+        .filter((p) => patternCatsSet.has(p.categoryId)) // << key change: keep theme
         .sort((a, b) => (b.score || 0) - (a.score || 0));
 
     let dayPtr = 0;
     for (const loc of leftovers) {
-        const durHours = (Number(loc.estimatedTime) || 0) / 60;
-        if (durHours <= 0) continue;
+        const dur = durHoursOf(loc);
+        if (dur <= 0) continue;
+
         let placed = false;
         for (let tries = 0; tries < days.length; tries++) {
             const day = days[(dayPtr + tries) % days.length];
+
+            const cap = maxPlacesPerDay[day] || 0;
+            if (!cap || plan[day].places.length >= cap) continue;
+
             if (usedPlaceIds.has(loc.id)) continue;
             if (!loc.suitableDays?.includes(day)) continue;
-            const cap = maxPlacesPerDay[day] || 0;
-            if (cap && plan[day].places.length >= cap) continue;
+
             const rem = remainingHours[day] || 0;
             if (rem <= 0) continue;
-            if (durHours > rem) continue;
+            if (dur > rem) continue;
+
             plan[day].places.push(loc);
-            plan[day].totalHours += durHours;
-            remainingHours[day] -= durHours;
+            plan[day].totalHours += dur;
+            remainingHours[day] -= dur;
             usedPlaceIds.add(loc.id);
+
             dayPtr = (dayPtr + tries + 1) % days.length;
             placed = true;
             break;
         }
         if (!placed) continue;
     }
+
     return { plan, favoritePlacementReport };
 }
 

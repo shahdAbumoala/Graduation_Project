@@ -1149,7 +1149,7 @@ const TripPlan = () => {
                     <View style={styles.modalBackdrop}>
                         <View style={styles.modalSheet}>
                             <View style={styles.modalHeader}>
-                                <Text style={styles.modalTitle}>t("tripplan_choose_replacement")</Text>
+                                <Text style={styles.modalTitle}>{t("tripplan_choose_replacement")}</Text>
                                 <TouchableOpacity onPress={() => setEditModalVisible(false)}>
                                     <Ionicons name="close" size={22} color="#333" />
                                 </TouchableOpacity>
