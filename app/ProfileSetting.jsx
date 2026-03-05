@@ -27,10 +27,12 @@ import { uploadToCloudinary } from "../utils/cloudinary";
 import { useLanguage } from "../i18n/LanguageProvider";
 import { useTranslation } from "react-i18next";
 import { I18nManager } from "react-native";
+import { useAppTheme } from "../context/ThemeProvider";
 
 export default function ProfileSetting() {
   const router = useRouter();
   const { returnTo } = useLocalSearchParams();
+  const { theme, themeMode, setThemeMode } = useAppTheme();
 
   /* ===== hooks ===== */
   const { user, setUser } = useAuth();
@@ -68,7 +70,7 @@ export default function ProfileSetting() {
 
   /* ===== guard ===== */
   if (!user) {
-    return <View style={{ flex: 1, backgroundColor: "#fff" }} />;
+    return <View style={{ flex: 1, backgroundColor: theme.contentbackground }} />;
   }
 
   /* ===== image picker ===== */
@@ -135,11 +137,15 @@ export default function ProfileSetting() {
   };
 
   const handleThemeChange = async (value) => {
-    const theme = value ? "dark" : "light";
+    const nextTheme = value ? "dark" : "light";
+    // const theme = value ? "dark" : "light";
+    // setIsDark(value);
+
+    await setThemeMode(nextTheme);
     setIsDark(value);
 
-    await updateTheme({ user_id: user.userId, theme });
-    setUser((prev) => ({ ...prev, theme }));
+    await updateTheme({ user_id: user.userId, theme: nextTheme });
+    setUser((prev) => ({ ...prev, theme: nextTheme }));
   };
 
   const handleLanguageChange = async (lng) => {
@@ -159,7 +165,7 @@ export default function ProfileSetting() {
   /* ===== UI ===== */
   return (
     <>
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView contentContainerStyle={[styles.container, { backgroundColor: theme.contentbackground }]}>
         {/* Back */}
         <TouchableOpacity
           style={styles.backButton}
@@ -171,10 +177,10 @@ export default function ProfileSetting() {
             )
           }
         >
-          <Ionicons name="arrow-back" size={24} color="#4B5D4A" />
+          <Ionicons name="arrow-back" size={24} color={theme.backIcon} />
         </TouchableOpacity>
 
-        <Text style={styles.title}>{t("profile_settings_title")}</Text>
+        <Text style={[styles.title, { color: theme.title }]}>{t("profile_settings_title")}</Text>
 
         {/* Profile Card */}
         <View style={styles.profileCard}>
@@ -204,18 +210,18 @@ export default function ProfileSetting() {
         </View>
 
         {/* Settings */}
-        <View style={styles.settingsCard}>
+        <View style={[styles.settingsCard, { backgroundColor: theme.contentbackground, borderColor: theme.placeholderBorderColor }]}>
           <TouchableOpacity
             style={styles.settingItem}
             onPress={handleResetPassword}
           >
-            <Text style={styles.settingText}>{t("reset_password")}</Text>
+            <Text style={[styles.settingText, { color: theme.label }]}>{t("reset_password")}</Text>
           </TouchableOpacity>
 
           <View style={styles.settingRow}>
             <View>
-              <Text style={styles.settingText}>{t("appearance")}</Text>
-              <Text style={styles.subText}>
+              <Text style={[styles.settingText, { color: theme.label }]}>{t("appearance")}</Text>
+              <Text style={[styles.subText, { color: theme.subtitle }]}>
                 {isDark ? t("dark_mode") : t("light_mode")}
               </Text>
             </View>
@@ -228,8 +234,8 @@ export default function ProfileSetting() {
 
           <View style={styles.settingRow}>
             <View>
-              <Text style={styles.settingText}>{t("language")}</Text>
-              <Text style={styles.subText}>
+              <Text style={[styles.settingText, { color: theme.label }]}>{t("language")}</Text>
+              <Text style={[styles.subText, { color: theme.subtitle }]}>
                 {language === "ar" ? t("arabic") : t("english")}
               </Text>
             </View>
@@ -267,13 +273,20 @@ export default function ProfileSetting() {
       {/* Edit Name Modal */}
       <Modal transparent visible={editOpen} animationType="fade">
         <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{t("edit_name")}</Text>
+          <View style={[styles.modalCard, { backgroundColor: theme.contentbackground }]}>
+            <Text style={[styles.modalTitle, { color: theme.title }]}>{t("edit_name")}</Text>
 
             <TextInput
               value={tempName}
               onChangeText={setTempName}
-              style={styles.modalInput}
+              style={[
+                styles.modalInput,
+                {
+                  backgroundColor: theme.contentbackground,
+                  color: theme.label,
+                  borderColor: theme.placeholderBorderColor,
+                },
+              ]}
               placeholder={t("enter_name")}
               placeholderTextColor="#9CA3AF"
             />
@@ -283,7 +296,7 @@ export default function ProfileSetting() {
                 style={styles.cancelBtn}
                 onPress={() => setEditOpen(false)}
               >
-                <Text>{t("cancel")}</Text>
+                <Text style={{ color: theme.label }}>{t("cancel")}</Text>
                 <Text style={{ color: "#fff" }}>{t("save")}</Text>
               </TouchableOpacity>
 
@@ -427,7 +440,6 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   modalCard: {
-    backgroundColor: "#fff",
     borderRadius: 16,
     padding: 20,
   },
@@ -438,7 +450,6 @@ const styles = StyleSheet.create({
   },
   modalInput: {
     borderWidth: 1,
-    borderColor: "#E5E7EB",
     borderRadius: 8,
     padding: 12,
   },

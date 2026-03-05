@@ -1,73 +1,24 @@
-// import { View } from "react-native";
-// import React from "react";
-// import { useColorScheme } from "react-native";
-// import { Colors } from "../constants/Colors";
-// import { useSafeAreaInsets } from "react-native-safe-area-context";
-// import { useLanguage } from '../i18n/LanguageProvider';
-// import { useTranslation } from "react-i18next";
-
-// export default function ThemedView({ style, children, safe = true, ...props }) {
-//     const colorScheme = useColorScheme();
-//     const theme = Colors[colorScheme] ?? Colors.light;
-//     const insets = useSafeAreaInsets();
-
-//     const { lang, setAppLanguage } = useLanguage();
-//     const { t } = useTranslation(); //  يجيب الترجمة حسب اللغة الحالية
-
-//     return (
-//         <View
-//             style={[
-//                 {
-//                     flex: 1,
-//                     backgroundColor: theme.background,
-//                     //backgroundColor: theme.iconColorFocused,
-//                     paddingTop: safe ? insets.top : 0,
-//                     paddingBottom: safe ? insets.bottom : 0,
-//                 }, {
-//                     textAlign: lang === "ar" ? "right" : "left",
-//                     writingDirection: lang === "ar" ? "rtl" : "ltr"
-//                 },
-//                 style,
-//             ]}
-//             {...props}
-//         >
-//             {children}
-//         </View>
-//     );
-// }
-
-///////////////////////////////////////////////////////////////
-
-import { StyleSheet, useColorScheme, View, Image, Dimensions } from 'react-native'
+import { StyleSheet, View, Image, Dimensions } from "react-native";
 import React from 'react'
-import { Colors } from '../constants/Colors'
-import { StatusBar } from 'expo-status-bar';
 import { useLanguage } from '../i18n/LanguageProvider';
 import { useTranslation } from "react-i18next";
 import ThemedText from "../components/ThemedText"
 import ThemedTextView from "../components/ThemedTextView";
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useAppTheme } from "../context/ThemeProvider";
 
 const { width, height } = Dimensions.get("window");
 
 const ThemedView = ({ style, showLogo = true, showText = false, textContent = "", showSearch = false, searchPlaceholder = "Search...", showProfileHeader = false, profileName = "Guest", profileEmail = "", profileImage, safe = false, ...props }) => {
-    const colorScheme = useColorScheme()
-    const theme = Colors[colorScheme] ?? Colors.light
 
-    const { lang, setAppLanguage } = useLanguage();
+    const { theme } = useAppTheme();
+
+    const { lang } = useLanguage();
     const { t } = useTranslation(); //  يجيب الترجمة حسب اللغة الحالية
 
     const insets = useSafeAreaInsets()
 
     if (!safe) return (
-        /*<View
-            style={[{ backgroundColor: theme.background }, style]}
-            {...props}
-        />*/
-
-        /*<View style={styles.container}>
-            <StatusBar style="light" />*/
-
         <View style={[{ flex: 1 }, { backgroundColor: theme.background }, {
             textAlign: lang === "ar" ? "right" : "left",
             writingDirection: lang === "ar" ? "rtl" : "ltr"
@@ -121,7 +72,7 @@ const ThemedView = ({ style, showLogo = true, showText = false, textContent = ""
                             placeholder={t("browse_location")}
                             type="search"
                             inputStyle={{
-                                backgroundColor: "#fff",
+                                backgroundColor: theme.contentbackground,
                                 borderRadius: 10,
                                 height: 45,
                             }}
@@ -129,17 +80,6 @@ const ThemedView = ({ style, showLogo = true, showText = false, textContent = ""
                         />
                     </View>
                 )}
-
-
-
-                {/*<Image
-                    source={require('../assets/img/logoo.png')}
-                    style={[styles.headerImage, {
-                        textAlign: lang === "ar" ? "right" : "left",
-                        writingDirection: lang === "ar" ? "rtl" : "ltr"
-                    }]}
-                    resizeMode="contain"
-                />*/}
             </View>
 
             {/* الجزء الأبيض */}
@@ -209,7 +149,7 @@ const ThemedView = ({ style, showLogo = true, showText = false, textContent = ""
                             placeholder={t("browse_location")}
                             type="search"
                             inputStyle={{
-                                backgroundColor: "#fff",
+                                backgroundColor: theme.contentbackground,
                                 borderRadius: 10,
                                 height: 45,
                             }}
@@ -217,17 +157,6 @@ const ThemedView = ({ style, showLogo = true, showText = false, textContent = ""
                         />
                     </View>
                 )}
-
-
-
-                {/*<Image
-                    source={require('../assets/img/logoo.png')}
-                    style={[styles.headerImage, {
-                        textAlign: lang === "ar" ? "right" : "left",
-                        writingDirection: lang === "ar" ? "rtl" : "ltr"
-                    }]}
-                    resizeMode="contain"
-                />*/}
             </View>
 
             {/* الجزء الأبيض */}
@@ -238,17 +167,11 @@ const ThemedView = ({ style, showLogo = true, showText = false, textContent = ""
                 {...props}></View>
         </View >
     )
-
-
 }
 
 export default ThemedView
 
 const styles = StyleSheet.create({
-    /*container: {
-        flex: 1,
-        backgroundColor: '#4E664E', // الأخضر الغامق
-    },*/
     header: {
         height: 180,
         justifyContent: 'center',

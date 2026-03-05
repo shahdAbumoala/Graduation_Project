@@ -23,6 +23,9 @@ export const Colors = {
         uiBackground: "#2f2b3d",
         homeTitle: "#ffffffff",
         descriptionHome: "#918888",
+        accent: "#5B7357",
+        backIcon: "#FFFFFF",
+        iconColorpro: "#FFFFFF"
     },
     light: {
         text: "#d4d4d4",
@@ -44,5 +47,8 @@ export const Colors = {
         uiBackground: "#d6d5e1",
         homeTitle: "#3A4937",
         descriptionHome: "#918888",
+        accent: "#5B7357",
+        iconColorpro: "#FFFFFF"
+
     },
 }

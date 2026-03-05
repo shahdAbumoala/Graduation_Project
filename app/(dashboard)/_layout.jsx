@@ -1,130 +1,14 @@
-// import React from "react";
-// import { Stack, Tabs } from "expo-router";
-// import { SafeAreaProvider } from "react-native-safe-area-context";
-// import { useColorScheme, View, TouchableOpacity } from "react-native"
-// import { Colors } from "../../constants/Colors";
-// import { Ionicons } from "@expo/vector-icons"
-
-
-// function CustomCreateButton({ children, onPress }) {
-//     return (
-//         <TouchableOpacity
-//             style={{
-//                 top: -30, // يطلع الدائرة فوق شريط الـ Tabs
-//                 justifyContent: "center",
-//                 alignItems: "center",
-//                 shadowColor: "#000",
-//                 shadowOpacity: 0.25,
-//                 shadowRadius: 4,
-//                 elevation: 5,
-//             }}
-//             onPress={onPress}
-//         >
-//             <View
-//                 style={{
-//                     width: 70,
-//                     height: 70,
-//                     borderRadius: 35,
-//                     backgroundColor: "#5A7D5A", // الأخضر
-//                     justifyContent: "center",
-//                     alignItems: "center",
-//                 }}
-//             >
-//                 {children}
-//             </View>
-//         </TouchableOpacity>
-//     );
-// }
-
-// export default function DashboardLayout() {
-//     const colorScheme = useColorScheme()
-//     const theme = Colors[colorScheme] ?? Colors.light
-//     return (
-//         <SafeAreaProvider>
-//             <Tabs screenOptions={{
-//                 headerShown: false,
-//                 tabBarStyle: { backgroundColor: theme.navBackground, paddingTop: 10, height: 90 },
-//                 tabBarActiveTintColor: theme.iconColorFocused,
-//                 tabBarInactiveTintColor: theme.iconColor,
-//             }}>
-
-//                 <Tabs.Screen
-//                     name="home"
-//                     options={{
-//                         title: "Home", tabBarIcon: ({ focused }) => (
-//                             <Ionicons
-//                                 size={24}
-//                                 name={focused ? "home" : "home-outline"}
-//                                 color={focused ? theme.iconColorFocused : theme.iconColor}
-//                             />
-//                         )
-//                     }}
-//                 />
-
-//                 <Tabs.Screen
-//                     name="browse"
-//                     options={{
-//                         title: "Browse", tabBarIcon: ({ focused }) => (
-//                             <Ionicons
-//                                 size={24}
-//                                 name={focused ? "search" : "search-outline"} // Browse
-//                                 color={focused ? theme.iconColorFocused : theme.iconColor}
-//                             />
-//                         )
-//                     }}
-//                 />
-
-
-
-//                 <Tabs.Screen
-//                     name="createPlan"
-//                     options={{
-//                         title: "Create Plan",
-//                         tabBarIcon: ({ focused }) => (
-//                             <Ionicons
-//                                 size={30}
-//                                 name="add"
-//                                 color={"white"} // داخل الدائرة أبيض
-//                             />
-//                         ),
-//                         tabBarButton: (props) => <CustomCreateButton {...props} />,
-//                     }}
-//                 />
-
-//                 <Tabs.Screen
-//                     name="profile"
-//                     options={{
-//                         title: "Profile", tabBarIcon: ({ focused }) => (
-//                             <Ionicons
-//                                 size={24}
-//                                 name={focused ? 'person' : "person-outline"}
-//                                 color={focused ? theme.iconColorFocused : theme.iconColor}
-//                             />
-//                         )
-//                     }}
-//                 />
-
-
-
-
-
-//             </Tabs>
-//         </SafeAreaProvider>
-
-//     );
-// }
-
-
 import React from "react";
 import { Tabs } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { useColorScheme, View, TouchableOpacity, Text, Dimensions } from "react-native";
+import { View, TouchableOpacity, Text, Dimensions } from "react-native";
 import { Colors } from "../../constants/Colors";
 import { Ionicons } from "@expo/vector-icons";
 import Svg, { Path } from "react-native-svg";
 import * as Notifications from "expo-notifications";
 import { useTranslation } from "react-i18next";
 import { useLanguage } from "../../i18n/LanguageProvider";
+import { useAppTheme } from "../../context/ThemeProvider";
 
 Notifications.setNotificationHandler({
     handleNotification: async () => ({
@@ -176,11 +60,10 @@ function CustomCreateButton({ onPress, lang, t }) {
     );
 }
 
-function CurvedTabBackground() {
-    const radius = 45; // نفس نصف قطر زر Create Plan
+function CurvedTabBackground({ theme }) {
+    const radius = 45;
     const centerX = width / 2;
 
-    // Path يبدأ من يسار الشاشة، يروح لحد نص الشريط، يعمل نصف دائرة، ثم يكمل لليمين
     const path = `
     M0 0 
     H${centerX - radius}
@@ -199,8 +82,8 @@ function CurvedTabBackground() {
         >
             <Path
                 d={path}
-                fill="#D9D9D9"
-                stroke="#ccc"
+                fill={theme.navBackground}
+                stroke={theme.placeholderBorderColor ?? "#ccc"}
                 strokeWidth={1}
             />
         </Svg>
@@ -210,8 +93,9 @@ function CurvedTabBackground() {
 
 
 export default function DashboardLayout() {
-    const colorScheme = useColorScheme();
-    const theme = Colors[colorScheme] ?? Colors.light;
+    // const colorScheme = useColorScheme();
+    // const theme = Colors[colorScheme] ?? Colors.light;
+    const { theme } = useAppTheme();
     const { t } = useTranslation();
     const { lang } = useLanguage();
     return (
@@ -223,12 +107,12 @@ export default function DashboardLayout() {
                         backgroundColor: "transparent",
                         position: "absolute",
                         height: tabHeight,
-                        borderTopWidth: 0, // نخلي الحدود على الـ SVG
+                        borderTopWidth: 0,
                         bottom: 0,
                     },
-                    tabBarBackground: () => <CurvedTabBackground />,
-                    tabBarActiveTintColor: "#5A7D5A",
-                    tabBarInactiveTintColor: "#524a37ff",
+                    tabBarBackground: () => <CurvedTabBackground theme={theme} />,
+                    tabBarActiveTintColor: theme.iconColorFocused,
+                    tabBarInactiveTintColor: theme.iconColor,
                     tabBarLabelStyle: {
                         fontSize: 12,
                         fontWeight: "500",

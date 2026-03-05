@@ -4,15 +4,17 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useLanguage } from "../i18n/LanguageProvider";
 import { useTranslation } from "react-i18next";
+import { useAppTheme } from "../context/ThemeProvider";
 
 export default function GuestProfile() {
   const router = useRouter();
   const { lang } = useLanguage();
   const { t } = useTranslation();
   const isRtl = lang === "ar";
+  const { theme } = useAppTheme();
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.contentbackground }]}>
 
       {/* Avatar */}
       <View style={styles.avatar}>
@@ -20,26 +22,68 @@ export default function GuestProfile() {
       </View>
 
       {/* Title */}
-      <Text style={styles.title}>{t("guest_welcome")}</Text>
+      <Text style={[styles.title, { color: theme.title }]}>{t("guest_welcome")}</Text>
 
       {/* Subtitle */}
-      <Text style={styles.subtitle}>{t("guest_subtitle")}</Text>
+      <Text style={[styles.subtitle, { color: theme.subtitle }]}>{t("guest_subtitle")}</Text>
 
 
       {/* Features */}
-      <View style={[styles.featureCard, { flexDirection: isRtl ? "row-reverse" : "row" }]}>
-        <Ionicons name="heart-outline" size={22} color="#5B7357" />
-        <Text style={[styles.featureText, { marginLeft: isRtl ? 0 : 12, marginRight: isRtl ? 12 : 0 }]}>{t("guest_feature_save_plans")}</Text>
+      <View
+        style={[
+          styles.featureCard,
+          {
+            flexDirection: isRtl ? "row-reverse" : "row",
+            backgroundColor: theme.contentbackground,
+            borderColor: theme.placeholderBorderColor,
+          },
+        ]}
+      >
+        <Ionicons name="heart-outline" size={22} color={theme.accent} />
+        <Text
+          style={[
+            styles.featureText,
+            { color: theme.label, marginLeft: isRtl ? 0 : 12, marginRight: isRtl ? 12 : 0 },
+          ]}
+        >{t("guest_feature_save_plans")}</Text>
       </View>
 
-      <View style={[styles.featureCard, { flexDirection: isRtl ? "row-reverse" : "row" }]}>
+      <View
+        style={[
+          styles.featureCard,
+          {
+            flexDirection: isRtl ? "row-reverse" : "row",
+            backgroundColor: theme.contentbackground,
+            borderColor: theme.placeholderBorderColor,
+          },
+        ]}
+      >
         <Ionicons name="heart-outline" size={22} color="#5B7357" />
-        <Text style={[styles.featureText, { marginLeft: isRtl ? 0 : 12, marginRight: isRtl ? 12 : 0 }]}>{t("guest_feature_save_favorites")}</Text>
+        <Text
+          style={[
+            styles.featureText,
+            { color: theme.label, marginLeft: isRtl ? 0 : 12, marginRight: isRtl ? 12 : 0 },
+          ]}
+        >{t("guest_feature_save_favorites")}</Text>
       </View>
 
-      <View style={[styles.featureCard, { flexDirection: isRtl ? "row-reverse" : "row" }]}>
+      <View
+        style={[
+          styles.featureCard,
+          {
+            flexDirection: isRtl ? "row-reverse" : "row",
+            backgroundColor: theme.contentbackground,
+            borderColor: theme.placeholderBorderColor,
+          },
+        ]}
+      >
         <Ionicons name="heart-outline" size={22} color="#5B7357" />
-        <Text style={[styles.featureText, { marginLeft: isRtl ? 0 : 12, marginRight: isRtl ? 12 : 0 }]}>{t("guest_feature_rate_publish")}</Text>
+        <Text
+          style={[
+            styles.featureText,
+            { color: theme.label, marginLeft: isRtl ? 0 : 12, marginRight: isRtl ? 12 : 0 },
+          ]}
+        >{t("guest_feature_rate_publish")}</Text>
       </View>
 
       {/* Sign Up */}
@@ -52,10 +96,13 @@ export default function GuestProfile() {
 
       {/* Login */}
       <TouchableOpacity
-        style={styles.loginButton}
+        style={[
+          styles.loginButton,
+          { backgroundColor: theme.contentbackground, borderColor: theme.placeholderBorderColor },
+        ]}
         onPress={() => router.push("/login")}
       >
-        <Text style={styles.loginText}>{t("login")}</Text>
+        <Text style={[styles.loginText, { color: theme.label }]}>{t("login")}</Text>
       </TouchableOpacity>
 
     </View>
@@ -64,7 +111,6 @@ export default function GuestProfile() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
     padding: 20,
     alignItems: "center",
     justifyContent: "flex-start",
@@ -89,20 +135,17 @@ const styles = StyleSheet.create({
 
   subtitle: {
     textAlign: "center",
-    color: "#6B7280",
     marginBottom: 24,
     lineHeight: 20
   },
 
   featureCard: {
     alignItems: "center",
-    backgroundColor: "#fff",
     borderRadius: 14,
     padding: 16,
     width: "100%",
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#E5E7EB"
   },
 
   featureText: {
@@ -132,8 +175,8 @@ const styles = StyleSheet.create({
     marginTop: 12,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#ff",
-    backgroundColor: "#fff"
+    //borderColor: "#ff",
+    //backgroundColor: "#fff"
   },
 
   loginText: {

@@ -1,16 +1,16 @@
-import { Text, useColorScheme } from 'react-native'
+import { Text } from 'react-native'
 import { Colors } from '../constants/Colors'
 import { useLanguage } from '../i18n/LanguageProvider';
 import { useTranslation } from "react-i18next";
+import { useAppTheme } from "../context/ThemeProvider";
 
 const ThemedText = ({ style, title = false, ...props }) => {
-    const colorScheme = useColorScheme()
-    const theme = Colors[colorScheme] ?? Colors.light
 
+    const { theme } = useAppTheme();
     const textColor = title ? theme.title : theme.text
 
     const { lang, setAppLanguage } = useLanguage();
-    const { t } = useTranslation(); // 👈 يجيب الترجمة حسب اللغة الحالية
+    const { t } = useTranslation();
 
     return (
         <Text

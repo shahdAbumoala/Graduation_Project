@@ -5,6 +5,7 @@ import { onAuthStateChanged, signOut } from "firebase/auth";
 import { useRouter } from "expo-router";
 import { useLogin } from "../hooks/authentication/useLogin";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useAppTheme } from "./ThemeProvider";
 
 const AuthContext = createContext(null);
 
@@ -13,6 +14,8 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const router = useRouter();
   const { login } = useLogin();
+  const { setThemeMode } = useAppTheme();
+
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
@@ -21,6 +24,7 @@ export function AuthProvider({ children }) {
         if (!firebaseUser) {
           setUser(null);
           setLoading(false);
+          setThemeMode("system");
           return;
         }
 
@@ -61,6 +65,13 @@ export function AuthProvider({ children }) {
 
         setUser(restoredUser);
         setLoading(false);
+
+        // فعّل ثيم التطبيق حسب ثيم المستخدم
+        if (userData.theme === "dark" || userData.theme === "light") {
+          setThemeMode(userData.theme);
+        } else {
+          setThemeMode("system");
+        }
 
         const POST_LOGIN_REDIRECT_KEY = "post_login_redirect";
 

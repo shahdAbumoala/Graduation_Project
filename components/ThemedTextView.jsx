@@ -1,17 +1,16 @@
-import { StyleSheet, TextInput, View, useColorScheme, TouchableOpacity } from 'react-native'
+import { StyleSheet, TextInput, View, TouchableOpacity } from 'react-native'
 import ThemedText from "../components/ThemedText"
 import { textStyles } from "../constants/textStyles"
-import { Colors } from '../constants/Colors'
 import React, { useState } from "react";
 import { Ionicons } from "@expo/vector-icons"
 import { useLanguage } from '../i18n/LanguageProvider';
 import { useTranslation } from "react-i18next";
+import { useAppTheme } from "../context/ThemeProvider";
 
 const ThemedTextView = ({ label, placeholder, keyboardType = "default", style, type = "text", secureTextEntry = false, inputStyle, ...props }) => {
-
     const [showPassword, setShowPassword] = useState(false);
-    const colorScheme = useColorScheme()
-    const theme = Colors[colorScheme] ?? Colors.light
+    // const theme = Colors[colorScheme] ?? Colors.light
+    const { theme } = useAppTheme();
 
     const textColor = theme.label;
     const placeholderTextcolor = theme.placeholderTextColor;
@@ -20,29 +19,24 @@ const ThemedTextView = ({ label, placeholder, keyboardType = "default", style, t
     const isSearch = type === "search";
 
     const { lang, setAppLanguage } = useLanguage();
-    const { t } = useTranslation(); // يجيب الترجمة حسب اللغة الحالية
+    const { t } = useTranslation();
+    const rtlStyle = {
+        textAlign: lang === "ar" ? "right" : "left",
+        writingDirection: lang === "ar" ? "rtl" : "ltr",
+    };
 
     return (
         <View>
             {/* Label */}
             {label ? (
-                <ThemedText style={[textStyles.label, { color: textColor }, {
-                    textAlign: lang === "ar" ? "right" : "left",
-                    writingDirection: lang === "ar" ? "rtl" : "ltr"
-                }]}>{label}</ThemedText>
+                <ThemedText style={[textStyles.label, { color: textColor }, rtlStyle]}>{label}</ThemedText>
             ) : null}
 
             {isPassword ? (
                 // Password / Confirm Password Input with icon
-                <View style={[styles.passwordContainer, { borderColor: placeholderBordercolor }, {
-                    textAlign: lang === "ar" ? "right" : "left",
-                    writingDirection: lang === "ar" ? "rtl" : "ltr"
-                }]}>
+                <View style={[styles.passwordContainer, { borderColor: placeholderBordercolor }, rtlStyle]}>
                     <TextInput
-                        style={[styles.passwordInput, { color: theme.linktext }, {
-                            textAlign: lang === "ar" ? "right" : "left",
-                            writingDirection: lang === "ar" ? "rtl" : "ltr"
-                        }, style]}
+                        style={[styles.passwordInput, { color: theme.linktext }, rtlStyle, style]}
                         placeholder={placeholder}
                         secureTextEntry={!showPassword}
                         keyboardType={keyboardType}
@@ -65,83 +59,32 @@ const ThemedTextView = ({ label, placeholder, keyboardType = "default", style, t
                 </View>
             ) : isSearch ? (
                 //  Search Bar
-                <View style={styles.searchContainer}>
+                <View style={[styles.searchContainer, { backgroundColor: theme.contentbackground, borderColor: placeholderBordercolor }]}>
                     <Ionicons name="search-outline" size={18} color="#777" style={styles.searchIcon} />
                     <TextInput
-                        style={[styles.searchInput, {
+                        style={[styles.searchInput, { color: theme.linktext }, rtlStyle, {
                             textAlign: lang === "ar" ? "right" : "left",
                             writingDirection: lang === "ar" ? "rtl" : "ltr"
                         }]}
                         placeholder={placeholder}
                         keyboardType="default"
-                        placeholderTextColor="#999"
+                        placeholderTextColor={placeholderTextcolor}
                         {...props}
                     />
                 </View>
             ) : (
                 // Normal Input 
                 <TextInput
-                    style={[styles.input, { borderColor: placeholderBordercolor }, inputStyle, { color: theme.linktext }, {
-                        textAlign: lang === "ar" ? "right" : "left",
-                        writingDirection: lang === "ar" ? "rtl" : "ltr"
-                    }, style]}
+                    style={[styles.input, { borderColor: placeholderBordercolor, color: theme.linktext, backgroundColor: theme.contentbackground }, inputStyle, rtlStyle, rtlStyle, style]}
                     placeholder={placeholder}
                     keyboardType={keyboardType}
                     placeholderTextColor={placeholderTextcolor}
                     {...props}
                 />
             )}
-
-            {/*{secureTextEntry ? (
-                // Password Input with icone
-                <View style={[c.passwordContainer, { borderColor: placeholderBordercolor }]}>
-                    <TextInput
-                        style={[styles.passwordInput, { color: theme.linktext }, style]}
-                        placeholder={placeholder}
-                        secureTextEntry={!showPassword}
-                        keyboardType={keyboardType}
-                        placeholderTextColor={placeholderTextcolor}
-                        {...props}
-                    />
-                    <TouchableOpacity
-                        onPress={() => setShowPassword(!showPassword)}
-                        style={{ paddingHorizontal: 10 }}
-                    >
-                        <Ionicons
-                            name={showPassword ? "eye-outline" : "eye-off-outline"}
-                            size={20}
-                            color="#777"
-                        />
-                    </TouchableOpacity>
-                </View>
-            ) : (
-                // Normal Input 
-                <TextInput
-                    style={[styles.input, { borderColor: placeholderBordercolor }, { color: theme.linktext }, style]}
-                    placeholder={placeholder}
-                    keyboardType={keyboardType}
-                    placeholderTextColor={placeholderTextcolor}
-                    {...props}
-                />
-            )}*/}
         </View>
     )
 }
-/* return (
-        <View style={styles.container}>
-           
-            <ThemedText style={[textStyles.label, { color: textColor }]}>{label}</ThemedText>
-
-          
-            <TextInput
-                style={[styles.input, { borderColor: placeholderBordercolor }, style]}
-                placeholder={placeholder}
-                keyboardType={keyboardType}
-                placeholderTextColor={placeholderTextcolor}
-                {...props}
-            />
-        </View >
-    ) */
 export default ThemedTextView
 
 const styles = StyleSheet.create({
@@ -171,12 +114,12 @@ const styles = StyleSheet.create({
     searchContainer: {
         flexDirection: "row",
         alignItems: "center",
-        backgroundColor: "#fff",
+        //backgroundColor: "#fff",
         borderRadius: 10,
         paddingHorizontal: 10,
         marginBottom: 10,
         borderWidth: 1,
-        borderColor: "#ddd",
+        // borderColor: "#ddd",
         width: "100%",
     },
     searchIcon: {
@@ -186,6 +129,5 @@ const styles = StyleSheet.create({
         flex: 1,
         fontSize: 14,
         paddingVertical: 10,
-        color: "#000",
     },
 })

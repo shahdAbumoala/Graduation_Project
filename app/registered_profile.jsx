@@ -22,6 +22,7 @@ import { GOOGLE_API_KEY } from "../config";
 import { API_URL } from "../constants/api";
 import { useTranslation } from "react-i18next";
 import { useLanguage } from "../i18n/LanguageProvider";
+import { useAppTheme } from "../context/ThemeProvider";
 
 /* ================= HELPERS ================= */
 
@@ -65,12 +66,7 @@ const getPlanCoverUri = (plan) => {
 
 /* ================= CARD ================= */
 
-function HorizontalCard({
-  item,
-  onPress,
-  showSave,
-  onSavePress,
-}) {
+function HorizontalCard({ item, onPress, showSave, onSavePress, theme }) {
   return (
     <View style={styles.cardWrapper}>
       <TouchableOpacity activeOpacity={0.8} onPress={onPress}>
@@ -91,7 +87,7 @@ function HorizontalCard({
         </View>
       </TouchableOpacity>
 
-      <Text style={styles.cardText}>{item.name}</Text>
+      <Text style={[styles.cardText, { color: theme.label }]}>{item.name}</Text>
     </View>
   );
 }
@@ -104,6 +100,7 @@ export default function Profile() {
   const { t } = useTranslation();
   const { lang } = useLanguage();
   const isRtl = lang === "ar";
+  const { theme } = useAppTheme();
 
   const firebaseUid = user?.firebase_uid;
 
@@ -148,7 +145,7 @@ export default function Profile() {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.contentbackground }]}>
       {/* HEADER */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>
@@ -159,29 +156,30 @@ export default function Profile() {
           style={styles.menuButton}
           onPress={() => router.push("/ProfileSetting")}
         >
-          <Ionicons name="menu" size={26} color="#fff" />
+          <Ionicons name="menu" size={26} color={theme.iconColorpro} />
         </TouchableOpacity>
       </View>
 
       {/* PROFILE INFO */}
       <View style={styles.profileSection}>
-        <View style={styles.avatar}>
+        <View
+          style={[
+            styles.avatar,
+            { backgroundColor: theme.uiBackground, borderColor: theme.contentbackground },
+          ]}
+        >
           {user?.profile_image ? (
             <Image
               source={{ uri: user.profile_image }}
               style={styles.avatarImage}
             />
           ) : (
-            <Ionicons
-              name="person"
-              size={42}
-              color="#9CA3AF"
-            />
+            <Ionicons name="person" size={42} color={theme.iconColor} />
           )}
         </View>
 
-        <Text style={styles.userName}>{user.name}</Text>
-        <Text style={styles.userEmail}>{user.email}</Text>
+        <Text style={[styles.userName, { color: theme.title }]}>{user.name}</Text>
+        <Text style={[styles.userEmail, { color: theme.subtitle }]}>{user.email}</Text>
       </View>
 
       {/* CONTENT */}
@@ -190,7 +188,7 @@ export default function Profile() {
         showsVerticalScrollIndicator={false}
       >
         {/* CONFIRMED TRIPS */}
-        <Section title={t("confirmed_trip_plans")} isRtl={isRtl}>
+        <Section title={t("confirmed_trip_plans")} isRtl={isRtl} theme={theme}>
           {loadingConfirmed ? (
             <ActivityIndicator />
           ) : (
@@ -207,6 +205,7 @@ export default function Profile() {
               renderItem={({ item }) => (
                 <HorizontalCard
                   item={item}
+                  theme={theme}
                   showSave
                   onSavePress={async () => {
                     await toggleConfirm(item.id);
@@ -229,7 +228,7 @@ export default function Profile() {
         </Section>
 
         {/* SAVED TRIPS */}
-        <Section title={t("saved_trip_plans")} isRtl={isRtl}>
+        <Section title={t("saved_trip_plans")} isRtl={isRtl} theme={theme}>
           {loadingSavedTripPlans ? (
             <ActivityIndicator />
           ) : (
@@ -246,6 +245,7 @@ export default function Profile() {
               renderItem={({ item }) => (
                 <HorizontalCard
                   item={item}
+                  theme={theme}
                   showSave
                   onSavePress={async () => {
                     await toggleSave(item.id);
@@ -268,7 +268,7 @@ export default function Profile() {
         </Section>
 
         {/* SAVED LOCATIONS (UNCHANGED) */}
-        <Section title={t("saved_locations")} isRtl={isRtl}>
+        <Section title={t("saved_locations")} isRtl={isRtl} theme={theme}>
           {loadingSavedLocations ? (
             <ActivityIndicator />
           ) : (
@@ -307,9 +307,7 @@ export default function Profile() {
                         />
                       )}
                     </View>
-                    <Text style={styles.cardText}>
-                      {item.name}
-                    </Text>
+                    <Text style={[styles.cardText, { color: theme.label }]}>{item.name}</Text>
                   </View>
                 </TouchableOpacity>
               )}
@@ -323,7 +321,7 @@ export default function Profile() {
           <Text
             style={[
               styles.sectionTitle,
-              { textAlign: isRtl ? "right" : "left" },
+              { textAlign: isRtl ? "right" : "left", color: theme.title },
             ]}
           >
             {t("pending_surveys")}
@@ -335,7 +333,13 @@ export default function Profile() {
             pendingSurveys.map((survey) => (
               <TouchableOpacity
                 key={survey.id}
-                style={styles.surveyCard}
+                style={[
+                  styles.surveyCard,
+                  {
+                    backgroundColor: theme.contentbackground,
+                    borderColor: theme.accent ?? "#5B7357",
+                  },
+                ]}
                 onPress={() =>
                   router.push({
                     pathname: "/survey",
@@ -347,10 +351,8 @@ export default function Profile() {
                   })
                 }
               >
-                <Text style={styles.surveyTitle}>
-                  {survey.name}
-                </Text>
-                <Text style={styles.surveySubtitle}>
+                <Text style={[styles.surveyTitle, { color: theme.label }]}>{survey.name}</Text>
+                <Text style={[styles.surveySubtitle, { color: theme.accent ?? "#5B7357" }]}>
                   {t("complete_your_survey")}
                 </Text>
               </TouchableOpacity>
@@ -363,13 +365,13 @@ export default function Profile() {
 
 /* ================= SECTION ================= */
 
-function Section({ title, children, isRtl }) {
+function Section({ title, children, isRtl, theme }) {
   return (
     <View style={styles.section}>
       <Text
         style={[
           styles.sectionTitle,
-          { textAlign: isRtl ? "right" : "left" },
+          { textAlign: isRtl ? "right" : "left", color: theme.title },
         ]}
       >
         {title}
@@ -382,7 +384,10 @@ function Section({ title, children, isRtl }) {
 /* ================= STYLES ================= */
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fff" },
+  container: {
+    flex: 1,
+    //backgroundColor: "#fff" 
+  },
 
   header: {
     height: 160,
@@ -427,7 +432,10 @@ const styles = StyleSheet.create({
   },
 
   userName: { fontSize: 20, fontWeight: "700" },
-  userEmail: { fontSize: 14, color: "#6B7280" },
+  userEmail: {
+    fontSize: 14,
+    // color: "#6B7280" 
+  },
 
   section: {
     paddingHorizontal: 20,
@@ -471,9 +479,9 @@ const styles = StyleSheet.create({
   },
 
   surveyCard: {
-    backgroundColor: "#F0F5F3",
+    // backgroundColor: "#F0F5F3",
     borderWidth: 1,
-    borderColor: "#5B7357",
+    // borderColor: "#5B7357",
     borderRadius: 14,
     padding: 14,
     marginBottom: 10,
@@ -483,7 +491,7 @@ const styles = StyleSheet.create({
 
   surveySubtitle: {
     fontSize: 12,
-    color: "#5B7357",
+    //color: "#5B7357",
     marginTop: 4,
   },
 });
