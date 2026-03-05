@@ -68,7 +68,7 @@ const TripPlan = () => {
     }, [locationsJson]);
 
     const [finalPlan, setFinalPlan] = useState(null);
-    const [loadingRoutes, setLoadingRoutes] = useState(true);
+    const [loadingRoutes, setLoadingRoutes] = useState(false);
     const [activeDayIndex, setActiveDayIndex] = useState(0);
     const [savingPlan, setSavingPlan] = useState(false);
     const [favoritesAlertShown, setFavoritesAlertShown] = useState(false);
@@ -76,6 +76,68 @@ const TripPlan = () => {
     const { locations, isLoading: loadingLocations, fetchLocations, setLocationsDirect } = useLocations();
     const { dayPattern, isLoading: loadingRules, fetchTripTypeRules } = useTripTypeRules();
     const { categories, isLoading: loadingCategories, fetchCategories } = useCategories();
+
+    const [weatherByDay, setWeatherByDay] = useState({});
+
+    const classifyWeatherKind = (code) => {
+        const c = Number(code);
+        if (!Number.isFinite(c)) return "good";
+
+        // Storm in Open-Meteo codes
+        if (c >= 95 && c <= 99) return "storm";
+
+        // Rain-ish (drizzle/rain/showers)
+        if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return "rain";
+
+        // Snow treated like storm-ish? (اختياري)
+        if (c >= 71 && c <= 86) return "storm";
+
+        return "good";
+    };
+
+
+    useEffect(() => {
+        if (!tripRequest?.startDate || !tripRequest?.endDate) return;
+        if (!cityCenter?.lat || !cityCenter?.lng) return;
+
+        const start = String(tripRequest.startDate).slice(0, 10);
+        const end = String(tripRequest.endDate).slice(0, 10);
+
+        let cancelled = false;
+
+        (async () => {
+            try {
+                const url =
+                    `https://api.open-meteo.com/v1/forecast` +
+                    `?latitude=${cityCenter.lat}` +
+                    `&longitude=${cityCenter.lng}` +
+                    `&daily=weathercode` +
+                    `&timezone=auto` +
+                    `&start_date=${start}` +
+                    `&end_date=${end}`;
+
+                const res = await fetch(url);
+                const json = await res.json();
+
+                const times = json?.daily?.time || [];
+                const codes = json?.daily?.weathercode || [];
+
+                const map = {};
+                for (let i = 0; i < times.length; i++) {
+                    const dayKey = times[i];
+                    const code = codes[i];
+                    map[dayKey] = { code, kind: classifyWeatherKind(code) };
+                }
+
+                if (!cancelled) setWeatherByDay(map);
+            } catch (e) {
+                console.log("Weather fetch failed:", e?.message);
+                if (!cancelled) setWeatherByDay({});
+            }
+        })();
+
+        return () => { cancelled = true; };
+    }, [tripRequest?.startDate, tripRequest?.endDate, cityCenter?.lat, cityCenter?.lng]);
 
 
     // Persist edits (AsyncStorage)
@@ -336,6 +398,19 @@ const TripPlan = () => {
         });
     }, [locations]);
 
+    const cityCenter = useMemo(() => {
+        const pts = (normalizedLocations || []).filter(p => p?.lat != null && p?.lng != null);
+        if (!pts.length) return null;
+
+        const sum = pts.reduce((acc, p) => {
+            acc.lat += Number(p.lat);
+            acc.lng += Number(p.lng);
+            return acc;
+        }, { lat: 0, lng: 0 });
+
+        return { lat: sum.lat / pts.length, lng: sum.lng / pts.length };
+    }, [normalizedLocations]);
+
     useEffect(() => {
         if (!tripRequest?.destinationId || !tripRequest?.tripType) return;
 
@@ -366,7 +441,7 @@ const TripPlan = () => {
 
     const dayPatternIds = useMemo(() => {
         const list = Array.isArray(categories) ? categories : [];
-        const slugToId = new Map(list.map((c) => [c.slug, c.id]));
+        const slugToId = new Map(list.map((c) => [String(c.slug || "").toLowerCase(), c.id]));
 
         const dp = Array.isArray(dayPattern) ? dayPattern : [];
         return dp.map((rule) => ({
@@ -387,8 +462,20 @@ const TripPlan = () => {
         if (loadingLocations || loadingRules || loadingCategories) return null;
         if (!normalizedLocations.length) return null;
 
-        return runTripEngine(tripRequest, normalizedLocations, dayPatternIds);
-    }, [tripRequest, normalizedLocations, loadingLocations, loadingRules, loadingCategories, dayPatternIds]);
+        const hasWeather = Object.keys(weatherByDay || {}).length > 0;
+        // if (!hasWeather) return null;
+
+        return runTripEngine(tripRequest, normalizedLocations, dayPatternIds, weatherByDay || {}, categories);
+    }, [
+        tripRequest,
+        normalizedLocations,
+        loadingLocations,
+        loadingRules,
+        loadingCategories,
+        dayPatternIds,
+        weatherByDay,
+        categories,
+    ]);
 
     const favoriteReasonText = (f) => {
         const name = f?.name || t("tripplan_place");
@@ -411,6 +498,8 @@ const TripPlan = () => {
                 return `• ${name}: ${t("tripplan_fav_reason_missing_estimated")}`;
             case "NO_REMAINING_TIME":
                 return `• ${name}: ${t("tripplan_fav_reason_no_remaining_time")}`;
+            case "WEATHER_UNSUITABLE":
+                return `• ${name}: ${t("tripplan_fav_reason_weather")}`;
             default:
                 return `• ${name}: ${t("tripplan_fav_reason_generic")}`;
         }
@@ -447,6 +536,7 @@ const TripPlan = () => {
         }
         AsyncStorage.setItem(ALERT_SHOWN_KEY, "1").catch(() => { });
     }, [engineResult, favoritesAlertShown, ALERT_SHOWN_KEY]);
+
 
     // Build routes initially ONLY if we did not restore an edited plan
     useEffect(() => {

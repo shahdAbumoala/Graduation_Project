@@ -52,6 +52,54 @@ export function filterLocations(tripRequest, allLocations) {
     }, []);
 }
 
+function buildCategoryWeatherMap(categories) {
+    const map = new Map();
+    for (const c of (Array.isArray(categories) ? categories : [])) {
+        const profile = (c.weatherProfile || "mixed").toLowerCase();
+        if (c.id) map.set(String(c.id), profile);
+        if (c.slug) map.set(String(c.slug).toLowerCase(), profile);
+    }
+    return map;
+}
+
+function getWeatherKindForDay(weatherByDay, dayKey) {
+    return weatherByDay?.[dayKey]?.kind || "good";
+}
+
+function weatherBonusForPlaceOnDay(loc, dayKey, weatherByDay, catWeatherMap) {
+    const kind = getWeatherKindForDay(weatherByDay, dayKey);
+
+    // ✅ no effect in good
+    if (kind === "good") return 0;
+
+    const catKey = loc.categoryId != null ? String(loc.categoryId) : "";
+    const slugKey = (loc.categorySlug || "").toLowerCase();
+    const profile = catWeatherMap.get(catKey) || catWeatherMap.get(slugKey) || "mixed";
+
+    if (kind === "rain") {
+        if (profile === "indoor") return +1.0;
+        if (profile === "outdoor") return -1.2;
+        return -0.2; // mixed slight penalty
+    }
+
+    // storm
+    if (profile === "indoor") return +0.3;  // mild
+    if (profile === "outdoor") return -2.0; // strong penalty (حتى لو ما منعناه)
+    return -0.6;
+}
+
+function isBlockedByStormForNonFav(loc, dayKey, weatherByDay, catWeatherMap) {
+    const kind = getWeatherKindForDay(weatherByDay, dayKey);
+    if (kind !== "storm") return false;
+
+    const catKey = loc.categoryId != null ? String(loc.categoryId) : "";
+    const slugKey = (loc.categorySlug || "").toLowerCase();
+    const profile = catWeatherMap.get(catKey) || catWeatherMap.get(slugKey) || "mixed";
+
+    // ✅ block فقط للـ outdoor الواضح
+    return profile === "outdoor";
+}
+
 function buildPreferredDiagnostics(tripRequest, allLocations, filteredLocations, favoritePlacementReport) {
     const preferred = Array.isArray(tripRequest?.preferredPlaces) ? tripRequest.preferredPlaces : [];
     const preferredIds = preferred.map(p => p?.placeId).filter(Boolean);
@@ -450,175 +498,7 @@ export function applyTripTypeRules(dayPattern, scoredLocations) {
     return buckets;
 }
 
-//The function that converts a list of locations (scoredLocations) + rules (dayPattern) into a daily plan.
-// export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized, scoredLocations) {
-//     const days = getDateStringsBetween(tripRequest.startDate, tripRequest.endDate);
-//     const plan = {};
-//     const remainingHours = {};
-//     const usedPlaceIds = new Set(); //Set to prevent the same place from being used more than once a day.
-
-//     // init for each day
-//     for (const day of days) {
-//         plan[day] = { places: [], totalHours: 0 }; //totalHours: Total hours of the places that were placed
-//         remainingHours[day] = getTripHoursForDay(tripRequest, day);//Available hours of day
-//     }
-
-//     const avgPlace = estimateAvgPlaceHours(scoredLocations);
-//     const maxPlacesPerDay = {};
-//     for (const day of days) {
-//         const hours = remainingHours[day] || 0;
-//         maxPlacesPerDay[day] = hours > 0 ? Math.max(1, Math.floor(hours / avgPlace)) : 0;
-//     }
-
-
-//     // PASS 0: FAVORITES FIRST
-//     // Try to place user's preferred places first (but still respect time + suitableDays)
-//     const favoriteGoogleIds = new Set(
-//         (tripRequest.preferredPlaces || [])
-//             .map(p => p?.placeId)
-//             .filter(Boolean)
-//     );
-
-//     console.log("PREFERRED PLACES RAW:", tripRequest.preferredPlaces);
-//     console.log("FAVORITE GOOGLE IDS:", [...favoriteGoogleIds]);
-//     console.log("SAMPLE SCORED googlePlaceId:", scoredLocations.slice(0, 3).map(x => x.googlePlaceId));
-
-//     // favorites must be chosen from scoredLocations
-//     const favorites = (Array.isArray(scoredLocations) ? scoredLocations : [])
-//         .filter(loc => favoriteGoogleIds.has(loc.googlePlaceId))
-//         .sort((a, b) => (b.score || 0) - (a.score || 0));
-
-//     const favoritePlacementReport = { //find out if a favorite wasn't added and why.
-//         placed: [],   // { placeId, name, day }
-//         failed: [],   // { placeId, name, reason }
-//     };
-
-//     for (const fav of favorites) {
-//         if (!fav || usedPlaceIds.has(fav.id)) continue;
-//         const durHours = (Number(fav.estimatedTime) || 0) / 60;
-//         //If estimatedTime is not valid:
-//         if (durHours <= 0) {
-//             favoritePlacementReport.failed.push({
-//                 placeId: fav.googlePlaceId,
-//                 name: fav.name,
-//                 reason: "Missing/invalid estimatedTime",
-//             });
-//             continue;
-//         }
-//         let placed = false;
-
-//         // Try earliest suitable day that has enough remaining time
-//         for (const day of days) {
-//             if (!fav.suitableDays?.includes(day)) continue;
-//             const rem = remainingHours[day] || 0;
-//             if (rem <= 0) continue;
-//             if (durHours > rem) continue;
-
-//             plan[day].places.push(fav);
-//             plan[day].totalHours += durHours;
-//             remainingHours[day] -= durHours;
-//             usedPlaceIds.add(fav.id);
-//             favoritePlacementReport.placed.push({
-//                 placeId: fav.googlePlaceId,
-//                 name: fav.name,
-//                 day,
-//             });
-//             placed = true;
-//             break;
-//         }
-//         if (!placed) {
-//             favoritePlacementReport.failed.push({
-//                 placeId: fav.googlePlaceId,
-//                 name: fav.name,
-//                 reason: "No suitable day/time available (suitableDays/time remaining)",
-//             });
-//         }
-//     }
-
-//     const idx = {}; //idx for each category
-//     Object.keys(categorized || {}).forEach((cat) => (idx[cat] = 0)); //categorized is the buckets that applyTripTypeRules returned
-
-//     //This is a "choose next place" function from a set of categories.
-//     const pickNextFromCats = (day, cats) => {
-//         for (const cat of cats) {
-//             const bucket = categorized?.[cat] || [];
-//             let i = idx[cat] || 0;
-//             while (i < bucket.length) {
-//                 const p = bucket[i];
-//                 i++;
-//                 if (!p) continue;
-//                 if (usedPlaceIds.has(p.id)) continue;
-//                 if (!p.suitableDays?.includes(day)) continue;
-//                 const durHours = (Number(p.estimatedTime) || 0) / 60;
-//                 if (durHours <= 0) continue;
-//                 if (durHours > (remainingHours[day] || 0)) continue;
-//                 idx[cat] = i;
-//                 return p;
-//             }
-//             idx[cat] = i;
-//         }
-//         return null;
-//     };
-
-//     // PASS 1 — Applying rules to each day
-//     for (const day of days) {
-//         if (!remainingHours[day] || remainingHours[day] <= 0) continue;
-//         for (const rule of (Array.isArray(dayPattern) ? dayPattern : [])) {
-//             const need = Math.max(0, Number(rule?.count) || 0);
-//             const cats = Array.isArray(rule?.categories) ? rule.categories : [];
-//             for (let k = 0; k < need; k++) {
-//                 if ((maxPlacesPerDay[day] || 0) && plan[day].places.length >= maxPlacesPerDay[day]) break;
-
-//                 const picked = pickNextFromCats(day, cats);
-//                 if (!picked) break;
-
-//                 const durHours = (Number(picked.estimatedTime) || 0) / 60;
-//                 plan[day].places.push(picked);
-//                 plan[day].totalHours += durHours;
-//                 remainingHours[day] -= durHours;
-//                 usedPlaceIds.add(picked.id);
-//             }
-//         }
-//     }
-
-//     // PASS 2: FALLBACK (After we finish the rules for all days)
-//     // Distribute the remaining locations across the days with time (without duplication)
-//     // Round-robin distribution so that no day fills up before the others
-//     const leftovers = (Array.isArray(scoredLocations) ? scoredLocations : [])
-//         .filter((p) => p && !usedPlaceIds.has(p.id))
-//         .sort((a, b) => (b.score || 0) - (a.score || 0));
-
-//     let dayPtr = 0;
-//     for (const loc of leftovers) {
-//         const durHours = (Number(loc.estimatedTime) || 0) / 60;
-//         if (durHours <= 0) continue;
-//         let placed = false;
-//         for (let tries = 0; tries < days.length; tries++) {
-//             const day = days[(dayPtr + tries) % days.length];
-//             if (usedPlaceIds.has(loc.id)) continue;
-//             if (!loc.suitableDays?.includes(day)) continue;
-//             const cap = maxPlacesPerDay[day] || 0;
-//             if (cap && plan[day].places.length >= cap) continue;
-//             const rem = remainingHours[day] || 0;
-//             if (rem <= 0) continue;
-//             if (durHours > rem) continue;
-//             plan[day].places.push(loc);
-//             plan[day].totalHours += durHours;
-//             remainingHours[day] -= durHours;
-//             usedPlaceIds.add(loc.id);
-//             dayPtr = (dayPtr + tries + 1) % days.length;
-//             placed = true;
-//             break;
-//         }
-//         if (!placed) continue;
-//     }
-//     return { plan, favoritePlacementReport };
-// }
-
-
-
-
-export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized, scoredLocations) {
+export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized, scoredLocations, weatherByDay, catWeatherMap) {
     const days = getDateStringsBetween(tripRequest.startDate, tripRequest.endDate);
     const plan = {};
     const remainingHours = {};
@@ -710,8 +590,12 @@ export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized,
                 const cats = daySlots[sIdx]?.cats || [];
                 if (!cats.includes(favCat)) continue;
 
+
+                const bonus = weatherBonusForPlaceOnDay(fav, day, weatherByDay, catWeatherMap);
                 const score =
-                    (filledCount[day] * 100000) - (remainingHours[day] || 0); // smaller filledCount wins; more remainingHours wins
+                    (filledCount[day] * 100000) - (remainingHours[day] || 0) - (bonus * 1000);
+                // const score =
+                //     (filledCount[day] * 100000) - (remainingHours[day] || 0); // smaller filledCount wins; more remainingHours wins
 
                 if (!best || score < best.score) {
                     best = { day, sIdx, score };
@@ -769,15 +653,16 @@ export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized,
     const idx = {};
     Object.keys(categorized || {}).forEach((cat) => (idx[cat] = 0));
 
-    function pickNextFromCats(day, cats) {
+    function pickBestFromCats(day, cats, N = 12) {
+        let best = null;
+
         for (const cat of cats) {
             const bucket = categorized?.[cat] || [];
-            let i = idx[cat] || 0;
+            const startI = idx[cat] || 0;
 
-            while (i < bucket.length) {
-                const p = bucket[i];
-                i++;
-
+            // افحص أول N عناصر من نقطة المؤشر
+            for (let j = startI; j < Math.min(bucket.length, startI + N); j++) {
+                const p = bucket[j];
                 if (!p) continue;
                 if (usedPlaceIds.has(p.id)) continue;
                 if (!p.suitableDays?.includes(day)) continue;
@@ -786,11 +671,23 @@ export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized,
                 if (dur <= 0) continue;
                 if (dur > (remainingHours[day] || 0)) continue;
 
-                idx[cat] = i;
-                return p;
-            }
+                // storm block (non-fav only)
+                const isFav = favoriteGoogleIds.has(p.googlePlaceId);
+                if (!isFav && isBlockedByStormForNonFav(p, day, weatherByDay, catWeatherMap)) continue;
 
-            idx[cat] = i;
+                const bonus = weatherBonusForPlaceOnDay(p, day, weatherByDay, catWeatherMap);
+                const adjusted = (p.score || 0) + bonus;
+
+                if (!best || adjusted > best.adjusted) {
+                    best = { p, adjusted, cat, nextIdx: j + 1 };
+                }
+            }
+        }
+
+        if (best) {
+            // حرّك المؤشر للأمام للكاتيجوري اللي اخترنا منها
+            idx[best.cat] = best.nextIdx;
+            return best.p;
         }
         return null;
     }
@@ -807,7 +704,7 @@ export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized,
             if (filledSlot[day][sIdx]) continue; // already filled by favorite
 
             const cats = daySlots[sIdx]?.cats || [];
-            const picked = pickNextFromCats(day, cats);
+            const picked = pickBestFromCats(day, cats, 12);
             if (!picked) continue;
 
             const dur = durHoursOf(picked);
@@ -866,12 +763,23 @@ export function buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized,
     return { plan, favoritePlacementReport };
 }
 
-export function runTripEngine(tripRequest, allLocations, dayPattern = []) {
+export function runTripEngine(tripRequest, allLocations, dayPattern = [], weatherByDay = {}, categories = []) {
+
+    const catWeatherMap = buildCategoryWeatherMap(categories);
+
     const safeLocations = Array.isArray(allLocations) ? allLocations : [];
     const filtered = filterLocations(tripRequest, safeLocations);
     const scored = scoreLocations(tripRequest, filtered);
     const categorized = applyTripTypeRules(dayPattern, scored);
-    const built = buildPatternBasedDailyPlan(tripRequest, dayPattern, categorized, scored);
+
+    const built = buildPatternBasedDailyPlan(
+        tripRequest,
+        dayPattern,
+        categorized,
+        scored,
+        weatherByDay,
+        catWeatherMap
+    );
 
     const preferredDiagnostics = buildPreferredDiagnostics(
         tripRequest,
@@ -886,5 +794,6 @@ export function runTripEngine(tripRequest, allLocations, dayPattern = []) {
         dailyPlan: built.plan,
         favoritePlacementReport: built.favoritePlacementReport,
         preferredDiagnostics,
+        weatherByDay: weatherByDay || null,
     };
 }

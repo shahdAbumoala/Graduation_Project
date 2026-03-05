@@ -340,5 +340,6 @@
     "common_error": "Error",
     "weather_select_city_from_list_title": "Select a city",
     "weather_select_city_from_list_body": "Please choose a Palestinian city from the list.",
-    "weather_city_missing_coords": "City coordinates are missing for {{city}}. Please add latitude/longitude in the database."
+    "weather_city_missing_coords": "City coordinates are missing for {{city}}. Please add latitude/longitude in the database.",
+    "tripplan_fav_reason_weather": "Not added due to expected weather (outdoor place on bad-weather days)."
 }

@@ -835,7 +835,12 @@ const CreatePlan = () => {
                 },
             });
 
+        } catch (e) {
+            console.log("Submit failed:", e?.message);
+            Alert.alert(t("error"), e?.message || "Submit failed");
         } finally {
+            // مهم جدًا
+            setIsSubmitting(false);
         }
     };
 

@@ -340,5 +340,6 @@
     "common_error": "خطأ",
     "weather_select_city_from_list_title": "اختر مدينة",
     "weather_select_city_from_list_body": "من فضلك اختر مدينة فلسطينية من القائمة.",
-    "weather_city_missing_coords": "إحداثيات المدينة غير موجودة لـ {{city}}. الرجاء إضافة خط العرض/الطول في قاعدة البيانات."
+    "weather_city_missing_coords": "إحداثيات المدينة غير موجودة لـ {{city}}. الرجاء إضافة خط العرض/الطول في قاعدة البيانات.",
+    "tripplan_fav_reason_weather": "لم تتم إضافته بسبب توقعات الطقس (مكان خارجي وأيام الطقس سيئة)."
 }
