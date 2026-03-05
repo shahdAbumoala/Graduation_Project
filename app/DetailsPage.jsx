@@ -14,22 +14,19 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { API_URL } from "../constants/api";
-import { Colors } from "../constants/Colors";
 import { GOOGLE_API_KEY } from "../config";
 import { Alert } from "react-native";
 import { useAuth } from "../context/authContext";
 import { useSavedLocation } from "../hooks/useSavedLocation";
-
-// ✅ i18n
 import { useTranslation } from "react-i18next";
 import { useLanguage } from "../i18n/LanguageProvider";
+import { useAppTheme } from "../context/ThemeProvider";
 
 export default function DetailsPage() {
-  const theme = Colors.light;
+  const { theme, themeMode } = useAppTheme();
   const router = useRouter();
   const params = useLocalSearchParams();
 
-  // ✅ i18n
   const { t } = useTranslation();
   const { lang } = useLanguage();
   const isRTL = lang === "ar" || I18nManager.isRTL;
@@ -227,19 +224,26 @@ export default function DetailsPage() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.centered}>
-        <ActivityIndicator size="large" color="#4B6A50" />
+      <SafeAreaView style={[styles.centered, { backgroundColor: theme.contentbackground }]}>
+        <ActivityIndicator size="large" color={theme.accent} />
       </SafeAreaView>
     );
   }
 
   if (error || !place) {
     return (
-      <SafeAreaView style={styles.centered}>
-        <Text style={{ color: "red" }}>{error || t("details_location_details")}</Text>
-        <TouchableOpacity onPress={handleGoBack} style={styles.backButtonAlt}>
-          <Ionicons name="arrow-back" size={22} color="#000" />
-          <Text style={{ marginLeft: 6 }}>{t("details_go_back")}</Text>
+      <SafeAreaView style={[styles.centered, { backgroundColor: theme.contentbackground }]}>
+        <Text style={{ color: "#B00020" }}>{error || t("details_location_details")}</Text>
+        <TouchableOpacity onPress={handleGoBack} style={[
+          styles.backButtonAlt,
+          { backgroundColor: theme.uiBackground, borderColor: theme.placeholderBorderColor },
+        ]}
+        >
+          <Ionicons name="arrow-back" size={22} color={theme.iconColor}
+            style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }} />
+          <Text style={{ marginLeft: 6, color: theme.label }}>
+            {t("details_go_back")}
+          </Text>
         </TouchableOpacity>
       </SafeAreaView>
     );
@@ -284,23 +288,32 @@ export default function DetailsPage() {
       : t("details_location_details"));
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#fff" }}>
-      <ScrollView style={styles.container}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.contentbackground }}>
+      <ScrollView style={[styles.container, { backgroundColor: theme.contentbackground }]}>
         {/* Map */}
         <View style={styles.mapContainer}>
           <MapView style={styles.map} initialRegion={region}>
             <Marker coordinate={region} title={place.name} />
           </MapView>
 
-          <TouchableOpacity onPress={handleGoBack} style={[styles.backButton, isRTL && styles.backButtonRTL]}>
-            <Ionicons name="arrow-back" size={24} color="#000" />
+          <TouchableOpacity onPress={handleGoBack} style={[
+            styles.backButton,
+            isRTL && styles.backButtonRTL,
+            { backgroundColor: theme.contentbackground, borderColor: theme.placeholderBorderColor },
+          ]}>
+            <Ionicons name="arrow-back" size={24} color={theme.iconColor}
+              style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }} />
           </TouchableOpacity>
         </View>
 
         {/* Image */}
         <Image
           source={img}
-          style={{ width: "100%", height: 200, borderRadius: 12, marginBottom: 10 }}
+          style={{
+            width: "100%", height: 200, borderRadius: 12, marginBottom: 10,
+            borderWidth: 1,
+            // borderColor: theme.placeholderBorderColor,
+          }}
           resizeMode="cover"
         />
 
@@ -308,8 +321,8 @@ export default function DetailsPage() {
         <View style={styles.detailsContainer}>
           <View style={[styles.headerRow, isRTL && styles.rowRTL]}>
             <View style={{ flex: 1, paddingRight: isRTL ? 0 : 10, paddingLeft: isRTL ? 10 : 0 }}>
-              <Text style={[styles.name, isRTL && styles.textRTL]}>{place.name}</Text>
-              <Text style={[styles.location, isRTL && styles.textRTL]}>{subtitleLine}</Text>
+              <Text style={[styles.name, isRTL && styles.textRTL, { color: theme.title }]}>{place.name}</Text>
+              <Text style={[styles.location, isRTL && styles.textRTL, { color: theme.subtitle }]}>{subtitleLine}</Text>
             </View>
 
             <TouchableOpacity
@@ -336,12 +349,12 @@ export default function DetailsPage() {
               <Ionicons
                 name={saved ? "bookmark" : "bookmark-outline"}
                 size={22}
-                color={saved ? "#5B7357" : "#333"}
+                color={saved ? theme.accent : theme.iconColor}
               />
             </TouchableOpacity>
           </View>
 
-          <Text style={[styles.description, isRTL && styles.textRTL]}>
+          <Text style={[styles.description, isRTL && styles.textRTL, { color: theme.label }]}>
             {place.user_ratings_total
               ? `⭐ ${place.rating ?? "N/A"} (${place.user_ratings_total} reviews)`
               : place.rating
@@ -351,10 +364,12 @@ export default function DetailsPage() {
 
           {(place.estimated_time || place.max_cost) && (
             <>
-              <Text style={[styles.sectionTitle, isRTL && styles.textRTL]}>{t("details_info")}</Text>
+              <Text style={[styles.sectionTitle, isRTL && styles.textRTL, { color: theme.accent }]}>
+                {t("details_info")}
+              </Text>
 
               {place.estimated_time ? (
-                <Text style={[styles.openingHours, isRTL && styles.textRTL]}>
+                <Text style={[styles.openingHours, isRTL && styles.textRTL, { color: theme.label }]}>
                   ⏱ {t("details_estimated_time")}: {place.estimated_time} {t("details_mins")}
                 </Text>
               ) : null}
@@ -369,11 +384,20 @@ export default function DetailsPage() {
 
           {recommendedForList.length > 0 && (
             <>
-              <Text style={[styles.sectionTitle, isRTL && styles.textRTL]}>{t("details_recommended_for")}</Text>
+              <Text style={[
+                styles.sectionTitle,
+                isRTL && styles.textRTL,
+                { color: theme.accent },
+              ]}>{t("details_recommended_for")}</Text>
               <View style={[styles.chipsWrap, isRTL && styles.chipsWrapRTL]}>
                 {recommendedForList.map((tag) => (
-                  <View key={tag} style={styles.chip}>
-                    <Text style={[styles.chipText, isRTL && styles.textRTL]}>{translateTag(tag)}</Text>
+                  <View key={tag} style={[
+                    styles.chip,
+                    { backgroundColor: theme.uiBackground, borderColor: theme.placeholderBorderColor },
+                  ]}>
+                    <Text style={[styles.chipText, isRTL && styles.textRTL, { color: theme.label }]}>
+                      {translateTag(tag)}
+                    </Text>
                   </View>
                 ))}
               </View>
@@ -382,9 +406,17 @@ export default function DetailsPage() {
 
           {closedDaysList.length > 0 && (
             <>
-              <Text style={[styles.sectionTitle, isRTL && styles.textRTL]}>{t("details_closed_days")}</Text>
+              <Text style={[
+                styles.sectionTitle,
+                isRTL && styles.textRTL,
+                { color: theme.accent },
+              ]}>{t("details_closed_days")}</Text>
               {closedDaysList.map((d, i) => (
-                <Text key={`${d}-${i}`} style={[styles.openingHours, isRTL && styles.textRTL]}>
+                <Text key={`${d}-${i}`} style={[
+                  styles.openingHours,
+                  isRTL && styles.textRTL,
+                  { color: theme.label },
+                ]}>
                   {translateDay(d)}
                 </Text>
               ))}
@@ -393,9 +425,17 @@ export default function DetailsPage() {
 
           {weekdayText && weekdayText.length > 0 && (
             <>
-              <Text style={[styles.sectionTitle, isRTL && styles.textRTL]}>{t("details_opening_hours")}</Text>
+              <Text style={[
+                styles.sectionTitle,
+                isRTL && styles.textRTL,
+                { color: theme.accent },
+              ]}>{t("details_opening_hours")}</Text>
               {weekdayText.map((line, i) => (
-                <Text key={i} style={[styles.openingHours, isRTL && styles.textRTL]}>
+                <Text key={i} style={[
+                  styles.openingHours,
+                  isRTL && styles.textRTL,
+                  { color: theme.label },
+                ]}>
                   {line}
                 </Text>
               ))}
@@ -408,7 +448,9 @@ export default function DetailsPage() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fff" },
+  container: {
+    flex: 1,
+  },
   mapContainer: { height: 200, position: "relative" },
   map: { ...StyleSheet.absoluteFillObject },
 
@@ -416,10 +458,11 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 10,
     left: 10,
-    backgroundColor: "#fff",
+    // backgroundColor: "#fff",
     borderRadius: 20,
     padding: 6,
     elevation: 3,
+    borderWidth: 1,
   },
   backButtonRTL: {
     left: undefined,
@@ -433,6 +476,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 8,
     marginTop: 16,
+    borderWidth: 1,
   },
 
   detailsContainer: { padding: 16 },
@@ -461,18 +505,22 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: "700",
-    color: "#5B7357",
+    // color: "#5B7357",
     marginTop: 18,
     marginBottom: 8,
   },
 
-  openingHours: { fontSize: 14, color: "#333", fontWeight: "500" },
+  openingHours: {
+    fontSize: 14,
+    //color: "#333", 
+    fontWeight: "500"
+  },
 
   centered: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#fff",
+    // backgroundColor: "#fff",
   },
 
   chipsWrap: {
@@ -485,16 +533,16 @@ const styles = StyleSheet.create({
   },
 
   chip: {
-    backgroundColor: "#EEF3EE",
+    // backgroundColor: "#EEF3EE",
     borderWidth: 1,
-    borderColor: "#D7E3D7",
+    // borderColor: "#D7E3D7",
     paddingVertical: 6,
     paddingHorizontal: 10,
     borderRadius: 999,
   },
 
   chipText: {
-    color: "#2E3D2E",
+    // color: "#2E3D2E",
     fontSize: 13,
     fontWeight: "600",
     textTransform: "capitalize",

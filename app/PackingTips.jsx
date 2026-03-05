@@ -14,6 +14,7 @@ import ThemedViewSecond from "../components/ThemedViewSecond";
 import ThemedContent from "../components/ThemedContent";
 import { useTranslation } from "react-i18next";
 import { I18nManager } from "react-native";
+import { useAppTheme } from "../context/ThemeProvider";
 
 /**
  * PackingTips.jsx (fixed)
@@ -113,6 +114,7 @@ const PackingTips = () => {
   const router = useRouter();
   const { t, i18n } = useTranslation();
   const isRTL = i18n.language?.startsWith("ar") || I18nManager.isRTL;
+  const { theme, themeMode } = useAppTheme();
 
   const { plan, selectedDay, dayIndex, locationsJson, returnTo, planId } = useLocalSearchParams();
 
@@ -423,8 +425,9 @@ const PackingTips = () => {
               {t("no_trip_data")}
             </Text>
 
-            <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-              <Ionicons name="arrow-back-outline" size={18} color="#fff" />
+            <TouchableOpacity onPress={() => router.back()} style={[styles.backBtn, { backgroundColor: theme.accent }]}>
+              <Ionicons name="arrow-back-outline" size={18} color="#fff"
+                style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }} />
               <Text style={styles.backBtnText}>{t("go_back")}</Text>
             </TouchableOpacity>
           </View>
@@ -435,39 +438,41 @@ const PackingTips = () => {
 
   return (
     <ThemedViewSecond style={{ flex: 1 }}>
-      <ThemedHeaderSecond showProfile={true} profileName="Packing Tips" onBack={goBackToPlanSameDay} />
+      <ThemedHeaderSecond showProfile={true} profileName={t("packing_title")} onBack={goBackToPlanSameDay} />
 
       <ThemedContent scrollable={false}>
-        <ScrollView contentContainerStyle={styles.container}>
+        <ScrollView contentContainerStyle={[styles.container, { backgroundColor: theme.contentbackground }]}>
           {/* Summary */}
-          <View style={styles.summaryCard}>
-            <Text style={[styles.title, { textAlign: isRTL ? "right" : "left" }]}>
+          <View style={[styles.summaryCard, { backgroundColor: theme.uiBackground }]}>
+            <Text style={[styles.title, { textAlign: isRTL ? "right" : "left", color: theme.title }]}>
               {destinationName}
             </Text>
 
             <View style={[styles.chipsRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
-              <View style={styles.chip}>
-                <Ionicons name="pricetag-outline" size={14} color="#4A6741" />
-                <Text style={styles.chipText}>{tripTypeLabel}</Text>
+              <View style={[styles.chip, { backgroundColor: theme.contentbackground }]}>
+                <Ionicons name="pricetag-outline" size={14} color={theme.iconColor || theme.accent} />
+                <Text style={[styles.chipText, { color: theme.label }]}>{tripTypeLabel}</Text>
               </View>
 
-              <View style={styles.chip}>
-                <Ionicons name="calendar-outline" size={14} color="#4A6741" />
-                <Text style={styles.chipText}>{prettyDateText}</Text>
+              <View style={[styles.chip, { backgroundColor: theme.contentbackground }]}>
+                <Ionicons name="calendar-outline" size={14} color={theme.iconColor || theme.accent} />
+                <Text style={[styles.chipText, { color: theme.label }]}>{prettyDateText}</Text>
               </View>
             </View>
 
             {loading ? (
               <View style={{ marginTop: 12, flexDirection: "row", alignItems: "center" }}>
                 <ActivityIndicator />
-                <Text style={{ marginLeft: 10, color: "#555" }}>{t("loading_weather")}</Text>
+                <Text style={{ marginLeft: 10, color: theme.subtitle }}>
+                  {t("loading_weather")}
+                </Text>
               </View>
             ) : error ? (
               <Text style={[styles.errorText, { textAlign: isRTL ? "right" : "left" }]}>{error}</Text>
             ) : (
               <View style={styles.weatherRow}>
-                <Ionicons name="partly-sunny-outline" size={18} color="#4A6741" />
-                <Text style={[styles.weatherText, { textAlign: isRTL ? "right" : "left" }]}>
+                <Ionicons name="partly-sunny-outline" size={18} color={theme.iconColor || theme.accent} />
+                <Text style={[styles.weatherText, { textAlign: isRTL ? "right" : "left", color: theme.subtitle }]}>
                   {weatherSummaryText}
                 </Text>
               </View>
@@ -476,32 +481,33 @@ const PackingTips = () => {
 
           {/* Tips */}
           <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { textAlign: isRTL ? "right" : "left" }]}>
+            <Text style={[styles.sectionTitle, { textAlign: isRTL ? "right" : "left", color: theme.title }]}>
               {t("what_to_pack")}
             </Text>
 
             {loading && !weatherDaily ? (
               <View style={styles.centerSmall}>
-                <ActivityIndicator />
-                <Text style={{ marginTop: 8, color: "#666" }}>{t("preparing_tips")}</Text>
+                <ActivityIndicator color={theme.accent} />
+                <Text style={{ marginTop: 8, color: theme.subtitle }}>{t("preparing_tips")}</Text>
               </View>
             ) : (
               <View style={styles.tipsGrid}>
                 {mergedTips.map((tipItem) => (
-                  <View key={tipItem.id} style={styles.tipItem}>
-                    <View style={styles.tipIcon}>
-                      <Ionicons name={tipItem.icon} size={22} color="#4A6741" />
+                  <View key={tipItem.id} style={[styles.tipItem, { backgroundColor: theme.uiBackground }]}>
+                    <View style={[styles.tipIcon, { backgroundColor: theme.contentbackground }]}>
+                      <Ionicons name={tipItem.icon} size={22} color={theme.iconColor || theme.accent} />
                     </View>
-                    <Text style={styles.tipLabel}>{t(tipItem.labelKey)}</Text>
+                    <Text style={[styles.tipLabel, { color: theme.label }]}>{t(tipItem.labelKey)}</Text>
                   </View>
                 ))}
               </View>
             )}
           </View>
 
-          {/* ✅ Back */}
-          <TouchableOpacity onPress={goBackToPlanSameDay} style={styles.backBtn}>
-            <Ionicons name="arrow-back-outline" size={18} color="#fff" />
+          {/* Back */}
+          <TouchableOpacity onPress={goBackToPlanSameDay} style={[styles.backBtn, { backgroundColor: theme.accent }]}>
+            <Ionicons name="arrow-back-outline" size={18} color="#fff"
+            />
             <Text style={styles.backBtnText}>{t("back_to_plan")}</Text>
           </TouchableOpacity>
         </ScrollView>
@@ -513,37 +519,57 @@ const PackingTips = () => {
 export default PackingTips;
 
 const styles = StyleSheet.create({
-  container: { padding: 15, backgroundColor: "#fff" },
+  container: {
+    padding: 15,
+    // backgroundColor: "#fff"
+  },
   summaryCard: {
-    backgroundColor: "#F9F9F9",
+    // backgroundColor: "#F9F9F9",
     borderRadius: 16,
     padding: 14,
     elevation: 2,
     marginBottom: 14,
   },
-  title: { fontSize: 18, fontWeight: "800", color: "#333", marginBottom: 8, textAlign: "left" },
+  title: {
+    fontSize: 18, fontWeight: "800",
+    //color: "#333",
+    marginBottom: 8, textAlign: "left"
+  },
   chipsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#EDEDED",
+    // backgroundColor: "#EDEDED",
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
     gap: 6,
   },
-  chipText: { color: "#333", fontSize: 12, fontWeight: "700", textTransform: "capitalize" },
+  chipText: {
+    // color: "#333", 
+    fontSize: 12, fontWeight: "700", textTransform: "capitalize"
+  },
+
   weatherRow: { flexDirection: "row", alignItems: "center", marginTop: 12, gap: 8 },
-  weatherText: { color: "#555", fontWeight: "700", textAlign: "left" },
+
+  weatherText: {
+    //color: "#555",
+    fontWeight: "700", textAlign: "left"
+  },
+
   section: { marginTop: 6 },
   sectionTitle: { fontSize: 15, fontWeight: "800", color: "#333", marginBottom: 10, textAlign: "left" },
   tipsGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
-  tipItem: { width: "48%", backgroundColor: "#F9F9F9", borderRadius: 16, padding: 12, marginBottom: 10, elevation: 1 },
+  tipItem: {
+    width: "48%",
+    //backgroundColor: "#F9F9F9",
+    borderRadius: 16, padding: 12, marginBottom: 10, elevation: 1
+  },
   tipIcon: {
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: "#EAF3E7",
+    //backgroundColor: "#EAF3E7",
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 8,
@@ -555,7 +581,7 @@ const styles = StyleSheet.create({
   errorText: { color: "#B00020", fontWeight: "700", marginTop: 10, textAlign: "left" },
   backBtn: {
     marginTop: 14,
-    backgroundColor: "#4A6741",
+    //backgroundColor: "#4A6741",
     paddingVertical: 12,
     borderRadius: 12,
     alignItems: "center",
