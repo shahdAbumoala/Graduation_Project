@@ -958,97 +958,90 @@ const TripPlan = () => {
     //const goHome = () => router.replace("/home");
 
     async function onConfirmPlan({ goHomeAfter = false } = {}) {
-        try {
+            try {
             setSavingPlan(true);
 
             const user_id = user?.userId;
             const firebase_uid = user?.firebase_uid;
 
-            // alert(t("tripplan_login_first"));
-            // return;
             if (!user_id || !firebase_uid) {
-                Alert.alert(
-                    t("tripplan_login_first_title"),
-                    t("tripplan_login_first_body"),
-                    [
-                        { text: t("cancel"), style: "cancel" },
-                        {
-                            text: t("login_now"),
-                            onPress: async () => {
-                                try {
-                                    if (!PENDING_PLAN_KEY) {
-                                        Alert.alert(t("error"), t("tripplan_pending_save_failed"));
-                                        return;
-                                    }
-                                    // await AsyncStorage.setItem(
-                                    //     PENDING_PLAN_KEY,
-                                    //     JSON.stringify({
-                                    //         tripRequest,
-                                    //         finalPlan,
-                                    //         createdAt: Date.now(),
-                                    //     })
-                                    // );
-                                    await AsyncStorage.setItem(
-                                        PENDING_PLAN_KEY,
-                                        JSON.stringify({
-                                            tripRequest,
-                                            finalPlan,
-                                            locationsJson: JSON.stringify(normalizedLocations || []),
-                                            createdAt: Date.now(),
-                                        })
-                                    );
+            Alert.alert(
+                t("tripplan_login_first_title"),
+                t("tripplan_login_first_body"),
+                [
+                { text: t("cancel"), style: "cancel" },
+                {
+                    text: t("login_now"),
+                    onPress: async () => {
+                    try {
+                        if (!PENDING_PLAN_KEY) {
+                        Alert.alert(t("error"), t("tripplan_pending_save_failed"));
+                        return;
+                        }
 
-                                    await AsyncStorage.setItem(
-                                        POST_LOGIN_REDIRECT_KEY,
-                                        JSON.stringify({
-                                            pathname: "/TripPlan",
-                                            params: { pendingKey: PENDING_PLAN_KEY || "" },
-                                        })
-                                    );
+                        await AsyncStorage.setItem(
+                        PENDING_PLAN_KEY,
+                        JSON.stringify({
+                            tripRequest,
+                            finalPlan,
+                            locationsJson: JSON.stringify(normalizedLocations || []),
+                            createdAt: Date.now(),
+                        })
+                        );
 
-                                    router.push({
-                                        pathname: "/login",
-                                        params: { pendingKey: PENDING_PLAN_KEY },
-                                    });
-                                } catch (e) {
-                                    console.log("Failed to save pending plan:", e?.message);
-                                    Alert.alert(t("error"), t("tripplan_pending_save_failed"));
-                                }
-                            },
-                        },
-                    ]
-                );
-                return;
+                        await AsyncStorage.setItem(
+                        POST_LOGIN_REDIRECT_KEY,
+                        JSON.stringify({
+                            pathname: "/TripPlan",
+                            params: { pendingKey: PENDING_PLAN_KEY || "" },
+                        })
+                        );
+
+                        router.push({
+                        pathname: "/login",
+                        params: { pendingKey: PENDING_PLAN_KEY },
+                        });
+                    } catch (e) {
+                        console.log("Failed to save pending plan:", e?.message);
+                        Alert.alert(t("error"), t("tripplan_pending_save_failed"));
+                    }
+                    },
+                },
+                ]
+            );
+            return;
             }
-
 
             if (loading) {
-                alert(t("tripplan_account_loading"));
-                return;
+            alert(t("tripplan_account_loading"));
+            return;
             }
 
-            const res = await fetch("https://wallet-api-l77z.onrender.com/api/confirmed-trip-plans", {
+            const res = await fetch(
+            "https://wallet-api-l77z.onrender.com/api/confirmed-trip-plans",
+            {
                 method: "POST",
                 headers: {
-                    "Content-Type": "application/json",
-                    "user-id": String(user_id),
-                    "firebase-uid": String(firebase_uid),
+                "Content-Type": "application/json",
+                "user-id": String(user_id),
+                "firebase-uid": String(firebase_uid),
                 },
                 body: JSON.stringify({
-                    title: `${tripRequest?.destinationName || tripRequest?.destinationId} - ${tripRequest?.tripType}`,
-                    answeredSurvey: false,
-                    published: false,
-                    tripRequest,
-                    finalPlan,
+                title: `${tripRequest?.destinationName || tripRequest?.destinationId} - ${tripRequest?.tripType}`,
+                answeredSurvey: false,
+                published: false,
+                tripRequest,
+                finalPlan,
                 }),
-            });
+            }
+            );
 
             const text = await res.text();
             let data;
             try {
-                data = JSON.parse(text);
+            data = JSON.parse(text);
             } catch {
-                throw new Error("Server returned non-JSON: " + text.slice(0, 80));
+            throw new Error("Server returned non-JSON: " + text.slice(0, 80));
             }
 
             if (!res.ok) throw new Error(data?.message || "Failed to confirm plan");
@@ -1056,49 +1049,232 @@ const TripPlan = () => {
             setIsConfirmed(true);
 
             if (EDIT_KEY) await AsyncStorage.removeItem(EDIT_KEY);
-            if (ALERT_SHOWN_KEY) {
-                await AsyncStorage.removeItem(ALERT_SHOWN_KEY);
-            }
+            if (ALERT_SHOWN_KEY) await AsyncStorage.removeItem(ALERT_SHOWN_KEY);
 
+            // ✅ First success message
             Alert.alert(
-                t("tripplan_reminder_title"),
-                t("tripplan_reminder_question"),
-                [
-                    { text: t("no_thanks"), style: "cancel" },
-                    {
+            t("tripplan_confirmed_success_title") || "Trip confirmed!",
+            t("tripplan_confirmed_success"),
+            [
+                {
+                text: "OK",
+                onPress: () => {
+                    // Ask about reminder
+                    Alert.alert(
+                    t("tripplan_reminder_title"),
+                    t("tripplan_reminder_question"),
+                    [
+                        {
+                        text: t("no_thanks"),
+                        style: "cancel",
+                        onPress: () => {
+                            goHome();
+                        },
+                        },
+                        {
                         text: t("yes"),
                         onPress: async () => {
-                            const tripId = data?.id || data?.saved_trip_plan_id || "trip";
-                            const tripStart = computeTripStartDateTime(tripRequest);
+                            const tripId =
+                            data?.id || data?.saved_trip_plan_id || "trip";
+
+                            const tripStart =
+                            computeTripStartDateTime(tripRequest);
 
                             const notifId = await scheduleTripReminder({
-                                tripId,
-                                destinationName: tripRequest?.destinationName,
-                                tripStartDateTime: tripStart,
+                            tripId,
+                            destinationName: tripRequest?.destinationName,
+                            tripStartDateTime: tripStart,
                             });
 
                             if (!notifId) {
-                                Alert.alert(
-                                    t("tripplan_reminder_failed_title")
-                                );
+                            Alert.alert(
+                                t("tripplan_reminder_failed_title"),
+                                "",
+                                [{ text: "OK", onPress: goHome }]
+                            );
                             } else {
-                                Alert.alert(t("done"), t("tripplan_reminder_scheduled"));
+                            Alert.alert(
+                                t("done"),
+                                t("tripplan_reminder_scheduled"),
+                                [{ text: "OK", onPress: goHome }]
+                            );
                             }
                         },
-                    },
-                ]
+                        },
+                    ]
+                    );
+                },
+                },
+            ]
             );
 
-            alert(t("tripplan_confirmed_success"));
-            if (goHomeAfter) goHome();
             return true;
-        } catch (e) {
+
+            } catch (e) {
             alert(e.message);
             return false;
-        } finally {
+            } finally {
             setSavingPlan(false);
-        }
-    }
+            }
+            }
+
+
+    // async function onConfirmPlan({ goHomeAfter = false } = {}) {
+    //     try {
+    //         setSavingPlan(true);
+
+    //         const user_id = user?.userId;
+    //         const firebase_uid = user?.firebase_uid;
+
+    //         // alert(t("tripplan_login_first"));
+    //         // return;
+    //         if (!user_id || !firebase_uid) {
+    //             Alert.alert(
+    //                 t("tripplan_login_first_title"),
+    //                 t("tripplan_login_first_body"),
+    //                 [
+    //                     { text: t("cancel"), style: "cancel" },
+    //                     {
+    //                         text: t("login_now"),
+    //                         onPress: async () => {
+    //                             try {
+    //                                 if (!PENDING_PLAN_KEY) {
+    //                                     Alert.alert(t("error"), t("tripplan_pending_save_failed"));
+    //                                     return;
+    //                                 }
+    //                                 // await AsyncStorage.setItem(
+    //                                 //     PENDING_PLAN_KEY,
+    //                                 //     JSON.stringify({
+    //                                 //         tripRequest,
+    //                                 //         finalPlan,
+    //                                 //         createdAt: Date.now(),
+    //                                 //     })
+    //                                 // );
+    //                                 await AsyncStorage.setItem(
+    //                                     PENDING_PLAN_KEY,
+    //                                     JSON.stringify({
+    //                                         tripRequest,
+    //                                         finalPlan,
+    //                                         locationsJson: JSON.stringify(normalizedLocations || []),
+    //                                         createdAt: Date.now(),
+    //                                     })
+    //                                 );
+
+    //                                 await AsyncStorage.setItem(
+    //                                     POST_LOGIN_REDIRECT_KEY,
+    //                                     JSON.stringify({
+    //                                         pathname: "/TripPlan",
+    //                                         params: { pendingKey: PENDING_PLAN_KEY || "" },
+    //                                     })
+    //                                 );
+
+    //                                 router.push({
+    //                                     pathname: "/login",
+    //                                     params: { pendingKey: PENDING_PLAN_KEY },
+    //                                 });
+    //                             } catch (e) {
+    //                                 console.log("Failed to save pending plan:", e?.message);
+    //                                 Alert.alert(t("error"), t("tripplan_pending_save_failed"));
+    //                             }
+    //                         },
+    //                     },
+    //                 ]
+    //             );
+    //             return;
+    //         }
+
+
+    //         if (loading) {
+    //             alert(t("tripplan_account_loading"));
+    //             return;
+    //         }
+
+    //         const res = await fetch("https://wallet-api-l77z.onrender.com/api/confirmed-trip-plans", {
+    //             method: "POST",
+    //             headers: {
+    //                 "Content-Type": "application/json",
+    //                 "user-id": String(user_id),
+    //                 "firebase-uid": String(firebase_uid),
+    //             },
+    //             body: JSON.stringify({
+    //                 title: `${tripRequest?.destinationName || tripRequest?.destinationId} - ${tripRequest?.tripType}`,
+    //                 answeredSurvey: false,
+    //                 published: false,
+    //                 tripRequest,
+    //                 finalPlan,
+    //             }),
+    //         });
+
+    //         const text = await res.text();
+    //         let data;
+    //         try {
+    //             data = JSON.parse(text);
+    //         } catch {
+    //             throw new Error("Server returned non-JSON: " + text.slice(0, 80));
+    //         }
+
+    //         if (!res.ok) throw new Error(data?.message || "Failed to confirm plan");
+
+    //         setIsConfirmed(true);
+
+    //         if (EDIT_KEY) await AsyncStorage.removeItem(EDIT_KEY);
+    //         if (ALERT_SHOWN_KEY) {
+    //             await AsyncStorage.removeItem(ALERT_SHOWN_KEY);
+    //         }
+
+    //        Alert.alert(
+    //         t("tripplan_reminder_title"),
+    //         t("tripplan_reminder_question"),
+    //         [
+    //             {
+    //             text: t("no_thanks"),
+    //             style: "cancel",
+    //             onPress: () => {
+    //                 Alert.alert(t("done"), t("tripplan_confirmed_success"), [
+    //                 { text: "OK", onPress: goHome },
+    //                 ]);
+    //             },
+    //             },
+    //             {
+    //             text: t("yes"),
+    //             onPress: async () => {
+    //                 const tripId = data?.id || data?.saved_trip_plan_id || "trip";
+    //                 const tripStart = computeTripStartDateTime(tripRequest);
+
+    //                 const notifId = await scheduleTripReminder({
+    //                 tripId,
+    //                 destinationName: tripRequest?.destinationName,
+    //                 tripStartDateTime: tripStart,
+    //                 });
+
+    //                 if (!notifId) {
+    //                 Alert.alert(
+    //                     t("tripplan_reminder_failed_title"),
+    //                     "",
+    //                     [{ text: "OK", onPress: goHome }]
+    //                 );
+    //                 } else {
+    //                 Alert.alert(
+    //                     t("done"),
+    //                     t("tripplan_reminder_scheduled"),
+    //                     [{ text: "OK", onPress: goHome }]
+    //                 );
+    //                 }
+    //             },
+    //             },
+    //         ]
+    //         );
+
+    //         alert(t("tripplan_confirmed_success"));
+    //         goHome();
+    //         return true;
+    //     } catch (e) {
+    //         alert(e.message);
+    //         return false;
+    //     } finally {
+    //         setSavingPlan(false);
+    //     }
+    // }
 
     const handleHeaderBack = () => {
         // const goHome = () => router.replace("/home");

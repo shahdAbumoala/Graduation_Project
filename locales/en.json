@@ -186,6 +186,7 @@
     "tripplan_reminder_failed_body": "Notifications are disabled or the reminder time is already in the past.",
     "tripplan_reminder_scheduled": "Reminder scheduled for 1 day before your trip.",
     "tripplan_confirmed_success": "Plan confirmed successfully!",
+    "tripplan_confirmed_success_title": "Plan Confirmed ✅",
     "tripplan_confirm_leave_title": "Confirm trip?",
     "tripplan_confirm_leave_body": "You haven't confirmed this trip yet. Do you want to confirm it now?",
     "tripplan_choose_replacement": "Choose a replacement",
