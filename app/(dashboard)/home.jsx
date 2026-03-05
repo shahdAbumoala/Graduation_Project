@@ -12,20 +12,18 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useFocusEffect } from "expo-router";
 import { useTranslation } from "react-i18next";
-
 import ThemedViewSecond from "../../components/ThemedViewSecond";
 import ThemedHeader from "../../components/ThemedHeader";
 import ThemedContent from "../../components/ThemedContent";
 import Spacer from "../../components/Spacer";
-
 import { useAuth } from "../../context/authContext";
 import { usePublishedTripPlans } from "../../hooks/home/usePublishedTripPlans";
 import { useRateTripPlan } from "../../hooks/home/useRateTripPlan";
 import { useTodayTripPlan } from "../../hooks/home/useTodayTripPlan";
 import { useToggleSaveTripPlan } from "../../hooks/home/useToggleSaveTripPlan";
-
 import { useLanguage } from "../../i18n/LanguageProvider";
 import { API_URL } from "../../constants/api";
+import { useAppTheme } from "../../context/ThemeProvider";
 
 /* ================= HELPERS ================= */
 
@@ -54,6 +52,7 @@ export default function Home() {
   const { t } = useTranslation();
   const { lang } = useLanguage();
   const isRTL = lang === "ar";
+  const { theme } = useAppTheme();
 
   const { data: trips = [], loading, refetch } =
     usePublishedTripPlans();
@@ -169,7 +168,7 @@ export default function Home() {
           {/* ================= TODAY ================= */}
 
           {!todayLoading && todayTrip && (
-            <View style={styles.todayCard}>
+            <View style={[styles.todayCard, { borderColor: theme.accent ?? "#5B7357" }]}>
               <Image
                 source={{ uri: getTripImage(todayTrip) }}
                 style={styles.todayImage}
@@ -179,6 +178,7 @@ export default function Home() {
                 style={[
                   styles.todayBadge,
                   isRTL ? { left: 12 } : { right: 12 },
+                  { backgroundColor: theme.accent ?? "#5B7357" },
                 ]}
               >
                 <Text style={styles.todayBadgeText}>
@@ -186,37 +186,32 @@ export default function Home() {
                 </Text>
               </View>
 
-              <View style={styles.todayBody}>
-                <Text
-                  style={[
-                    styles.title,
-                    { textAlign: isRTL ? "right" : "left" },
-                  ]}
-                >
+              <View style={[styles.todayBody, { backgroundColor: theme.contentbackground }]}>
+                <Text style={[styles.title, { textAlign: isRTL ? "right" : "left", color: theme.title }]}>
                   {todayTrip.title}
                 </Text>
 
-                <Text style={styles.metaText}>
+                <Text style={[styles.metaText, { color: theme.subtitle }]}>
                   {todayTrip.city_id} |{" "}
                   {todayTrip.trip_type_slug} |{" "}
                   {todayTrip.audience_tag}
                 </Text>
 
-                <Text style={styles.metaText}>
+                <Text style={[styles.metaText, { color: theme.subtitle }]}>
                   {t("home_budget")} ${todayTrip.budget_max}
                 </Text>
 
-                <Text style={styles.metaText}>
+                <Text style={[styles.metaText, { color: theme.subtitle }]}>
                   {formatDate(todayTrip.start_date)} →{" "}
                   {formatDate(todayTrip.end_date)}
                 </Text>
 
-                <Text style={styles.daysText}>
+                <Text style={[styles.daysText, { color: theme.accent ?? "#5B7357" }]}>
                   {todayTrip.total_days} {t("common_days")}
                 </Text>
 
                 <TouchableOpacity
-                  style={styles.itineraryBtn}
+                  style={[styles.itineraryBtn, { backgroundColor: theme.accent ?? "#5B7357" }]}
                   onPress={() => openPlan(todayTrip.id)}
                 >
                   <Text style={styles.itineraryBtnText}>
@@ -229,12 +224,7 @@ export default function Home() {
 
           <Spacer />
 
-          <Text
-            style={[
-              styles.sectionTitle,
-              { textAlign: isRTL ? "right" : "left" },
-            ]}
-          >
+          <Text style={[styles.sectionTitle, { textAlign: isRTL ? "right" : "left", color: theme.title }]}>
             {t("home_pre_made_trip_plans")}
           </Text>
 
@@ -252,7 +242,10 @@ export default function Home() {
             return (
               <TouchableOpacity
                 key={trip.id}
-                style={styles.card}
+                style={[
+                  styles.card,
+                  { backgroundColor: theme.contentbackground, borderColor: theme.placeholderBorderColor },
+                ]}
                 activeOpacity={0.9}
                 onPress={() => openPlan(trip.id)}
               >
@@ -276,7 +269,7 @@ export default function Home() {
                     <Text
                       style={[
                         styles.title,
-                        { textAlign: isRTL ? "right" : "left" },
+                        { textAlign: isRTL ? "right" : "left", color: theme.title },
                       ]}
                       numberOfLines={1}
                     >
@@ -297,23 +290,19 @@ export default function Home() {
                               : "bookmark-outline"
                           }
                           size={20}
-                          color={
-                            isSaved
-                              ? "#5B7357"
-                              : "#6B7280"
-                          }
+                          color={isSaved ? (theme.accent ?? "#5B7357") : theme.subtitle}
                         />
                       </TouchableOpacity>
                     )}
                   </View>
 
-                  <Text style={styles.metaText}>
+                  <Text style={[styles.metaText, { color: theme.subtitle }]}>
                     {trip.city_id} |{" "}
                     {trip.trip_type_slug} |{" "}
                     {trip.audience_tag}
                   </Text>
 
-                  <Text style={styles.metaText}>
+                  <Text style={[styles.metaText, { color: theme.subtitle }]}>
                     {t("home_budget")} ${trip.budget_max}
                   </Text>
 
@@ -325,10 +314,10 @@ export default function Home() {
                         size={16}
                         color="#FACC15"
                       />
-                      <Text style={styles.ratingText}>
+                      <Text style={[styles.ratingText, { color: theme.label }]}>
                         {rating.toFixed(1)}
                       </Text>
-                      <Text style={styles.totalRatingText}>
+                      <Text style={[styles.totalRatingText, { color: theme.subtitle }]}>
                         ({total})
                       </Text>
 
@@ -366,12 +355,8 @@ export default function Home() {
                     </View>
 
                     <View style={styles.viewsRow}>
-                      <Ionicons
-                        name="eye-outline"
-                        size={15}
-                        color="#9CA3AF"
-                      />
-                      <Text style={styles.viewsText}>
+                      <Ionicons name="eye-outline" size={15} color={theme.subtitle} />
+                      <Text style={[styles.viewsText, { color: theme.subtitle }]}>
                         {trip.number_of_seens}
                       </Text>
                     </View>
@@ -398,7 +383,7 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
   card: {
-    backgroundColor: "#FFF",
+    // backgroundColor: "#FFF",
     borderRadius: 18,
     overflow: "hidden",
     marginBottom: 18,
@@ -423,7 +408,7 @@ const styles = StyleSheet.create({
   },
   metaText: {
     fontSize: 13,
-    color: "#6B7280",
+    // color: "#6B7280",
     marginTop: 4,
   },
   ratingRow: {
@@ -487,7 +472,7 @@ const styles = StyleSheet.create({
   daysText: {
     marginTop: 6,
     fontWeight: "700",
-    color: "#047857",
+    //color: "#047857",
   },
   itineraryBtn: {
     marginTop: 14,

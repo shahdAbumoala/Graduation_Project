@@ -25,7 +25,8 @@ export const Colors = {
         descriptionHome: "#918888",
         accent: "#5B7357",
         backIcon: "#FFFFFF",
-        iconColorpro: "#FFFFFF"
+        iconColorpro: "#FFFFFF",
+        accent: "#5B7357",
     },
     light: {
         text: "#d4d4d4",
@@ -48,7 +49,8 @@ export const Colors = {
         homeTitle: "#3A4937",
         descriptionHome: "#918888",
         accent: "#5B7357",
-        iconColorpro: "#FFFFFF"
+        iconColorpro: "#FFFFFF",
+        accent: "#5B7357",
 
     },
 }

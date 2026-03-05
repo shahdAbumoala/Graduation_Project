@@ -1,5 +1,4 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
-
 import {
     View,
     Text,
@@ -14,7 +13,6 @@ import {
     I18nManager,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Colors } from "../../constants/Colors";
 import { useRouter } from "expo-router";
 import ThemedHeaderSecond from "../../components/ThemedHeaderSecond";
 import ThemedViewSecond from "../../components/ThemedViewSecond";
@@ -26,6 +24,7 @@ import { useLocations } from "../../hooks/useLocations";
 import { useLocalSearchParams } from "expo-router";
 import { useLanguage } from "../../i18n/LanguageProvider";
 import { useTranslation } from "react-i18next";
+import { useAppTheme } from "../../context/ThemeProvider";
 
 
 const MIN_DIFF_MS = 30 * 60 * 1000; // 30 minutes in ms // The minimum time interval between the start and end times is (30 minutes).
@@ -84,8 +83,8 @@ const CreatePlan = () => {
     const router = useRouter();
     const { t } = useTranslation();
     const { lang } = useLanguage();
+    const { theme, themeMode } = useAppTheme();
 
-    // الأفضل تعتمد على I18nManager.isRTL (لأنك بتعمل reload بعد forceRTL)
     const isRTL = I18nManager.isRTL || lang === "ar";
 
     // direction helpers
@@ -818,11 +817,6 @@ const CreatePlan = () => {
                 tripStartTime: tripStartTime ? tripStartTime.toISOString() : null,
                 tripEndTime: tripEndTime ? tripEndTime.toISOString() : null,
                 tripDayTimes: tripDaysPayload,
-                // numPlaces: numPlaces ? Number(numPlaces) : null,
-                // wantHotel,
-                // hotelNights: hotelNights ? Number(hotelNights) : null,
-                // selectedNights: selectedNightKeys,
-                //placesPerDay,
             };
 
             console.log("Submitting Plan:\n", JSON.stringify(payload, null, 2));
@@ -839,7 +833,6 @@ const CreatePlan = () => {
             console.log("Submit failed:", e?.message);
             Alert.alert(t("error"), e?.message || "Submit failed");
         } finally {
-            // مهم جدًا
             setIsSubmitting(false);
         }
     };
@@ -920,12 +913,12 @@ const CreatePlan = () => {
 
                 {isSubmitting && (
                     <View style={styles.overlay}>
-                        <View style={styles.overlayCard}>
+                        <View style={[styles.overlayCard, { backgroundColor: theme.contentbackground }]}>
                             <ActivityIndicator size="large" color="#5B7357" />
-                            <Text style={[styles.overlayTitle, { textAlign }]}>
+                            <Text style={[styles.overlayTitle, { textAlign, color: theme.title }]}>
                                 {t("createplan_preparing_title")}
                             </Text>
-                            <Text style={[styles.overlaySub, { textAlign }]}>
+                            <Text style={[styles.overlaySub, { textAlign, color: theme.subtitle }]}>
                                 {t("createplan_preparing_subtitle")}
                             </Text>
                         </View>
@@ -939,61 +932,85 @@ const CreatePlan = () => {
                     <Text style={[styles.label, { textAlign }]}>{t("createplan_destination")}</Text>
 
                     <TouchableOpacity
-                        style={styles.dropdown}
+                        style={[
+                            styles.dropdown,
+                            { borderColor: theme.placeholderBorderColor, backgroundColor: theme.contentbackground },
+                        ]}
                         onPress={() => setDestinationModalVisible(true)}
                     >
-                        <Text style={{ flex: 1, textAlign: isRTL ? "right" : "left" }}>
+                        <Text style={{ flex: 1, textAlign, color: theme.label }}>
                             {destination || t("createplan_select_destination")}
                         </Text>
 
-                        <Ionicons name="chevron-down" size={18} color="#5B7357" />
+                        <Ionicons
+                            name="chevron-down"
+                            size={18}
+                            color={themeMode === "dark" ? "#fff" : "#5B7357"}
+                            style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }}
+                        />
                     </TouchableOpacity>
 
                     <Modal visible={destinationModalVisible} animationType="slide">
-                        <View style={styles.modalHeader}>
-                            <TextInput
-                                placeholder={t("createplan_search_city")}
-                                value={destinationSearch}
-                                onChangeText={setDestinationSearch}
-                                style={[styles.searchInput, { textAlign: isRTL ? "right" : "left" }]}
-                            />
-                            <TouchableOpacity
-                                onPress={() => setDestinationModalVisible(false)}
-                                style={styles.modalClose}
+                        <View style={{ flex: 1, backgroundColor: theme.contentbackground }}>
+                            <View
+                                style={[
+                                    styles.modalHeader,
+                                    { backgroundColor: theme.contentbackground, borderColor: theme.placeholderBorderColor },
+                                ]}
                             >
-                                <Text>{t("createplan_close")}</Text>
-                            </TouchableOpacity>
-                        </View>
-
-                        <ScrollView contentContainerStyle={{
-                            alignItems: isRTL ? "flex-end" : "flex-start",
-                        }}>
-                            {filteredCities.map((city) => (
+                                <TextInput
+                                    placeholder={t("createplan_search_city")}
+                                    value={destinationSearch}
+                                    onChangeText={setDestinationSearch}
+                                    style={[styles.searchInput,
+                                    {
+                                        textAlign,
+                                        backgroundColor: theme.contentbackground,
+                                        borderColor: theme.placeholderBorderColor,
+                                        color: theme.label,
+                                    }, { textAlign: isRTL ? "right" : "left" }]}
+                                    placeholderTextColor={theme.placeholderTextColor}
+                                />
                                 <TouchableOpacity
-                                    key={city.id}
-                                    style={[
-                                        styles.modalRow,
-                                        {
-                                            justifyContent: "flex-start",
-                                            alignItems: isRTL ? "flex-end" : "flex-start",
-                                            width: "100%",
-                                        },
-                                    ]}
-                                    onPress={() =>
-                                        handleSelectDestination({
-                                            id: city.id,
-                                            name: city.name,
-                                            lat: city.center_lat,
-                                            lng: city.center_lng,
-                                        })
-                                    }
+                                    onPress={() => setDestinationModalVisible(false)}
+                                    style={styles.modalClose}
                                 >
-                                    <Text style={{ textAlign: isRTL ? "right" : "left", width: "100%" }}>
-                                        {city.name}
-                                    </Text>
+                                    <Text style={{ color: theme.label }}>{t("createplan_close")}</Text>
                                 </TouchableOpacity>
-                            ))}
-                        </ScrollView>
+                            </View>
+
+                            <ScrollView contentContainerStyle={{
+                                alignItems: isRTL ? "flex-end" : "flex-start",
+                            }}>
+                                {filteredCities.map((city) => (
+                                    <TouchableOpacity
+                                        key={city.id}
+                                        style={[
+                                            styles.modalRow,
+                                            {
+                                                backgroundColor: theme.contentbackground,
+                                                borderColor: theme.placeholderBorderColor,
+                                                justifyContent: "flex-start",
+                                                alignItems: isRTL ? "flex-end" : "flex-start",
+                                                width: "100%",
+                                            },
+                                        ]}
+                                        onPress={() =>
+                                            handleSelectDestination({
+                                                id: city.id,
+                                                name: city.name,
+                                                lat: city.center_lat,
+                                                lng: city.center_lng,
+                                            })
+                                        }
+                                    >
+                                        <Text style={{ textAlign: isRTL ? "right" : "left", width: "100%", color: theme.label }}>
+                                            {city.name}
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </ScrollView>
+                        </View>
                     </Modal>
 
                     <Text style={[styles.label, { textAlign }]}>{t("createplan_recommended_for")}</Text>
@@ -1005,7 +1022,8 @@ const CreatePlan = () => {
                             return (
                                 <TouchableOpacity
                                     key={tag}
-                                    style={[styles.modalRow, { justifyContent: "flex-start", flexDirection: rowDir }]}
+                                    style={[styles.modalRow,
+                                    { borderColor: theme.placeholderBorderColor, backgroundColor: theme.contentbackground }, { justifyContent: "flex-start", flexDirection: rowDir }]}
                                     onPress={() => setAudienceTag(tag)}
                                 >
                                     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -1014,7 +1032,7 @@ const CreatePlan = () => {
                                             size={20}
                                             color="#5B7357"
                                         />
-                                        <Text style={{ textAlign }}>{t(audienceLabelKey(tag))}</Text>
+                                        <Text style={{ textAlign, color: theme.label }}>{t(audienceLabelKey(tag))}</Text>
                                     </View>
                                 </TouchableOpacity>
                             );
@@ -1035,47 +1053,55 @@ const CreatePlan = () => {
                     {/* Budget */}
                     <Text style={[styles.label, { textAlign }]}>{t("createplan_max_budget")}</Text>
                     <TextInput
-                        style={[styles.input, { textAlign }]}
+                        style={[
+                            styles.input,
+                            {
+                                textAlign,
+                                backgroundColor: theme.contentbackground,
+                                borderColor: theme.placeholderBorderColor,
+                                color: theme.label,
+                            },
+                        ]}
+                        placeholderTextColor={theme.placeholderTextColor}
                         placeholder="Max budget"
                         keyboardType="numeric"
                         value={budgetMax}
                         onChangeText={setBudgetMax}
                     />
 
-                    {/* Start & End Date
-                    <Text style={styles.label}>Start & End Date</Text>
-                    <View style={{ flexDirection: "row", gap: 8 }}>
-                        <TouchableOpacity
-                            style={[styles.input, { flex: 1, justifyContent: "center" }]}
-                            onPress={() => openPicker("start", "date")}
-                        >
-                            <Text>{startDate ? formatDisplayDate(startDate) : "Select start"}</Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={[styles.input, { flex: 1, justifyContent: "center" }]}
-                            onPress={() => openPicker("end", "date")}
-                        >
-                            <Text>{endDate ? formatDisplayDate(endDate) : "Select end"}</Text>
-                        </TouchableOpacity>
-                    </View> */}
                     {/* Start & End Date */}
                     <Text style={[styles.label, { textAlign }]}>{t("createplan_start_end_date")}</Text>
                     <View style={{ flexDirection: rowDir, gap: 8 }}>
                         <TouchableOpacity
-                            style={[styles.input, { flex: 1, justifyContent: "center" }]}
+                            style={[
+                                styles.input,
+                                {
+                                    flex: 1,
+                                    justifyContent: "center",
+                                    backgroundColor: theme.contentbackground,
+                                    borderColor: theme.placeholderBorderColor,
+                                },
+                            ]}
                             onPress={() => openPicker("start", "date")}
                         >
-                            <Text style={{ textAlign }}>
+                            <Text style={{ textAlign, color: theme.label }}>
                                 {startDate ? formatDisplayDate(startDate) : t("createplan_select_start")}
                             </Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={[styles.input, { flex: 1, justifyContent: "center" }]}
+                            style={[
+                                styles.input,
+                                {
+                                    flex: 1,
+                                    justifyContent: "center",
+                                    backgroundColor: theme.contentbackground,
+                                    borderColor: theme.placeholderBorderColor,
+                                },
+                            ]}
                             onPress={() => openPicker("end", "date")}
                         >
-                            <Text style={{ textAlign }}>
+                            <Text style={{ textAlign, color: theme.label }}>
                                 {endDate ? formatDisplayDate(endDate) : t("createplan_select_end")}
                             </Text>
                         </TouchableOpacity>
@@ -1096,19 +1122,35 @@ const CreatePlan = () => {
 
                     <View style={{ flexDirection: rowDir, gap: 8 }}>
                         <TouchableOpacity
-                            style={[styles.input, { flex: 1, justifyContent: "center" }]}
+                            style={[
+                                styles.input,
+                                {
+                                    flex: 1,
+                                    justifyContent: "center",
+                                    backgroundColor: theme.contentbackground,
+                                    borderColor: theme.placeholderBorderColor,
+                                },
+                            ]}
                             onPress={() => openGlobalTimePicker("tripStartTime")}
                         >
-                            <Text style={{ textAlign }}>
+                            <Text style={{ textAlign, color: theme.label }}>
                                 {tripStartTime ? formatTimeDisplay(tripStartTime) : t("createplan_start_time")}
                             </Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={[styles.input, { flex: 1, justifyContent: "center" }]}
+                            style={[
+                                styles.input,
+                                {
+                                    flex: 1,
+                                    justifyContent: "center",
+                                    backgroundColor: theme.contentbackground,
+                                    borderColor: theme.placeholderBorderColor,
+                                },
+                            ]}
                             onPress={() => openGlobalTimePicker("tripEndTime")}
                         >
-                            <Text style={{ textAlign }}>
+                            <Text style={{ textAlign, color: theme.label }}>
                                 {tripEndTime ? formatTimeDisplay(tripEndTime) : t("createplan_end_time")}
                             </Text>
                         </TouchableOpacity>
@@ -1137,19 +1179,35 @@ const CreatePlan = () => {
 
                                         <View style={{ flexDirection: rowDir, gap: 8 }}>
                                             <TouchableOpacity
-                                                style={[styles.input, { flex: 1, justifyContent: "center" }]}
+                                                style={[
+                                                    styles.input,
+                                                    {
+                                                        flex: 1,
+                                                        justifyContent: "center",
+                                                        backgroundColor: theme.contentbackground,
+                                                        borderColor: theme.placeholderBorderColor,
+                                                    },
+                                                ]}
                                                 onPress={() => openPerDayTimePicker(`tripStartDay_${dateKey}`)}
                                             >
-                                                <Text style={{ textAlign }}>
+                                                <Text style={{ textAlign, color: theme.label }}>
                                                     {dayRecord.start ? formatTimeDisplay(dayRecord.start) : t("createplan_start_time")}
                                                 </Text>
                                             </TouchableOpacity>
 
                                             <TouchableOpacity
-                                                style={[styles.input, { flex: 1, justifyContent: "center" }]}
+                                                style={[
+                                                    styles.input,
+                                                    {
+                                                        flex: 1,
+                                                        justifyContent: "center",
+                                                        backgroundColor: theme.contentbackground,
+                                                        borderColor: theme.placeholderBorderColor,
+                                                    },
+                                                ]}
                                                 onPress={() => openPerDayTimePicker(`tripEndDay_${dateKey}`)}
                                             >
-                                                <Text style={{ textAlign }}>
+                                                <Text style={{ textAlign, color: theme.label }}>
                                                     {dayRecord.end ? formatTimeDisplay(dayRecord.end) : t("createplan_end_time")}
                                                 </Text>
                                             </TouchableOpacity>
@@ -1163,17 +1221,17 @@ const CreatePlan = () => {
                     {/* Trip Type */}
                     <Text style={[styles.label, { textAlign }]}>{t("createplan_trip_type")}</Text>
                     <TouchableOpacity
-                        style={[styles.dropdown, { flexDirection: rowDir }]}
+                        style={[styles.dropdown, { flexDirection: rowDir, borderColor: theme.placeholderBorderColor, backgroundColor: theme.contentbackground }]}
                         onPress={() => setTripTypeModalVisible(true)}
                     >
-                        <Text style={{ flex: 1, textAlign }}>
+                        <Text style={{ flex: 1, textAlign, color: theme.label }}>
                             {selectedTripTypeObj?.name || t("createplan_select_trip_type")}
                         </Text>
 
                         <Ionicons
                             name="chevron-down"
                             size={18}
-                            color="#5B7357"
+                            color={themeMode === "dark" ? "#fff" : "#5B7357"}
                             style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }}
                         />
                     </TouchableOpacity>
@@ -1182,7 +1240,14 @@ const CreatePlan = () => {
                     <Text style={[styles.label, { textAlign }]}>{t("createplan_preferred_places_label")}</Text>
 
                     <TouchableOpacity
-                        style={[styles.dropdown, { flexDirection: rowDir }]}
+                        style={[
+                            styles.dropdown,
+                            {
+                                flexDirection: rowDir,
+                                borderColor: theme.placeholderBorderColor,
+                                backgroundColor: theme.contentbackground,
+                            },
+                        ]}
                         onPress={() => {
                             if (!selectedCity) {
                                 Alert.alert(t("createplan_note"), t("createplan_select_destination_first"));
@@ -1191,7 +1256,7 @@ const CreatePlan = () => {
                             setPlacesModalVisible(true);
                         }}
                     >
-                        <Text style={{ flex: 1, textAlign }}>
+                        <Text style={{ flex: 1, textAlign, color: theme.label }}>
                             {preferredPlaces.length
                                 ? preferredPlaces.map((p) => p.name).join(", ")
                                 : t("createplan_select_preferred_places")}
@@ -1200,7 +1265,7 @@ const CreatePlan = () => {
                         <Ionicons
                             name="chevron-down"
                             size={18}
-                            color="#5B7357"
+                            color={themeMode === "dark" ? "#fff" : "#5B7357"}
                             style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }}
                         />
                     </TouchableOpacity>
@@ -1208,118 +1273,138 @@ const CreatePlan = () => {
 
                     {/* Places Modal */}
                     <Modal visible={placesModalVisible} animationType="slide">
-                        <View style={[styles.modalHeader, { flexDirection: rowDir }]}>
-                            <TextInput
-                                placeholder={
-                                    destination ? t("createplan_search_places_in_city", { city: destination }) : t("createplan_choose_destination_first")
-                                }
-                                value={placesSearch}
-                                onChangeText={setPlacesSearch}
+                        <View style={{ flex: 1, backgroundColor: theme.contentbackground }}>
+                            <View
                                 style={[
-                                    styles.searchInput,
-                                    { textAlign, marginRight: 0, marginLeft: 0 },
-                                    isRTL ? { marginLeft: 12 } : { marginRight: 12 },
+                                    styles.modalHeader,
+                                    { flexDirection: rowDir, backgroundColor: theme.contentbackground, borderColor: theme.placeholderBorderColor },
                                 ]}
-                                editable={!!selectedCity}
-                            />
-                            <TouchableOpacity onPress={() => setPlacesModalVisible(false)} style={styles.modalClose}>
-                                <Text style={{ textAlign }}>{t("createplan_done")}</Text>
-                            </TouchableOpacity>
-                        </View>
+                            >
+                                <TextInput
+                                    placeholder={
+                                        destination ? t("createplan_search_places_in_city", { city: destination }) : t("createplan_choose_destination_first")
+                                    }
+                                    value={placesSearch}
+                                    onChangeText={setPlacesSearch}
+                                    style={[
+                                        styles.searchInput,
+                                        {
+                                            textAlign, backgroundColor: theme.contentbackground,
+                                            borderColor: theme.placeholderBorderColor,
+                                            color: theme.label, marginRight: 0, marginLeft: 0
+                                        },
+                                        isRTL ? { marginLeft: 12 } : { marginRight: 12 },
+                                    ]}
+                                    placeholderTextColor={theme.placeholderTextColor}
+                                    editable={!!selectedCity}
+                                />
+                                <TouchableOpacity onPress={() => setPlacesModalVisible(false)} style={styles.modalClose}>
+                                    <Text style={{ textAlign, color: theme.label }}>{t("createplan_done")}</Text>
+                                </TouchableOpacity>
+                            </View>
 
-                        {!selectedCity ? (
-                            <View style={{ padding: 20 }}>
-                                <Text style={{ textAlign }}>{t("createplan_select_destination_first")}</Text>
-                            </View>
-                        ) : !tripType ? (
-                            <View style={{ padding: 20 }}>
-                                <Text style={{ textAlign }}>{t("createplan_select_trip_type_first")}</Text>
-                            </View>
-                        ) : dbPlacesLoading ? (
-                            <View style={{ padding: 20 }}>
-                                <ActivityIndicator size="small" color="#5B7357" />
-                            </View>
-                        ) : (dbPlacesError || placesError) ? (
-                            <View style={{ padding: 20 }}>
-                                <Text style={{ color: "red", textAlign }}>{dbPlacesError || placesError}</Text>
-                            </View>
-                        ) : (
-                            <ScrollView>
-                                {filteredDbPlaces.map((item) => (
-                                    <TouchableOpacity
-                                        key={item.id}
-                                        style={[styles.modalRow, { flexDirection: rowDir }]}
-                                        onPress={() =>
-                                            togglePreferredPlace({
-                                                name: item.name,
-                                                placeId: item.googlePlaceId ?? item.google_place_id,
-                                                locationId: item.id,
-                                            })
-                                        }
-                                    >
-                                        <View style={{ flex: 1 }}>
-                                            <Text style={{ textAlign }}>{item.name}</Text>
-                                            {item.categoryName ? (
-                                                <Text style={{ fontSize: 12, color: "#666", textAlign }}>
-                                                    {item.categoryNameAr || item.categoryName || item.categorySlug || ""}
-                                                </Text>
+                            {!selectedCity ? (
+                                <View style={{ padding: 20 }}>
+                                    <Text style={{ textAlign, color: theme.label }}>{t("createplan_select_destination_first")}</Text>
+                                </View>
+                            ) : !tripType ? (
+                                <View style={{ padding: 20 }}>
+                                    <Text style={{ textAlign, color: theme.label }}>{t("createplan_select_trip_type_first")}</Text>
+                                </View>
+                            ) : dbPlacesLoading ? (
+                                <View style={{ padding: 20 }}>
+                                    <ActivityIndicator size="small" color="#5B7357" />
+                                </View>
+                            ) : (dbPlacesError || placesError) ? (
+                                <View style={{ padding: 20 }}>
+                                    <Text style={{ color: "red", textAlign }}>{dbPlacesError || placesError}</Text>
+                                </View>
+                            ) : (
+                                <ScrollView>
+                                    {filteredDbPlaces.map((item) => (
+                                        <TouchableOpacity
+                                            key={item.id}
+                                            style={[styles.modalRow,
+                                            { borderColor: theme.placeholderBorderColor, backgroundColor: theme.contentbackground }, { flexDirection: rowDir }]}
+                                            onPress={() =>
+                                                togglePreferredPlace({
+                                                    name: item.name,
+                                                    placeId: item.googlePlaceId ?? item.google_place_id,
+                                                    locationId: item.id,
+                                                })
+                                            }
+                                        >
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={{ textAlign, color: theme.label }}>{item.name}</Text>
+                                                {item.categoryName ? (
+                                                    <Text style={{ fontSize: 12, color: theme.subtitle, textAlign }}>
+                                                        {item.categoryNameAr || item.categoryName || item.categorySlug || ""}
+                                                    </Text>
 
-                                            ) : item.categorySlug ? (
-                                                <Text style={{ fontSize: 12, color: "#666", textAlign }}>{item.categorySlug}</Text>
-                                            ) : null}
+                                                ) : item.categorySlug ? (
+                                                    <Text style={{ fontSize: 12, color: theme.subtitle, textAlign }}>{item.categorySlug}</Text>
+                                                ) : null}
 
+                                            </View>
+
+                                            {preferredPlaces.some(
+                                                (p) => p.placeId === (item.googlePlaceId ?? item.google_place_id)
+                                            ) && <Ionicons name="checkmark" size={18} color="#5B7357" />}
+                                        </TouchableOpacity>
+                                    ))}
+
+                                    {!filteredDbPlaces.length && (
+                                        <View style={{ padding: 20 }}>
+                                            <Text style={{ textAlign, color: theme.label }}>{t("createplan_no_locations_found")}</Text>
                                         </View>
-
-                                        {preferredPlaces.some(
-                                            (p) => p.placeId === (item.googlePlaceId ?? item.google_place_id)
-                                        ) && <Ionicons name="checkmark" size={18} color="#5B7357" />}
-                                    </TouchableOpacity>
-                                ))}
-
-                                {!filteredDbPlaces.length && (
-                                    <View style={{ padding: 20 }}>
-                                        <Text style={{ textAlign }}>{t("createplan_no_locations_found")}</Text>
-                                    </View>
-                                )}
-                            </ScrollView>
-                        )}
-
+                                    )}
+                                </ScrollView>
+                            )}
+                        </View>
                     </Modal>
 
                     {/* Trip Types Modal */}
                     <Modal visible={tripTypeModalVisible} animationType="slide">
-                        <View style={[styles.modalHeader, { flexDirection: rowDir }]}>
-                            <Text style={{ fontWeight: "600", textAlign }}>{t("createplan_trip_types_title")}</Text>
-                            <TouchableOpacity onPress={() => setTripTypeModalVisible(false)} style={styles.modalClose}>
-                                <Text style={{ textAlign }}>{t("createplan_close")}</Text>
-                            </TouchableOpacity>
-                        </View>
-
-                        {tripTypesLoading ? (
-                            <View style={{ padding: 20 }}>
-                                <Text style={{ textAlign }}>{t("createplan_loading")}</Text>
+                        <View style={{ flex: 1, backgroundColor: theme.contentbackground }}>
+                            <View
+                                style={[
+                                    styles.modalHeader,
+                                    { flexDirection: rowDir, backgroundColor: theme.contentbackground, borderColor: theme.placeholderBorderColor },
+                                ]}
+                            >
+                                <Text style={{ fontWeight: "600", textAlign, color: theme.title }}>{t("createplan_trip_types_title")}</Text>
+                                <TouchableOpacity onPress={() => setTripTypeModalVisible(false)} style={styles.modalClose}>
+                                    <Text style={{ textAlign, color: theme.label }}>{t("createplan_close")}</Text>
+                                </TouchableOpacity>
                             </View>
-                        ) : (
-                            <ScrollView>
-                                {tripTypes.map((item) => (
-                                    <TouchableOpacity
-                                        key={item.id}
-                                        style={[styles.modalRow, { flexDirection: rowDir }]}
-                                        onPress={() => {
-                                            const nextSlug = item.slug;
-                                            setTripType((prev) => {
-                                                if (prev && prev !== nextSlug) setPreferredPlaces([]);
-                                                return nextSlug;
-                                            });
-                                            setPlacesSearch("");
-                                            setTripTypeModalVisible(false);
-                                        }}
-                                    >
-                                        <Text style={{ textAlign, flex: 1 }}>{item.name}</Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </ScrollView>
-                        )}
+
+                            {tripTypesLoading ? (
+                                <View style={{ padding: 20 }}>
+                                    <Text style={{ textAlign, color: theme.label }}>{t("createplan_loading")}</Text>
+                                </View>
+                            ) : (
+                                <ScrollView>
+                                    {tripTypes.map((item) => (
+                                        <TouchableOpacity
+                                            key={item.id}
+                                            style={[styles.modalRow,
+                                            { borderColor: theme.placeholderBorderColor, backgroundColor: theme.contentbackground }, { flexDirection: rowDir }]}
+                                            onPress={() => {
+                                                const nextSlug = item.slug;
+                                                setTripType((prev) => {
+                                                    if (prev && prev !== nextSlug) setPreferredPlaces([]);
+                                                    return nextSlug;
+                                                });
+                                                setPlacesSearch("");
+                                                setTripTypeModalVisible(false);
+                                            }}
+                                        >
+                                            <Text style={{ textAlign, flex: 1, color: theme.label }}>{item.name}</Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </ScrollView>
+                            )}
+                        </View>
                     </Modal>
 
                     {/* Buttons */}
@@ -1346,7 +1431,7 @@ const CreatePlan = () => {
                             activeOpacity={1}
                             onPress={() => setCalendarModalVisible(false)}
                         />
-                        <View style={styles.calendarContainer}>
+                        <View style={[styles.calendarContainer, { backgroundColor: theme.contentbackground }]}>
                             <View style={[styles.calendarHeader, { flexDirection: rowDir }]}>
                                 {/* swap icons in RTL */}
                                 <TouchableOpacity onPress={isRTL ? goNextMonth : goPrevMonth} style={styles.calNavBtn}>
@@ -1363,7 +1448,7 @@ const CreatePlan = () => {
                             <View style={[styles.weekRow, { flexDirection: rowDir }]}>
                                 {(isRTL ? ["ح", "س", "ج", "خ", "ر", "ث", "ن"] : ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]).map(
                                     (w) => (
-                                        <Text key={w} style={[styles.weekday, { textAlign }]}>{w}</Text>
+                                        <Text key={w} style={[styles.weekday, { textAlign, color: theme.subtitle }]}>{w}</Text>
                                     )
                                 )}
                             </View>
@@ -1386,7 +1471,14 @@ const CreatePlan = () => {
                                                     style={[styles.dayCell, isStart || isEnd ? styles.daySelected : null]}
                                                     onPress={() => onSelectCalendarDay(day)}
                                                 >
-                                                    <Text style={isStart || isEnd ? styles.daySelectedText : styles.dayText}>{day}</Text>
+                                                    <Text
+                                                        style={[
+                                                            isStart || isEnd ? styles.daySelectedText : [styles.dayText, { color: theme.label }],
+                                                            { textAlign },
+                                                        ]}
+                                                    >
+                                                        {day}
+                                                    </Text>
                                                 </TouchableOpacity>
                                             );
                                         })}
@@ -1403,12 +1495,15 @@ const CreatePlan = () => {
                             activeOpacity={1}
                             onPress={() => setTimeModalVisible(false)}
                         />
-                        <View style={styles.timeContainer}>
-                            <Text style={[styles.timeTitle, { textAlign }]}>{t("createplan_select_time")}</Text>
+                        <View style={[styles.timeContainer, { backgroundColor: theme.contentbackground }]}>
+                            <Text style={[styles.timeTitle, { textAlign, color: theme.title }]}>
+                                {t("createplan_select_time")}
+                            </Text>
                             <ScrollView style={styles.timeList}>
                                 {timeOptions.map((tt, idx) => (
-                                    <TouchableOpacity key={idx} style={styles.timeRow} onPress={() => onSelectTime(tt)}>
-                                        <Text style={{ textAlign }}>
+                                    <TouchableOpacity key={idx} style={[styles.timeRow, { borderColor: theme.placeholderBorderColor }]}
+                                        onPress={() => onSelectTime(tt)}>
+                                        <Text style={{ textAlign, color: theme.label }}>
                                             {tt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                                         </Text>
                                     </TouchableOpacity>
@@ -1419,7 +1514,7 @@ const CreatePlan = () => {
 
                 </ScrollView>
             </ThemedContent>
-        </ThemedViewSecond>
+        </ThemedViewSecond >
     );
 };
 
@@ -1531,7 +1626,7 @@ const styles = StyleSheet.create({
     calendarContainer: {
         marginTop: 120,
         marginHorizontal: 24,
-        backgroundColor: "#fff",
+        //backgroundColor: "#fff",
         borderRadius: 12,
         padding: 12,
         elevation: 10,
@@ -1580,7 +1675,7 @@ const styles = StyleSheet.create({
     timeContainer: {
         marginTop: 120,
         marginHorizontal: 24,
-        backgroundColor: "#fff",
+        //backgroundColor: "#fff",
         borderRadius: 12,
         padding: 12,
         maxHeight: 380,

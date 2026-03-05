@@ -29,6 +29,7 @@ import { Alert } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useLanguage } from "../i18n/LanguageProvider";
 import { I18nManager } from "react-native";
+import { useAppTheme } from "../context/ThemeProvider";
 
 const TripPlan = () => {
     const router = useRouter();
@@ -38,6 +39,7 @@ const TripPlan = () => {
     const isRTL = I18nManager.isRTL;
     const { i18n } = useTranslation();
     const isArabic = String(i18n.language || "").toLowerCase().startsWith("ar");
+    const { theme, themeMode } = useAppTheme();
 
     const [isConfirmed, setIsConfirmed] = useState(false);
 
@@ -857,18 +859,18 @@ const TripPlan = () => {
     const renderItem = ({ item, index }) => (
         <View style={styles.row}>
             <View style={styles.leftCol}>
-                <Text style={styles.time}>{item.time}</Text>
+                <Text style={[styles.time, { color: theme.subtitle }]}>{item.time}</Text>
 
-                <View style={styles.circle}>
+                <View style={[styles.circle, { backgroundColor: theme.accent }]}>
                     <Text style={styles.circleText}>{index + 1}</Text>
                 </View>
 
-                {index < dayLocations.length - 1 && <View style={styles.line} />}
+                {index < dayLocations.length - 1 && <View style={[styles.line, { backgroundColor: theme.placeholderBorderColor }]} />}
 
                 {index < dayLocations.length - 1 && (
                     <View style={styles.transportBlock}>
-                        <Ionicons name="car-outline" size={18} color="#4A6741" />
-                        <Text style={styles.distance}>{item.distance}</Text>
+                        <Ionicons name="car-outline" size={18} color={theme.iconColor || theme.accent} />
+                        <Text style={[styles.distance, { color: theme.subtitle }]}>{item.distance}</Text>
                     </View>
                 )}
             </View>
@@ -885,7 +887,10 @@ const TripPlan = () => {
                         },
                     });
                 }}
-                style={styles.card}
+                style={[
+                    styles.card,
+                    { backgroundColor: theme.uiBackground },
+                ]}
             >
                 <Image
                     source={{ uri: item.imageUrl }}
@@ -894,11 +899,13 @@ const TripPlan = () => {
                 />
 
                 <View style={styles.cardBody}>
-                    <Text style={[styles.place, { textAlign: isRTL ? "right" : "left" }]}>{item.name}</Text>
+                    <Text style={[styles.place, { textAlign: isRTL ? "right" : "left", color: theme.title }]}>
+                        {item.name}
+                    </Text>
 
                     <View style={[styles.details, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
-                        <Ionicons name="time-outline" size={14} color="#777" />
-                        <Text style={[styles.duration, isRTL ? { marginRight: 4 } : { marginLeft: 4 }]}>
+                        <Ionicons name="time-outline" size={14} color={theme.iconColor} />
+                        <Text style={[styles.duration, { color: theme.subtitle }, isRTL ? { marginRight: 4 } : { marginLeft: 4 }]}>
                             {item.duration}
                         </Text>
                     </View>
@@ -906,9 +913,9 @@ const TripPlan = () => {
 
                 {/* Pencil (edit) */}
                 <TouchableOpacity
-                    style={[styles.edit, isRTL ? { left: 10 } : { right: 10 }]}
+                    style={[styles.edit, { backgroundColor: theme.contentbackground }, isRTL ? { left: 10 } : { right: 10 }]}
                 >
-                    <Ionicons name="pencil" size={18} color="#4A6741" />
+                    <Ionicons name="pencil" size={18} color={theme.iconColor || theme.accent} />
                 </TouchableOpacity>
             </TouchableOpacity>
         </View>
@@ -923,14 +930,14 @@ const TripPlan = () => {
                     flex: 1,
                     justifyContent: "center",
                     alignItems: "center",
-                    backgroundColor: "#fff",
+                    backgroundColor: theme.contentbackground,
                     padding: 20,
                 }}
             >
-                <ActivityIndicator size="small" color="#5B7357" style={{ marginBottom: 12 }} />
+                <ActivityIndicator size="small" color={theme.accent} style={{ marginBottom: 12 }} />
                 <Text
                     style={{
-                        color: "#5B7357",
+                        color: theme.title,
                         fontSize: 16,
                         fontWeight: "700",
                         textAlign: "center",
@@ -941,8 +948,6 @@ const TripPlan = () => {
             </View>
         );
     }
-
-    //const goHome = () => router.replace("/home");
 
     async function onConfirmPlan({ goHomeAfter = false } = {}) {
         try {
@@ -1121,19 +1126,41 @@ const TripPlan = () => {
             />
 
             <ThemedContent scrollable={false}>
-                <View style={styles.container}>
+                <View style={[styles.container, { backgroundColor: theme.contentbackground }]} >
                     {/* ===== Days Header ===== */}
                     <View style={[styles.daysRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
-                        {days.map((day, i) => (
+                        {/* {days.map((day, i) => (
                             <TouchableOpacity
                                 key={day}
                                 onPress={() => setActiveDayIndex(i)}
-                                style={[styles.dayBox, i === activeDayIndex && styles.dayActive]}
+                                style={[styles.dayBox, { backgroundColor: active ? theme.accent : theme.uiBackground }, i === activeDayIndex && styles.dayActive]}
                             >
-                                <Text style={styles.dayLabel}>{t("tripplan_day", { count: i + 1 })}</Text>
-                                <Text style={styles.dayDate}>{day}</Text>
+                                <Text style={[styles.dayLabel, { color: active ? "#fff" : theme.label }]}>{t("tripplan_day", { count: i + 1 })}</Text>
+                                <Text style={[styles.dayDate, { color: active ? "#fff" : theme.subtitle }]}>{day}</Text>
                             </TouchableOpacity>
-                        ))}
+                        ))} */}
+                        {days.map((day, i) => {
+                            const active = i === activeDayIndex;
+
+                            return (
+                                <TouchableOpacity
+                                    key={day}
+                                    onPress={() => setActiveDayIndex(i)}
+                                    style={[
+                                        styles.dayBox,
+                                        { backgroundColor: active ? theme.accent : theme.uiBackground },
+                                    ]}
+                                >
+                                    <Text style={[styles.dayLabel, { color: active ? "#fff" : theme.label }]}>
+                                        {t("tripplan_day", { count: i + 1 })}
+                                    </Text>
+
+                                    <Text style={[styles.dayDate, { color: active ? "#fff" : theme.subtitle }]}>
+                                        {day}
+                                    </Text>
+                                </TouchableOpacity>
+                            );
+                        })}
 
                         {/* Map icon (uses current edited finalPlan) */}
                         <TouchableOpacity
@@ -1154,7 +1181,7 @@ const TripPlan = () => {
                             }}
                             style={{ marginLeft: 5, padding: 6 }}
                         >
-                            <Ionicons name="map-outline" size={20} color="#4A6741" />
+                            <Ionicons name="map-outline" size={20} color={theme.iconColor || theme.accent} />
                         </TouchableOpacity>
 
                         {/* Packing tips icon (same exact behavior you already used) */}
@@ -1167,14 +1194,14 @@ const TripPlan = () => {
                             }}
                             style={{ padding: 6 }}
                         >
-                            <Ionicons name="bag-outline" size={20} color="#4A6741" />
+                            <Ionicons name="bag-outline" size={20} color={theme.iconColor || theme.accent} />
                         </TouchableOpacity>
                     </View>
 
                     {/* ===== Column headers ===== */}
                     <View style={styles.headers}>
-                        <Text style={[styles.headerText, { textAlign: isRTL ? "right" : "left" }]}>{t("tripplan_time")}</Text>
-                        <Text style={[styles.headerText, { textAlign: isRTL ? "left" : "right" }]}>{t("tripplan_locations")}</Text>
+                        <Text style={[styles.headerText, { color: theme.subtitle, textAlign: isRTL ? "right" : "left" }]}>{t("tripplan_time")}</Text>
+                        <Text style={[styles.headerText, { color: theme.subtitle, textAlign: isRTL ? "left" : "right" }]}>{t("tripplan_locations")}</Text>
                     </View>
 
                     {/* ===== Schedule ===== */}
@@ -1199,13 +1226,13 @@ const TripPlan = () => {
                             });
                         }}
                         style={{
-                            backgroundColor: "#E5E5E5",
+                            backgroundColor: theme.uiBackground,
                             paddingVertical: 12,
                             borderRadius: 12,
                             marginTop: 12,
                         }}
                     >
-                        <Text style={{ textAlign: "center", fontWeight: "700", color: "#333" }}>
+                        <Text style={{ color: theme.label, textAlign: "center", fontWeight: "700", }}>
                             {t("tripplan_edit_form")}
                         </Text>
                     </TouchableOpacity>
@@ -1237,22 +1264,22 @@ const TripPlan = () => {
                     onRequestClose={() => setEditModalVisible(false)}
                 >
                     <View style={styles.modalBackdrop}>
-                        <View style={styles.modalSheet}>
-                            <View style={styles.modalHeader}>
-                                <Text style={styles.modalTitle}>{t("tripplan_choose_replacement")}</Text>
+                        <View style={[styles.modalSheet, { backgroundColor: theme.contentbackground }]}>
+                            <View style={[styles.modalHeader, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
+                                <Text style={[styles.modalTitle, { color: theme.title, textAlign: isRTL ? "right" : "left" }]}>{t("tripplan_choose_replacement")}</Text>
                                 <TouchableOpacity onPress={() => setEditModalVisible(false)}>
-                                    <Ionicons name="close" size={22} color="#333" />
+                                    <Ionicons name="close" size={22} color={theme.iconColor} />
                                 </TouchableOpacity>
                             </View>
 
-                            <View style={styles.modalSearchRow}>
-                                <Ionicons name="search-outline" size={18} color="#666" />
+                            <View style={[styles.modalSearchRow, { backgroundColor: theme.uiBackground }]}>
+                                <Ionicons name="search-outline" size={18} color={theme.iconColor} />
                                 <TextInput
                                     value={editSearch}
                                     onChangeText={setEditSearch}
                                     placeholder={t("tripplan_search_places")}
-                                    placeholderTextColor="#999"
-                                    style={styles.modalSearchInput}
+                                    placeholderTextColor={theme.placeholderTextColor}
+                                    style={[styles.modalSearchInput, { color: theme.label, textAlign: isRTL ? "right" : "left" }]}
                                 />
                             </View>
 
@@ -1262,7 +1289,7 @@ const TripPlan = () => {
                                 showsVerticalScrollIndicator={false}
                                 ListEmptyComponent={
                                     <Text style={{ color: "#777", padding: 14 }}>
-                                        t("tripplan_no_similar_places")
+                                        {t("tripplan_no_similar_places")}
                                     </Text>
                                 }
                                 renderItem={({ item }) => {
@@ -1279,18 +1306,18 @@ const TripPlan = () => {
                                         <TouchableOpacity
                                             activeOpacity={0.9}
                                             onPress={() => replacePlaceInPlan(item)}
-                                            style={styles.modalItem}
+                                            style={[styles.modalItem, { backgroundColor: theme.uiBackground }]}
                                         >
                                             <Image source={{ uri: imageUrl }} style={styles.modalItemImage} />
                                             <View style={{ flex: 1 }}>
-                                                <Text style={styles.modalItemTitle}>{item.name}</Text>
-                                                <Text style={styles.modalItemSub}>
+                                                <Text style={[styles.modalItemTitle, { color: theme.title }]}>{item.name}</Text>
+                                                <Text style={[styles.modalItemSub, { color: theme.subtitle }]}>
                                                     {item.categoryName || item.categorySlug || t("tripplan_place")} • t("tripplan_cost"){" "}
                                                     {Number(item.maxCost || 0)} • ⭐{" "}
                                                     {item.rating ? Number(item.rating).toFixed(1) : "—"}
                                                 </Text>
                                             </View>
-                                            <Ionicons name={isRTL ? "chevron-back" : "chevron-forward"} size={18} color="#666" />
+                                            <Ionicons name={isRTL ? "chevron-back" : "chevron-forward"} size={18} color={theme.iconColor} />
                                         </TouchableOpacity>
                                     );
                                 }}
@@ -1305,13 +1332,10 @@ const TripPlan = () => {
 
 export default TripPlan;
 
-/* ===============================
-   Styles
-   =============================== */
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: "#fff",
+        // backgroundColor: "#fff",
         borderTopLeftRadius: 25,
         borderTopRightRadius: 25,
         padding: 15,
@@ -1322,7 +1346,7 @@ const styles = StyleSheet.create({
         marginBottom: 12,
     },
     dayBox: {
-        backgroundColor: "#E5E5E5",
+        // backgroundColor: "#E5E5E5",
         borderRadius: 10,
         paddingVertical: 6,
         paddingHorizontal: 10,
@@ -1330,15 +1354,15 @@ const styles = StyleSheet.create({
         alignItems: "center",
     },
     dayActive: {
-        backgroundColor: "#4A6741",
+        //  backgroundColor: "#4A6741",
     },
     dayLabel: {
         fontWeight: "600",
-        color: "#fff",
+        // color: "#fff",
         fontSize: 13,
     },
     dayDate: {
-        color: "#fff",
+        // color: "#fff",
         fontSize: 11,
     },
     headers: {
@@ -1349,7 +1373,7 @@ const styles = StyleSheet.create({
     },
     headerText: {
         fontSize: 13,
-        color: "#555",
+        //color: "#555",
         fontWeight: "600",
     },
     row: {
@@ -1363,14 +1387,14 @@ const styles = StyleSheet.create({
     },
     time: {
         fontSize: 12,
-        color: "#666",
+        //  color: "#666",
         marginBottom: 4,
     },
     circle: {
         width: 26,
         height: 26,
         borderRadius: 13,
-        backgroundColor: "#4A6741",
+        // backgroundColor: "#4A6741",
         alignItems: "center",
         justifyContent: "center",
     },
@@ -1385,7 +1409,7 @@ const styles = StyleSheet.create({
         left: "50%",
         width: 2,
         height: "85%",
-        backgroundColor: "#ccc",
+        // backgroundColor: "#ccc",
     },
     transportBlock: {
         alignItems: "center",
@@ -1393,12 +1417,12 @@ const styles = StyleSheet.create({
     },
     distance: {
         fontSize: 11,
-        color: "#666",
+        // color: "#666",
         marginTop: 2,
     },
     card: {
         flex: 1,
-        backgroundColor: "#F9F9F9",
+        // backgroundColor: "#F9F9F9",
         borderRadius: 15,
         elevation: 2,
         overflow: "hidden",
@@ -1413,7 +1437,7 @@ const styles = StyleSheet.create({
     place: {
         fontSize: 16,
         fontWeight: "700",
-        color: "#333",
+        //  color: "#333",
         marginBottom: 4,
     },
     details: {
@@ -1422,12 +1446,12 @@ const styles = StyleSheet.create({
     },
     duration: {
         fontSize: 12,
-        color: "#777",
+        //   color: "#777",
     },
     edit: {
         position: "absolute",
         top: 10,
-        backgroundColor: "#fff",
+        //   backgroundColor: "#fff",
         padding: 6,
         borderRadius: 10,
         elevation: 3,
@@ -1440,7 +1464,7 @@ const styles = StyleSheet.create({
         justifyContent: "flex-end",
     },
     modalSheet: {
-        backgroundColor: "#fff",
+        //  backgroundColor: "#fff",
         borderTopLeftRadius: 20,
         borderTopRightRadius: 20,
         padding: 14,
@@ -1455,12 +1479,12 @@ const styles = StyleSheet.create({
     modalTitle: {
         fontSize: 16,
         fontWeight: "800",
-        color: "#333",
+        //  color: "#333",
     },
     modalSearchRow: {
         flexDirection: "row",
         alignItems: "center",
-        backgroundColor: "#F3F3F3",
+        //  backgroundColor: "#F3F3F3",
         borderRadius: 12,
         paddingHorizontal: 10,
         paddingVertical: 8,
@@ -1470,12 +1494,12 @@ const styles = StyleSheet.create({
     modalSearchInput: {
         flex: 1,
         fontSize: 14,
-        color: "#333",
+        //     color: "#333",
     },
     modalItem: {
         flexDirection: "row",
         alignItems: "center",
-        backgroundColor: "#F9F9F9",
+        //    backgroundColor: "#F9F9F9",
         borderRadius: 14,
         padding: 10,
         marginBottom: 10,
@@ -1490,12 +1514,12 @@ const styles = StyleSheet.create({
     modalItemTitle: {
         fontSize: 14,
         fontWeight: "800",
-        color: "#333",
+        //  color: "#333",
     },
     modalItemSub: {
         marginTop: 2,
         fontSize: 12,
-        color: "#777",
+        //   color: "#777",
         fontWeight: "600",
     },
 });
