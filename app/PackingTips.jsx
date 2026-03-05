@@ -114,7 +114,7 @@ const PackingTips = () => {
   const { t, i18n } = useTranslation();
   const isRTL = i18n.language?.startsWith("ar") || I18nManager.isRTL;
 
-  const { plan, selectedDay, dayIndex, locationsJson, returnTo } = useLocalSearchParams();
+  const { plan, selectedDay, dayIndex, locationsJson, returnTo, planId } = useLocalSearchParams();
 
   const tripRequest = useMemo(() => {
     try {
@@ -395,12 +395,20 @@ const PackingTips = () => {
     // ✅ Go back to TripPlan and restore same day index
     const idx = dayIndex != null ? String(dayIndex) : "0";
 
+    // ✅ If we came from TripPlanDetails, just go back (best UX, no refetch loop)
+    // if (returnTo === "/TripPlanDetails") {
+    //   router.back();
+    //   return;
+    // }
+    // Otherwise restore TripPlan like before
     router.replace({
       pathname: returnTo || "/TripPlan",
       params: {
         plan: plan || "",
         locationsJson: typeof locationsJson === "string" ? locationsJson : "",
         restoreDayIndex: idx,
+
+        ...(planId ? { planId: String(planId) } : {}),
       },
     });
   };
