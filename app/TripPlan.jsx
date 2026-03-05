@@ -41,7 +41,7 @@ const TripPlan = () => {
 
     const [isConfirmed, setIsConfirmed] = useState(false);
 
-    const { plan, locationsJson, pendingKey, returnTo } = useLocalSearchParams();
+    const { plan, locationsJson, pendingKey, returnTo, restoreDayIndex } = useLocalSearchParams();
     console.log("TripPlan params:", { hasPlan: !!plan, pendingKey, returnTo });
 
     const [tripRequestState, setTripRequestState] = useState(null);
@@ -603,6 +603,18 @@ const TripPlan = () => {
 
     const activeDay = days[activeDayIndex];
 
+    useEffect(() => {
+        if (restoreDayIndex == null) return;
+        const idx = Number(restoreDayIndex);
+        if (!Number.isFinite(idx)) return;
+
+        // Wait until days exist (finalPlan loaded)
+        if (!days?.length) return;
+
+        const clamped = Math.max(0, Math.min(idx, days.length - 1));
+        setActiveDayIndex(clamped);
+        }, [restoreDayIndex, days?.length]);
+
     // ===============================
     // Day schedule UI helpers
     // ===============================
@@ -906,8 +918,9 @@ const TripPlan = () => {
 
                 {/* Pencil (edit) */}
                 <TouchableOpacity
+                    onPress={() => openEditModal(index)}   // ✅ THIS makes it work
                     style={[styles.edit, isRTL ? { left: 10 } : { right: 10 }]}
-                >
+                    >
                     <Ionicons name="pencil" size={18} color="#4A6741" />
                 </TouchableOpacity>
             </TouchableOpacity>
@@ -1160,13 +1173,21 @@ const TripPlan = () => {
                         {/* Packing tips icon (same exact behavior you already used) */}
                         <TouchableOpacity
                             onPress={() => {
+                                const planParam = plan ? plan : JSON.stringify(tripRequest);
+
                                 router.push({
-                                    pathname: "/PackingTips",
-                                    params: { plan: plan },
+                                pathname: "/PackingTips",
+                                params: {
+                                    plan: planParam,
+                                    selectedDay: activeDay,          // ✅ per-day weather
+                                    dayIndex: String(activeDayIndex),// ✅ restore same day on back
+                                    locationsJson: locationsJson || "",
+                                    returnTo: "/TripPlan",
+                                },
                                 });
                             }}
                             style={{ padding: 6 }}
-                        >
+                            >
                             <Ionicons name="bag-outline" size={20} color="#4A6741" />
                         </TouchableOpacity>
                     </View>
@@ -1262,7 +1283,7 @@ const TripPlan = () => {
                                 showsVerticalScrollIndicator={false}
                                 ListEmptyComponent={
                                     <Text style={{ color: "#777", padding: 14 }}>
-                                        t("tripplan_no_similar_places")
+                                        {t("tripplan_no_similar_places")}
                                     </Text>
                                 }
                                 renderItem={({ item }) => {
@@ -1285,7 +1306,7 @@ const TripPlan = () => {
                                             <View style={{ flex: 1 }}>
                                                 <Text style={styles.modalItemTitle}>{item.name}</Text>
                                                 <Text style={styles.modalItemSub}>
-                                                    {item.categoryName || item.categorySlug || t("tripplan_place")} • t("tripplan_cost"){" "}
+                                                    {item.categoryName || item.categorySlug || t("tripplan_place")} • {t("tripplan_cost")}{" "}
                                                     {Number(item.maxCost || 0)} • ⭐{" "}
                                                     {item.rating ? Number(item.rating).toFixed(1) : "—"}
                                                 </Text>

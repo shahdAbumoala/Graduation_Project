@@ -16,21 +16,105 @@ import { useTranslation } from "react-i18next";
 import { I18nManager } from "react-native";
 
 /**
- * PackingTips.jsx
- * - Reads tripRequest from params.plan (same string you already pass)
- * - Uses Open-Meteo geocoding to get lat/lon for destinationName
- * - Fetches daily forecast for trip date range
- * - Classifies weather into tags: hot, cold, rainy, windy (plus mild)
- * - Generates packing tips from: trip type + weather only
+ * PackingTips.jsx (fixed)
+ * ✅ Per-day tips for multi-day trips:
+ *    - pass selectedDay from TripPlan (active day)
+ *    - fetch weather for that day only
+ * ✅ Pretty date localized (English/Arabic) + show date only when single-day
+ * ✅ Back returns to TripPlan on the SAME day (restoreDayIndex)
  */
+
+function tip(id, labelKey, icon) {
+  return { id, labelKey, icon };
+}
+
+function isFiniteNumber(n) {
+  return typeof n === "number" && Number.isFinite(n);
+}
+
+function safeMax(arr) {
+  const nums = (arr || []).map(Number).filter(isFiniteNumber);
+  if (!nums.length) return NaN;
+  return Math.max(...nums);
+}
+
+function safeMin(arr) {
+  const nums = (arr || []).map(Number).filter(isFiniteNumber);
+  if (!nums.length) return NaN;
+  return Math.min(...nums);
+}
+
+function classifyWeatherTags(daily) {
+  const maxArr = daily?.temperature_2m_max || [];
+  const minArr = daily?.temperature_2m_min || [];
+  const rainArr = daily?.precipitation_probability_max || [];
+  const windArr = daily?.windspeed_10m_max || [];
+
+  const tags = new Set();
+
+  for (let i = 0; i < (daily?.time?.length || 0); i++) {
+    const maxT = Number(maxArr[i]);
+    const minT = Number(minArr[i]);
+    const rainP = Number(rainArr[i]);
+    const wind = Number(windArr[i]);
+
+    if (!Number.isNaN(maxT) && maxT >= 25) tags.add("hot");
+    if (!Number.isNaN(maxT) && maxT < 15) tags.add("cold");
+    if (!Number.isNaN(minT) && minT < 10) tags.add("cold");
+
+    if (!Number.isNaN(rainP) && rainP >= 40) tags.add("rainy");
+    if (!Number.isNaN(wind) && wind >= 25) tags.add("windy");
+  }
+
+  if (tags.size === 0) tags.add("mild");
+  return tags;
+}
+
+function summarizeWeather(daily) {
+  const maxArr = daily?.temperature_2m_max || [];
+  const minArr = daily?.temperature_2m_min || [];
+  const rainArr = daily?.precipitation_probability_max || [];
+  const windArr = daily?.windspeed_10m_max || [];
+
+  const maxMax = safeMax(maxArr);
+  const minMin = safeMin(minArr);
+  const maxRain = safeMax(rainArr);
+  const maxWind = safeMax(windArr);
+
+  const parts = [];
+
+  if (isFiniteNumber(minMin) && isFiniteNumber(maxMax)) {
+    parts.push(`${Math.round(minMin)}–${Math.round(maxMax)}°C`);
+  }
+  if (isFiniteNumber(maxRain) && maxRain > 0) {
+    parts.push(`Rain chance up to ${Math.round(maxRain)}%`);
+  }
+  if (isFiniteNumber(maxWind) && maxWind > 0) {
+    parts.push(`Wind up to ${Math.round(maxWind)} km/h`);
+  }
+
+  return parts.join(" • ");
+}
+
+function formatPrettyDate(ymd, locale) {
+  try {
+    const d = new Date(`${ymd}T00:00:00`);
+    return d.toLocaleDateString(locale || "en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  } catch {
+    return ymd;
+  }
+}
 
 const PackingTips = () => {
   const router = useRouter();
   const { t, i18n } = useTranslation();
-  //const { t } = useTranslation();
   const isRTL = i18n.language?.startsWith("ar") || I18nManager.isRTL;
 
-  const { plan } = useLocalSearchParams();
+  const { plan, selectedDay, dayIndex, locationsJson, returnTo } = useLocalSearchParams();
 
   const tripRequest = useMemo(() => {
     try {
@@ -50,9 +134,19 @@ const PackingTips = () => {
 
   const tripTypeRaw = String(tripRequest?.tripType || "").trim().toLowerCase();
 
-  // Dates (YYYY-MM-DD) from ISO
+  // ✅ Dates:
+  // - If selectedDay exists: use that day only
+  // - Else: use trip start/end from tripRequest
   const { startDate, endDate } = useMemo(() => {
     const fallbackToday = new Date();
+
+    if (selectedDay) {
+      const s = String(selectedDay).includes("T")
+        ? String(selectedDay).slice(0, 10)
+        : String(selectedDay);
+      return { startDate: s, endDate: s };
+    }
+
     const isoStart = tripRequest?.tripStartTime;
     const isoEnd = tripRequest?.tripEndTime;
 
@@ -69,10 +163,9 @@ const PackingTips = () => {
     const s = toYMD(d1);
     const e = toYMD(d2);
 
-    // Ensure end >= start
     if (new Date(e) < new Date(s)) return { startDate: s, endDate: s };
     return { startDate: s, endDate: e };
-  }, [tripRequest?.tripStartTime, tripRequest?.tripEndTime]);
+  }, [tripRequest?.tripStartTime, tripRequest?.tripEndTime, selectedDay]);
 
   const [loading, setLoading] = useState(true);
   const [weatherDaily, setWeatherDaily] = useState(null);
@@ -150,32 +243,25 @@ const PackingTips = () => {
         tip("rain_jacket", "tip_rain_jacket", "rainy-outline"),
         tip("waterproof", "tip_waterproof", "lock-closed-outline"),
       ],
-      windy: [
-        tip("windbreaker", "tip_windbreaker", "leaf-outline"),
-      ],
-      mild: [
-        tip("light_layer", "tip_light_layer", "shirt-outline"),
-      ],
+      windy: [tip("windbreaker", "tip_windbreaker", "leaf-outline")],
+      mild: [tip("light_layer", "tip_light_layer", "shirt-outline")],
     }),
     []
   );
 
   const normalizedTripTypeKey = useMemo(() => {
-    // Map your supported values to keys we stored above
-    // You said: cultural/historical, educational, entertainment, family, kids, nature, relaxation, religious
-    const t = tripTypeRaw;
+    const tt = tripTypeRaw;
 
-    if (t.includes("cultural") || t.includes("historical")) return "cultural/historical";
-    if (t.includes("educat")) return "educational";
-    if (t.includes("entertain")) return "entertainment";
-    if (t.includes("family")) return "family";
-    if (t.includes("kids") || t.includes("children")) return "kids";
-    if (t.includes("nature") || t.includes("hiking") || t.includes("outdoor")) return "nature";
-    if (t.includes("relax")) return "relaxation";
-    if (t.includes("relig")) return "religious";
+    if (tt.includes("cultural") || tt.includes("historical")) return "cultural/historical";
+    if (tt.includes("educat")) return "educational";
+    if (tt.includes("entertain")) return "entertainment";
+    if (tt.includes("family")) return "family";
+    if (tt.includes("kids") || tt.includes("children")) return "kids";
+    if (tt.includes("nature") || tt.includes("hiking") || tt.includes("outdoor")) return "nature";
+    if (tt.includes("relax")) return "relaxation";
+    if (tt.includes("relig")) return "religious";
 
-    // fallback: try exact key
-    return t || "cultural/historical";
+    return tt || "cultural/historical";
   }, [tripTypeRaw]);
 
   const tripTypeLabel = useMemo(() => {
@@ -212,23 +298,23 @@ const PackingTips = () => {
           return;
         }
 
-        // ⛔ Skip weather if trip is too far in the future
+        // ⛔ Skip weather if too far ahead
         const isTooFarFuture = (dateStr) => {
-          const start = new Date(dateStr);
+          const start = new Date(`${dateStr}T00:00:00`);
           const now = new Date();
           const diffDays = (start - now) / (1000 * 60 * 60 * 24);
-          return diffDays > 16; // forecast APIs usually allow ~14–16 days ahead
+          return diffDays > 16;
         };
 
         if (isTooFarFuture(startDate)) {
           setWeatherDaily(null);
-          setWeatherTags(new Set()); // no weather tags
+          setWeatherTags(new Set());
           setError(t("weather_available_later"));
           setLoading(false);
-          return; // stop here — don't call API
+          return;
         }
 
-        // 1) Geocode destination name -> lat/lon
+        // 1) Geocode destination -> lat/lon
         const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
           destinationName
         )}&count=1&language=en&format=json`;
@@ -244,8 +330,7 @@ const PackingTips = () => {
         const lat = first.latitude;
         const lon = first.longitude;
 
-        // 2) Daily forecast for date range
-        // Using: temperature_2m_max/min, precipitation_probability_max, windspeed_10m_max
+        // 2) Forecast for selected range (single day when selectedDay exists)
         const forecastUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,windspeed_10m_max&timezone=auto&start_date=${startDate}&end_date=${endDate}`;
 
         const wRes = await fetch(forecastUrl);
@@ -258,10 +343,7 @@ const PackingTips = () => {
         if (!alive) return;
 
         setWeatherDaily(wData.daily);
-
-        // 3) Classify tags across trip
-        const tags = classifyWeatherTags(wData.daily);
-        setWeatherTags(tags);
+        setWeatherTags(classifyWeatherTags(wData.daily));
       } catch (e) {
         if (!alive) return;
         setError(e?.message || "Failed to load weather.");
@@ -275,40 +357,26 @@ const PackingTips = () => {
     return () => {
       alive = false;
     };
-  }, [tripRequest, destinationName, startDate, endDate]);
+  }, [tripRequest, destinationName, startDate, endDate, t]);
 
   // =============================
-  // Build tips lists
+  // Build tips
   // =============================
   const tripTypeTips = useMemo(() => {
-    const tips = TRIP_TYPE_TIPS[normalizedTripTypeKey] || [];
-    return tips;
+    return TRIP_TYPE_TIPS[normalizedTripTypeKey] || [];
   }, [TRIP_TYPE_TIPS, normalizedTripTypeKey]);
 
   const weatherTips = useMemo(() => {
-    // If we haven't loaded weather yet, return empty
     if (!weatherTags || weatherTags.size === 0) return [];
-
     const out = [];
-    for (const tag of weatherTags) {
-      const list = WEATHER_TIPS[tag] || [];
-      out.push(...list);
-    }
+    for (const tag of weatherTags) out.push(...(WEATHER_TIPS[tag] || []));
     return out;
   }, [weatherTags, WEATHER_TIPS]);
 
   const mergedTips = useMemo(() => {
-    // Dedupe by id, keep first occurrence
     const map = new Map();
-
-    // trip type first (so it "wins" ordering)
-    for (const t of tripTypeTips) map.set(t.id, t);
-
-    // then add weather tips (won't overwrite trip type ones)
-    for (const t of weatherTips) {
-      if (!map.has(t.id)) map.set(t.id, t);
-    }
-
+    for (const x of tripTypeTips) map.set(x.id, x);
+    for (const x of weatherTips) if (!map.has(x.id)) map.set(x.id, x);
     return Array.from(map.values());
   }, [tripTypeTips, weatherTips]);
 
@@ -317,13 +385,36 @@ const PackingTips = () => {
     return summarizeWeather(weatherDaily);
   }, [weatherDaily]);
 
+  const prettyDateText = useMemo(() => {
+    const locale = i18n.language || "en-US";
+    if (startDate === endDate) return formatPrettyDate(startDate, locale); // ✅ date only
+    return `${formatPrettyDate(startDate, locale)} → ${formatPrettyDate(endDate, locale)}`;
+  }, [startDate, endDate, i18n.language]);
+
+  const goBackToPlanSameDay = () => {
+    // ✅ Go back to TripPlan and restore same day index
+    const idx = dayIndex != null ? String(dayIndex) : "0";
+
+    router.replace({
+      pathname: returnTo || "/TripPlan",
+      params: {
+        plan: plan || "",
+        locationsJson: typeof locationsJson === "string" ? locationsJson : "",
+        restoreDayIndex: idx,
+      },
+    });
+  };
+
   if (!tripRequest) {
     return (
       <ThemedViewSecond style={{ flex: 1 }}>
         <ThemedHeaderSecond showProfile={true} profileName={t("packing_title")} />
         <ThemedContent scrollable={false}>
           <View style={styles.center}>
-            <Text style={[styles.errorText, { textAlign: isRTL ? "right" : "left" }]}>{t("no_trip_data")}</Text>
+            <Text style={[styles.errorText, { textAlign: isRTL ? "right" : "left" }]}>
+              {t("no_trip_data")}
+            </Text>
+
             <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
               <Ionicons name="arrow-back-outline" size={18} color="#fff" />
               <Text style={styles.backBtnText}>{t("go_back")}</Text>
@@ -336,11 +427,11 @@ const PackingTips = () => {
 
   return (
     <ThemedViewSecond style={{ flex: 1 }}>
-      <ThemedHeaderSecond showProfile={true} profileName="Packing Tips" />
+      <ThemedHeaderSecond showProfile={true} profileName="Packing Tips" onBack={goBackToPlanSameDay} />
 
       <ThemedContent scrollable={false}>
         <ScrollView contentContainerStyle={styles.container}>
-          {/* Top summary */}
+          {/* Summary */}
           <View style={styles.summaryCard}>
             <Text style={[styles.title, { textAlign: isRTL ? "right" : "left" }]}>
               {destinationName}
@@ -354,9 +445,7 @@ const PackingTips = () => {
 
               <View style={styles.chip}>
                 <Ionicons name="calendar-outline" size={14} color="#4A6741" />
-                <Text style={styles.chipText}>
-                  {startDate} → {endDate}
-                </Text>
+                <Text style={styles.chipText}>{prettyDateText}</Text>
               </View>
             </View>
 
@@ -379,7 +468,9 @@ const PackingTips = () => {
 
           {/* Tips */}
           <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { textAlign: isRTL ? "right" : "left" }]}>{t("what_to_pack")}</Text>
+            <Text style={[styles.sectionTitle, { textAlign: isRTL ? "right" : "left" }]}>
+              {t("what_to_pack")}
+            </Text>
 
             {loading && !weatherDaily ? (
               <View style={styles.centerSmall}>
@@ -400,7 +491,8 @@ const PackingTips = () => {
             )}
           </View>
 
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+          {/* ✅ Back */}
+          <TouchableOpacity onPress={goBackToPlanSameDay} style={styles.backBtn}>
             <Ionicons name="arrow-back-outline" size={18} color="#fff" />
             <Text style={styles.backBtnText}>{t("back_to_plan")}</Text>
           </TouchableOpacity>
@@ -412,101 +504,8 @@ const PackingTips = () => {
 
 export default PackingTips;
 
-/* =========================
-   Helpers
-========================= */
-
-// function tip(id, label, icon) {
-//   return { id, label, icon };
-// }
-function tip(id, labelKey, icon) {
-  return { id, labelKey, icon };
-}
-
-function classifyWeatherTags(daily) {
-  // daily.time[], daily.temperature_2m_max[], daily.temperature_2m_min[],
-  // daily.precipitation_probability_max[], daily.windspeed_10m_max[]
-
-  const maxArr = daily?.temperature_2m_max || [];
-  const minArr = daily?.temperature_2m_min || [];
-  const rainArr = daily?.precipitation_probability_max || [];
-  const windArr = daily?.windspeed_10m_max || [];
-
-  const tags = new Set();
-
-  for (let i = 0; i < (daily?.time?.length || 0); i++) {
-    const maxT = Number(maxArr[i]);
-    const minT = Number(minArr[i]);
-    const rainP = Number(rainArr[i]);
-    const wind = Number(windArr[i]);
-
-    // Rules (adjust if you want)
-    if (!Number.isNaN(maxT) && maxT >= 25) tags.add("hot");
-    if (!Number.isNaN(maxT) && maxT < 15) tags.add("cold");
-
-    // Sometimes min is the better indicator for cold nights
-    if (!Number.isNaN(minT) && minT < 10) tags.add("cold");
-
-    if (!Number.isNaN(rainP) && rainP >= 40) tags.add("rainy");
-    if (!Number.isNaN(wind) && wind >= 25) tags.add("windy");
-  }
-
-  if (tags.size === 0) tags.add("mild");
-  return tags;
-}
-
-function summarizeWeather(daily) {
-  const maxArr = daily?.temperature_2m_max || [];
-  const minArr = daily?.temperature_2m_min || [];
-  const rainArr = daily?.precipitation_probability_max || [];
-  const windArr = daily?.windspeed_10m_max || [];
-
-  const maxMax = safeMax(maxArr);
-  const minMin = safeMin(minArr);
-  const maxRain = safeMax(rainArr);
-  const maxWind = safeMax(windArr);
-
-  const parts = [];
-
-  if (isFiniteNumber(minMin) && isFiniteNumber(maxMax)) {
-    parts.push(`${Math.round(minMin)}–${Math.round(maxMax)}°C`);
-  }
-
-  if (isFiniteNumber(maxRain) && maxRain > 0) {
-    parts.push(`Rain chance up to ${Math.round(maxRain)}%`);
-  }
-
-  if (isFiniteNumber(maxWind) && maxWind > 0) {
-    parts.push(`Wind up to ${Math.round(maxWind)} km/h`);
-  }
-
-  return parts.join(" • ");
-}
-
-function safeMax(arr) {
-  const nums = (arr || []).map(Number).filter(isFiniteNumber);
-  if (!nums.length) return NaN;
-  return Math.max(...nums);
-}
-
-function safeMin(arr) {
-  const nums = (arr || []).map(Number).filter(isFiniteNumber);
-  if (!nums.length) return NaN;
-  return Math.min(...nums);
-}
-
-function isFiniteNumber(n) {
-  return typeof n === "number" && Number.isFinite(n);
-}
-
-/* =========================
-   Styles
-========================= */
 const styles = StyleSheet.create({
-  container: {
-    padding: 15,
-    backgroundColor: "#fff",
-  },
+  container: { padding: 15, backgroundColor: "#fff" },
   summaryCard: {
     backgroundColor: "#F9F9F9",
     borderRadius: 16,
@@ -514,19 +513,8 @@ const styles = StyleSheet.create({
     elevation: 2,
     marginBottom: 14,
   },
-  title: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#333",
-    marginBottom: 8,
-    textAlign: "left",
-  },
-  chipsRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    textAlign: "left",
-  },
+  title: { fontSize: 18, fontWeight: "800", color: "#333", marginBottom: 8, textAlign: "left" },
+  chipsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
     flexDirection: "row",
     alignItems: "center",
@@ -536,46 +524,13 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     gap: 6,
   },
-  chipText: {
-    color: "#333",
-    fontSize: 12,
-    fontWeight: "700",
-    textTransform: "capitalize",
-  },
-  weatherRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 12,
-    gap: 8,
-  },
-  weatherText: {
-    color: "#555",
-    fontWeight: "700",
-    textAlign: "left",
-  },
-  section: {
-    marginTop: 6,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: "#333",
-    marginBottom: 10,
-    textAlign: "left",
-  },
-  tipsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-  },
-  tipItem: {
-    width: "48%",
-    backgroundColor: "#F9F9F9",
-    borderRadius: 16,
-    padding: 12,
-    marginBottom: 10,
-    elevation: 1,
-  },
+  chipText: { color: "#333", fontSize: 12, fontWeight: "700", textTransform: "capitalize" },
+  weatherRow: { flexDirection: "row", alignItems: "center", marginTop: 12, gap: 8 },
+  weatherText: { color: "#555", fontWeight: "700", textAlign: "left" },
+  section: { marginTop: 6 },
+  sectionTitle: { fontSize: 15, fontWeight: "800", color: "#333", marginBottom: 10, textAlign: "left" },
+  tipsGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
+  tipItem: { width: "48%", backgroundColor: "#F9F9F9", borderRadius: 16, padding: 12, marginBottom: 10, elevation: 1 },
   tipIcon: {
     width: 40,
     height: 40,
@@ -586,28 +541,10 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     elevation: 2,
   },
-  tipLabel: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: "#333",
-  },
-  center: {
-    flex: 1,
-    padding: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  centerSmall: {
-    paddingVertical: 30,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  errorText: {
-    color: "#B00020",
-    fontWeight: "700",
-    marginTop: 10,
-    textAlign: "left",
-  },
+  tipLabel: { fontSize: 13, fontWeight: "800", color: "#333" },
+  center: { flex: 1, padding: 20, alignItems: "center", justifyContent: "center" },
+  centerSmall: { paddingVertical: 30, alignItems: "center", justifyContent: "center" },
+  errorText: { color: "#B00020", fontWeight: "700", marginTop: 10, textAlign: "left" },
   backBtn: {
     marginTop: 14,
     backgroundColor: "#4A6741",
@@ -618,8 +555,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  backBtnText: {
-    color: "#fff",
-    fontWeight: "800",
-  },
+  backBtnText: { color: "#fff", fontWeight: "800" },
 });
