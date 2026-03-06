@@ -14,7 +14,6 @@ import {
   Pressable,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Colors } from "../../constants/Colors";
 import ThemedViewSecond from "../../components/ThemedViewSecond";
 import ThemedHeader from "../../components/ThemedHeader";
 import ThemedContent from "../../components/ThemedContent";
@@ -27,15 +26,17 @@ import { useLocalSearchParams } from "expo-router";
 import { GOOGLE_API_KEY } from "../../config";
 import { useTranslation } from "react-i18next";
 import { useLanguage } from "../../i18n/LanguageProvider";
+import { useAppTheme } from "../../context/ThemeProvider";
+import { I18nManager } from "react-native";
 
 
 export default function Browse() {
-  const theme = Colors.light;
+  const { theme, themeMode } = useAppTheme();
   const router = useRouter();
   const params = useLocalSearchParams();
   const { t } = useTranslation();
   const { lang } = useLanguage();
-  const isRTL = lang === "ar";
+  const isRTL = lang === "ar" || I18nManager.isRTL;
 
   const [dbCategories, setDbCategories] = useState([]);
 
@@ -61,21 +62,6 @@ export default function Browse() {
       }));
   }, [dbCategories, isRTL]);
 
-  // const fetchCategoriesFromDB = async () => {
-  //   try {
-  //     const res = await fetch(`${API_URL}/categories`);
-  //     // لازم يكون عندك endpoint يرجّع categories (id, slug, name, name_ar)
-  //     if (!res.ok) throw new Error("Failed to fetch categories");
-  //     const data = await res.json();
-
-  //     console.log("CATEGORIES status:", res.status);
-  //     console.log("CATEGORIES raw:", data);
-
-  //     setDbCategories(Array.isArray(data) ? data : (data.categories || []));
-  //   } catch (e) {
-  //     console.log("fetchCategoriesFromDB error:", e.message);
-  //   }
-  // };
 
   const fetchCategoriesFromDB = async () => {
     try {
@@ -370,11 +356,16 @@ export default function Browse() {
     if (!showCityDropdown) return null;
 
     return (
-      <View style={styles.dropdown}>
+      <View
+        style={[
+          styles.dropdown,
+          { backgroundColor: theme.contentbackground, borderColor: theme.placeholderBorderColor },
+        ]}
+      >
         {citiesLoading ? (
           <ActivityIndicator style={{ padding: 12 }} />
         ) : filteredCities.length === 0 ? (
-          <Text style={styles.dropdownEmpty}>{t("browse_city_not_in_palestine")}</Text>
+          <Text style={[styles.dropdownEmpty, { color: theme.placeholderTextColor }]}>{t("browse_city_not_in_palestine")}</Text>
         ) : (
           <ScrollView
             style={{ maxHeight: 220 }}
@@ -386,12 +377,12 @@ export default function Browse() {
                 key={item.id}
                 style={[
                   styles.dropdownItem,
-                  { flexDirection: isRTL ? "row-reverse" : "row" },
+                  { flexDirection: isRTL ? "row-reverse" : "row", borderBottomColor: theme.placeholderBorderColor },
                 ]}
                 onPress={() => handleCitySelect(item)}
               >
-                <Ionicons name="location-outline" size={18} color="#4B6A50" />
-                <Text style={[styles.dropdownText, { textAlign: isRTL ? "right" : "left" }]}>
+                <Ionicons name="location-outline" size={18} color={theme.cities} />
+                <Text style={[styles.dropdownText, { textAlign: isRTL ? "right" : "left", color: theme.cities }]}>
                   {item.name}
                   {item.name_ar ? `  •  ${item.name_ar}` : ""}
                 </Text>
@@ -413,24 +404,27 @@ export default function Browse() {
     >
       <Pressable style={styles.modalBackdrop} onPress={() => setShowMoreModal(false)} />
 
-      <View style={styles.bottomSheet}>
+      <View style={[styles.bottomSheet, { backgroundColor: theme.contentbackground }]}>
         <View style={[styles.sheetHeader, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
-          <Text style={[styles.sheetTitle, { textAlign: isRTL ? "right" : "left" }]}>
+          <Text style={[styles.sheetTitle, { textAlign: isRTL ? "right" : "left", color: theme.title }]}>
             {t("browse_more_categories")}
           </Text>
           <TouchableOpacity onPress={() => setShowMoreModal(false)}>
-            <Ionicons name="close" size={22} color="#333" />
+            <Ionicons name="close" size={22} color={theme.label} />
           </TouchableOpacity>
         </View>
 
         {!selectedCity ? (
-          <Text style={styles.sheetHint}>{t("browse_select_city_first")}</Text>
+          <Text style={[styles.sheetHint, { color: theme.placeholderTextColor }]}>{t("browse_select_city_first")}</Text>
         ) : (
           <ScrollView style={{ maxHeight: 420 }} keyboardShouldPersistTaps="handled">
             {MORE_CATEGORIES.map((cat) => (
               <TouchableOpacity
                 key={cat.slug}
-                style={[styles.sheetItem, { flexDirection: isRTL ? "row-reverse" : "row" }]}
+                style={[
+                  styles.sheetItem,
+                  { flexDirection: isRTL ? "row-reverse" : "row", borderBottomColor: theme.placeholderBorderColor },
+                ]}
                 onPress={() => {
                   setShowMoreModal(false);
                   router.push({
@@ -443,13 +437,8 @@ export default function Browse() {
                   });
                 }}
               >
-                <Ionicons name={cat.icon} size={20} color="#4B6A50" />
-                <Text
-                  style={[
-                    styles.sheetItemText,
-                    { textAlign: isRTL ? "right" : "left" },
-                  ]}
-                >
+                <Ionicons name={cat.icon} size={20} color={theme.cities} />
+                <Text style={[styles.sheetItemText, { color: theme.label, textAlign: isRTL ? "right" : "left" }]}>
                   {cat.label}
                 </Text>
               </TouchableOpacity>
@@ -476,8 +465,16 @@ export default function Browse() {
           <View style={[styles.searchContainer, { flexDirection: lang === "ar" ? "row-reverse" : "row" }]}>
             <TextInput
               placeholder={t("browse_search_placeholder")}
-              placeholderTextColor="#777"
-              style={styles.searchInput}
+              placeholderTextColor={theme.placeholderTextColor}
+              style={[
+                styles.searchInput,
+                {
+                  backgroundColor: theme.contentbackground,
+                  borderColor: theme.placeholderBorderColor,
+                  color: theme.label,
+                  textAlign: isRTL ? "right" : "left",
+                },
+              ]}
               value={searchQuery}
               onFocus={handleSearchFocus}
               onChangeText={handleSearchTyping}
@@ -490,15 +487,16 @@ export default function Browse() {
             <TouchableOpacity
               style={[
                 styles.searchButton,
+                { backgroundColor: theme.accent },
                 { marginLeft: 0, marginRight: 0 },
-                lang === "ar" ? { marginRight: 8 } : { marginLeft: 8 },
+                isRTL ? { marginRight: 8 } : { marginLeft: 8 },
               ]}
               onPress={() => {
                 setShowCityDropdown(false);
                 handleSearch();
               }}
             >
-              <Ionicons name="search" size={20} color="#fff" />
+              <Ionicons name="search" size={20} color={theme.buttonText} />
             </TouchableOpacity>
           </View>
 
@@ -519,21 +517,25 @@ export default function Browse() {
                 key={item.id}
                 style={[
                   styles.categoryItem,
-                  isSelected && { backgroundColor: theme.iconColorFocused },
+                  {
+                    backgroundColor: isSelected ? theme.accent : theme.contentbackground,
+                    borderColor: theme.placeholderBorderColor,
+                  },
                 ]}
                 onPress={() => handleCategorySelect(item.key)}
               >
                 <Ionicons
                   name={item.icon}
                   size={28}
-                  color={isSelected ? "#fff" : theme.iconColorFocused}
+                  color={isSelected ? theme.buttonText : theme.iconColor}
                 />
                 <Text
                   style={[
                     textStyles.subtitle,
                     {
                       marginTop: 4,
-                      color: isSelected ? "#fff" : theme.iconColorFocused,
+                      color: isSelected ? theme.buttonText : theme.label,
+                      textAlign: "center",
                     },
                   ]}
                 >
@@ -544,9 +546,12 @@ export default function Browse() {
           })}
 
           {/* More button (Bottom Sheet) */}
-          <TouchableOpacity style={styles.moreItem} onPress={() => setShowMoreModal(true)}>
-            <Ionicons name="apps-outline" size={28} color={theme.iconColorFocused} />
-            <Text style={[textStyles.subtitle, { marginTop: 4, color: theme.iconColorFocused }]}>
+          <TouchableOpacity style={[
+            styles.moreItem,
+            { backgroundColor: theme.contentbackground, borderColor: theme.placeholderBorderColor },
+          ]} onPress={() => setShowMoreModal(true)}>
+            <Ionicons name="apps-outline" size={28} color={theme.iconColor} />
+            <Text style={[textStyles.subtitle, { marginTop: 4, color: theme.label }]}>
               {t("browse_more")}
             </Text>
           </TouchableOpacity>
@@ -554,7 +559,7 @@ export default function Browse() {
 
         {/* Empty state hint */}
         {!selectedCity && !loading && !errorMsg ? (
-          <Text style={{ color: "#777", textAlign: "center", marginTop: 16 }}>
+          <Text style={{ color: theme.placeholderTextColor, textAlign: "center", marginTop: 16 }}>
             {t("browse_select_city_hint")}
           </Text>
         ) : null}
@@ -591,21 +596,15 @@ export default function Browse() {
                     renderItem={({ item }) => {
                       const img = getLocationImage(item);
                       return (
-                        <TouchableOpacity style={styles.card} onPress={() => handlePlacePress(item)}>
+                        <TouchableOpacity style={[styles.card, { backgroundColor: theme.contentbackground }]} onPress={() => handlePlacePress(item)}>
                           <Image
                             source={img || require("../../assets/img/no-image.png")}
                             style={styles.cardImage}
                           />
-                          <Text
-                            style={[textStyles.subtitle, { color: theme.subText }]}
-                            numberOfLines={1}
-                          >
+                          <Text style={[textStyles.subtitle, { color: theme.label }]} numberOfLines={1}>
                             {item.name}
                           </Text>
-                          <Text
-                            style={[textStyles.body, { color: theme.placeholderTextColor }]}
-                            numberOfLines={1}
-                          >
+                          <Text style={[textStyles.body, { color: theme.subtitle }]} numberOfLines={1}>
                             ⭐ {item.rating ?? "N/A"}
                           </Text>
                         </TouchableOpacity>
@@ -613,7 +612,7 @@ export default function Browse() {
                     }}
                     ListFooterComponent={
                       <TouchableOpacity
-                        style={[styles.card, styles.seeAllCard]}
+                        style={[styles.card, styles.seeAllCard, { backgroundColor: theme.contentbackground }]}
                         onPress={() => handleSeeAllPress(sectionKey)}
                         activeOpacity={0.85}
                       >
@@ -621,9 +620,9 @@ export default function Browse() {
                           <Ionicons
                             name={lang === "ar" ? "arrow-back-circle-outline" : "arrow-forward-circle-outline"}
                             size={36}
-                            color="#4B6A50"
+                            color={theme.accent}
                           />
-                          <Text style={styles.seeAllText}>{t("browse_see_all")}</Text>
+                          <Text style={[styles.seeAllText, { color: theme.accent }]}>{t("browse_see_all")}</Text>
                         </View>
                       </TouchableOpacity>
                     }
@@ -649,26 +648,20 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    backgroundColor: "#fff",
     borderWidth: 1.5,
-    borderColor: "#4B6A50",
     borderRadius: 10,
     paddingVertical: 8,
     paddingHorizontal: 12,
     fontSize: 14,
-    color: "#333",
   },
   searchButton: {
-    backgroundColor: "#4B6A50",
     padding: 10,
     borderRadius: 10,
     marginLeft: 8,
   },
 
   dropdown: {
-    backgroundColor: "#fff",
     borderWidth: 1.5,
-    borderColor: "#4B6A50",
     borderRadius: 10,
     marginTop: 6,
     maxHeight: 220,
@@ -684,10 +677,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#eee",
   },
   dropdownText: {
-    color: "#333",
     fontSize: 14,
   },
   dropdownEmpty: {
@@ -702,7 +693,6 @@ const styles = StyleSheet.create({
   },
   categoryItem: {
     width: "22%",
-    backgroundColor: "#fff",
     borderRadius: 16,
     alignItems: "center",
     paddingVertical: 10,
@@ -714,7 +704,6 @@ const styles = StyleSheet.create({
   },
   moreItem: {
     width: "22%",
-    backgroundColor: "#fff",
     borderRadius: 16,
     alignItems: "center",
     paddingVertical: 10,
@@ -727,7 +716,6 @@ const styles = StyleSheet.create({
 
   card: {
     width: 160,
-    backgroundColor: "#fff",
     borderRadius: 16,
     marginRight: 12,
     overflow: "hidden",
@@ -741,7 +729,7 @@ const styles = StyleSheet.create({
     height: 100,
   },
 
-  // ✅ See all card
+  //  See all card
   seeAllCard: {
     justifyContent: "center",
     alignItems: "center",
@@ -754,18 +742,16 @@ const styles = StyleSheet.create({
   },
   seeAllText: {
     marginTop: 8,
-    color: "#4B6A50",
     fontSize: 14,
     fontWeight: "600",
   },
 
-  // ✅ Bottom sheet / modal
+  //  Bottom sheet / modal
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.35)",
   },
   bottomSheet: {
-    backgroundColor: "#fff",
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 18,
@@ -782,7 +768,6 @@ const styles = StyleSheet.create({
   sheetTitle: {
     fontSize: 16,
     fontWeight: "700",
-    color: "#333",
   },
   sheetHint: {
     color: "#777",
@@ -794,10 +779,9 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#eee",
+    //borderBottomColor: "#eee",
   },
   sheetItemText: {
-    color: "#333",
     fontSize: 14,
   },
 });

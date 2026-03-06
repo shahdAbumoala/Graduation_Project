@@ -27,6 +27,8 @@ export const Colors = {
         backIcon: "#FFFFFF",
         iconColorpro: "#FFFFFF",
         accent: "#5B7357",
+        cities: "#fff",
+        separator: "#eee"
     },
     light: {
         text: "#d4d4d4",
@@ -51,6 +53,7 @@ export const Colors = {
         accent: "#5B7357",
         iconColorpro: "#FFFFFF",
         accent: "#5B7357",
+        cities: "#4B6A50"
 
     },
 }
