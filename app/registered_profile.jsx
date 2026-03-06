@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
+  Alert,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter, useFocusEffect } from "expo-router";
@@ -23,30 +24,31 @@ import { API_URL } from "../constants/api";
 import { useTranslation } from "react-i18next";
 import { useLanguage } from "../i18n/LanguageProvider";
 import { useAppTheme } from "../context/ThemeProvider";
+import { useSavedLocation } from "../hooks/useSavedLocation";
 
 /* ================= HELPERS ================= */
 
-const buildGooglePhotoUrl = (photoRef, maxWidth = 400) => {
-  if (!photoRef) return null;
-
-  if (photoRef.startsWith("places/")) {
-    return `https://places.googleapis.com/v1/${photoRef}/media?maxWidthPx=${maxWidth}&key=${GOOGLE_API_KEY}`;
-  }
-
-  return `https://maps.googleapis.com/maps/api/place/photo?maxwidth=${maxWidth}&photoreference=${encodeURIComponent(
-    photoRef
-  )}&key=${GOOGLE_API_KEY}`;
-};
+const safeHttps = (url) =>
+  url?.startsWith("http://") ? url.replace("http://", "https://") : url;
 
 const getLocationImageUri = (loc) => {
+  if (!loc) return null;
+
+  // admin photo
   if (loc?.photo_source === "admin" && loc?.photo_url) {
-    return loc.photo_url.startsWith("http://")
-      ? loc.photo_url.replace("http://", "https://")
-      : loc.photo_url;
+    return safeHttps(loc.photo_url);
   }
 
-  if (loc?.photo_source === "google" && loc?.photo_reference) {
-    return buildGooglePhotoUrl(loc.photo_reference, 400);
+  // google photo: ALWAYS go through backend proxy (like Browse/TripPlan)
+  const ref =
+    loc?.photo_reference ??
+    loc?.photoReference ??
+    loc?.cover_photo_reference ??
+    loc?.coverPhotoReference ??
+    null;
+
+  if (loc?.photo_source === "google" && ref) {
+    return `${API_URL}/photos?ref=${encodeURIComponent(ref)}&maxWidth=800`;
   }
 
   return null;
@@ -66,7 +68,7 @@ const getPlanCoverUri = (plan) => {
 
 /* ================= CARD ================= */
 
-function HorizontalCard({ item, onPress, showSave, onSavePress, theme }) {
+function HorizontalCard({ item, onPress, showSave, onSavePress, theme, iconName = "bookmark", iconColor = "#fff", }) {
   return (
     <View style={styles.cardWrapper}>
       <TouchableOpacity activeOpacity={0.8} onPress={onPress}>
@@ -81,7 +83,7 @@ function HorizontalCard({ item, onPress, showSave, onSavePress, theme }) {
                 onSavePress?.();
               }}
             >
-              <Ionicons name="bookmark" size={16} color="#fff" />
+              <Ionicons name={iconName} size={16} color={iconColor} />
             </TouchableOpacity>
           )}
         </View>
@@ -89,6 +91,59 @@ function HorizontalCard({ item, onPress, showSave, onSavePress, theme }) {
 
       <Text style={[styles.cardText, { color: theme.label }]}>{item.name}</Text>
     </View>
+  );
+}
+
+function SavedLocationCard({ item, theme, router, firebaseUid, onAfterToggle }) {
+  const { saved, toggling, toggleSaved } = useSavedLocation(item.id, firebaseUid);
+
+  return (
+    <TouchableOpacity
+      activeOpacity={0.8}
+      onPress={() =>
+        router.push({
+          pathname: "/DetailsPage",
+          params: { locationId: item.id, returnTo: "/(dashboard)/profile" },
+        })
+      }
+    >
+      <View style={styles.cardWrapper}>
+        <View style={styles.card}>
+          {item.image ? (
+            <Image source={{ uri: item.image }} style={styles.cardImage} />
+          ) : (
+            <Image source={require("../assets/img/no-image.png")} style={styles.cardImage} />
+          )}
+
+          {/* ✅ Clickable bookmark (works like DetailsPage) */}
+          <TouchableOpacity
+            style={styles.saveButton}
+            onPress={async (e) => {
+              e.stopPropagation();
+
+              const result = await toggleSaved();
+
+              if (!result.ok && result.status === 401) return; // DetailsPage already alerts
+              if (!result.ok) return; // DetailsPage already alerts
+
+              // ✅ remove card immediately if unsaved
+              if (result.saved === false) {
+                onAfterToggle?.();
+              }
+            }}
+            disabled={toggling}
+          >
+            <Ionicons
+              name="bookmark"
+              size={16}
+              color="#7bba68" // ✅ green when saved
+            />
+          </TouchableOpacity>
+        </View>
+
+        <Text style={[styles.cardText, { color: theme.label }]}>{item.name}</Text>
+      </View>
+    </TouchableOpacity>
   );
 }
 
@@ -117,9 +172,15 @@ export default function Profile() {
   } = useConfirmedTripPlans(firebaseUid);
 
   const {
-    data: savedLocations,
-    loading: loadingSavedLocations,
+  data: savedLocationsData,
+  loading: loadingSavedLocations,
   } = useSavedLocations(firebaseUid);
+
+  const [savedLocations, setSavedLocations] = React.useState([]);
+
+  React.useEffect(() => {
+    setSavedLocations(savedLocationsData);
+  }, [savedLocationsData]);
 
   const {
     data: pendingSurveys,
@@ -207,9 +268,24 @@ export default function Profile() {
                   item={item}
                   theme={theme}
                   showSave
+                  iconName="trash-outline" // ✅ trash icon
+                  iconColor="#fff"      // keep white on dark circle (looks clean)
                   onSavePress={async () => {
-                    await toggleConfirm(item.id);
-                    await refetchConfirmedPlans();
+                    Alert.alert(
+                      t("delete_trip_plan_title") || "Delete trip plan?",
+                      t("delete_trip_plan_body") || "This trip plan will be deleted permanently. Are you sure?",
+                      [
+                        { text: t("cancel") || "Cancel", style: "cancel" },
+                        {
+                          text: t("delete") || "Delete",
+                          style: "destructive",
+                          onPress: async () => {
+                            await toggleConfirm(item.id);       // ✅ same hook, but now it's “delete”
+                            await refetchConfirmedPlans();
+                          },
+                        },
+                      ]
+                    );
                   }}
                   onPress={() =>
                     router.push({
@@ -247,6 +323,8 @@ export default function Profile() {
                   item={item}
                   theme={theme}
                   showSave
+                  iconName="bookmark"
+                  iconColor="#7bba68" // ✅ green bookmark
                   onSavePress={async () => {
                     await toggleSave(item.id);
                     await refetchSavedPlans();
@@ -268,6 +346,7 @@ export default function Profile() {
         </Section>
 
         {/* SAVED LOCATIONS (UNCHANGED) */}
+        {/* SAVED LOCATIONS */}
         <Section title={t("saved_locations")} isRtl={isRtl} theme={theme}>
           {loadingSavedLocations ? (
             <ActivityIndicator />
@@ -281,37 +360,19 @@ export default function Profile() {
               }))}
               keyExtractor={(item) => item.id}
               renderItem={({ item }) => (
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/DetailsPage",
-                      params: {
-                        locationId: item.id,
-                        returnTo: "/(dashboard)/profile",
-                      },
-                    })
-                  }
-                >
-                  <View style={styles.cardWrapper}>
-                    <View style={styles.card}>
-                      {item.image ? (
-                        <Image
-                          source={{ uri: item.image }}
-                          style={styles.cardImage}
-                        />
-                      ) : (
-                        <Image
-                          source={require("../assets/img/no-image.png")}
-                          style={styles.cardImage}
-                        />
-                      )}
-                    </View>
-                    <Text style={[styles.cardText, { color: theme.label }]}>{item.name}</Text>
-                  </View>
-                </TouchableOpacity>
+                <SavedLocationCard
+                  item={item}
+                  theme={theme}
+                  router={router}
+                  firebaseUid={firebaseUid}
+                  onAfterToggle={() => {
+                  setSavedLocations((prev) =>
+                    prev.filter((l) => l.location_id !== item.id)
+                  );
+                }}
+                />
               )}
-              showsHorizontalScrollIndicator={false}
+              //showsHorizontalScrollIndicator={false}
             />
           )}
         </Section>

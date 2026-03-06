@@ -52,13 +52,45 @@ export default function Browse() {
 
   const MAIN_SLUGS = ["restaurant", "park", "museum", "cafe"];
 
+  const iconBySlug = {
+  kids_activities: "happy-outline",
+  spa: "sparkles-outline",
+  religious: "moon-outline",
+  museum: "business-outline",
+  historic: "library-outline",
+  hiking: "walk-outline",
+  lodging: "bed-outline",
+  beach: "sunny-outline",
+  art_gallery: "color-palette-outline",
+  park: "leaf-outline",
+  restaurant: "restaurant-outline",
+  landmark: "location-outline",
+  cafe: "cafe-outline",
+  entertainment: "film-outline",
+  cultural_center: "people-outline",
+};
+
+const sectionSlugByKey = {
+  restaurants: "restaurant",
+  parks: "park",
+  museums: "museum",
+  cafes: "cafe",
+  other: "Other",
+};
+
+const getSectionLabel = (sectionKey) => {
+  const slug = sectionSlugByKey[sectionKey];
+  const c = dbCategories.find((x) => x.slug === slug);
+  return c ? pickName(c) : sectionKey;
+};
+
   const MORE_CATEGORIES = useMemo(() => {
     return (dbCategories || [])
       .filter((c) => c?.slug && !MAIN_SLUGS.includes(c.slug))
       .map((c) => ({
         slug: c.slug,
         label: pickName(c),        // ✅ عربي/إنجليزي حسب اللغة
-        icon: "apps-outline",      // مؤقت
+        icon: iconBySlug[c.slug] || "apps-outline",
       }));
   }, [dbCategories, isRTL]);
 
@@ -92,36 +124,26 @@ export default function Browse() {
         ? params.city[0]
         : null;
 
-  const buildGooglePhotoUrl = (photoRef, maxWidth = 400) => {
-    if (!photoRef) return null;
-
-    // ✅ NEW Places API v1 format: "places/.../photos/..."
-    if (photoRef.startsWith("places/")) {
-      // This returns an image (or a redirect to the image)
-      return `https://places.googleapis.com/v1/${photoRef}/media?maxWidthPx=${maxWidth}&key=${GOOGLE_API_KEY}`;
-    }
-
-    // ✅ OLD Places API format: just the "AcnlK..." photoreference
-    return `https://maps.googleapis.com/maps/api/place/photo?maxwidth=${maxWidth}&photoreference=${encodeURIComponent(
-      photoRef
-    )}&key=${GOOGLE_API_KEY}`;
-  };
+  const safeHttps = (url) =>
+  url?.startsWith("http://") ? url.replace("http://", "https://") : url;
 
   const getLocationImage = (loc) => {
     if (!loc) return null;
 
+    // ✅ admin image
     if (loc.photo_source === "admin" && loc.photo_url) {
-      // make sure it's https (http can appear blank on Android)
-      const safeUrl = loc.photo_url.startsWith("http://")
-        ? loc.photo_url.replace("http://", "https://")
-        : loc.photo_url;
-
-      return { uri: safeUrl };
+      return { uri: safeHttps(loc.photo_url) };
     }
 
-    if (loc.photo_source === "google" && loc.photo_reference) {
-      const uri = buildGooglePhotoUrl(loc.photo_reference, 400);
-      return uri ? { uri } : null;
+    // ✅ google image (use backend proxy like Trip Plans)
+    const ref =
+      loc.photo_reference ??
+      loc.photoReference ??
+      loc.cover_photo_reference ??
+      null;
+
+    if (loc.photo_source === "google" && ref) {
+      return { uri: `${API_URL}/photos?ref=${encodeURIComponent(ref)}&maxWidth=800` };
     }
 
     return null;
@@ -301,7 +323,7 @@ export default function Browse() {
       params: {
         city: selectedCity.name,
         section: sectionKey, // restaurants/parks/museums/cafes/other
-        title: titleMap[sectionKey] || sectionKey,
+        title: getSectionLabel(sectionKey), // ✅ real label, not cat_restaurants
       },
     });
   };
@@ -584,7 +606,7 @@ export default function Browse() {
                 <View key={sectionKey}>
                   <Spacer size={20} />
                   <ThemedText style={[textStyles.listTitle, { color: theme.homeTitle }]}>
-                    {t("browse_top")} {t(titleMap[sectionKey] || "cat_other")}
+                    {t("browse_top")} {getSectionLabel(sectionKey)}
                   </ThemedText>
                   <Spacer size={10} />
 

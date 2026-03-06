@@ -296,6 +296,8 @@
     "tripplan_login_first_body": "You need to login first to confirm this plan.",
     "login_now": "Login now",
     "tripplan_pending_save_failed": "Could not save your plan. Please try again.",
+    "delete_trip_plan_title": "Delete trip plan?",
+    "delete_trip_plan_body": "This trip plan will be deleted permanently. Are you sure?",
     "weather_title": "🌤️ 10-Day Weather Forecast",
     "weather_city_placeholder": "Enter city name",
     "weather_get_forecast": "Get Forecast",
