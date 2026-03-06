@@ -573,6 +573,8 @@ const TripPlan = () => {
                     planCopy[day].duration = result.duration;
                     planCopy[day].legDurationsMin = result.legDurationsMin || [];
                     planCopy[day].legDistancesMeters = result.legDistancesMeters || [];
+                    planCopy[day].modeUsed = result.modeUsed || null;
+                    planCopy[day].durationIsEstimated = !!result.durationIsEstimated;
                 }
 
                 if (isMounted) {
@@ -844,6 +846,8 @@ const TripPlan = () => {
                 newPlan[dayKey].duration = result.duration;
                 newPlan[dayKey].legDurationsMin = result.legDurationsMin || [];
                 newPlan[dayKey].legDistancesMeters = result.legDistancesMeters || [];
+                newPlan[dayKey].modeUsed = result.modeUsed || null;
+                newPlan[dayKey].durationIsEstimated = !!result.durationIsEstimated;
             } else {
                 newPlan[dayKey].polyline = "";
                 newPlan[dayKey].legDurationsMin = [];
@@ -1367,6 +1371,7 @@ const TripPlan = () => {
                                         polylineStr: dayData.polyline ? encodeURIComponent(dayData.polyline) : "",
                                         distance: String(dayData.distance || 0),
                                         duration: String(dayData.duration || 0),
+                                        modeUsed: String(dayData.modeUsed || ""),
                                     },
                                 });
                             }}

@@ -1,1 +1,1 @@
-export const GOOGLE_API_KEY = "AIzaSyC8_TCHVbMxERqdEFL7BqkcWDl52cWNmtc";
+export const GOOGLE_API_KEY = "AIzaSyDDvfTg9tZMeb4SQlu6x1gG3TMZcF9iV7Q";

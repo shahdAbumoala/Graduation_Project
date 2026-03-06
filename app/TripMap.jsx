@@ -12,7 +12,7 @@ export default function TripMap() {
     const isRTL = I18nManager.isRTL;
     const mapRef = useRef(null);
 
-    const { day, placesJson, polylineStr, distance, duration } = useLocalSearchParams();
+    const { day, placesJson, polylineStr, distance, duration, modeUsed } = useLocalSearchParams();
 
     const places = useMemo(() => {
         try {
@@ -35,9 +35,12 @@ export default function TripMap() {
 
 
         // 2) fallback: خط مستقيم بين الأماكن لو polyline فاضي
+        // return places
+        //     .filter(p => p?.lat && p?.lng)
+        //     .map(p => ({ latitude: p.lat, longitude: p.lng }));
         return places
-            .filter(p => p?.lat && p?.lng)
-            .map(p => ({ latitude: p.lat, longitude: p.lng }));
+            .filter(p => Number.isFinite(Number(p?.lat)) && Number.isFinite(Number(p?.lng)))
+            .map(p => ({ latitude: Number(p.lat), longitude: Number(p.lng) }));
     }, [polylineStr, places]);
 
     useEffect(() => {
@@ -85,6 +88,12 @@ export default function TripMap() {
                     </Text>
                 </View>
             </View>
+
+            {modeUsed === "estimated" && (
+                <Text style={[styles.sub, { color: "red" }]}>
+                    Route unavailable, showing straight-line estimate
+                </Text>
+            )}
 
             <MapView ref={mapRef} style={{ flex: 1 }} initialRegion={initialRegion}>
 

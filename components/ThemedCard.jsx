@@ -8,7 +8,7 @@ const ThemedCard = ({ style, ...props }) => {
     const theme = Colors[colorScheme] ?? Colors.light
 
     const { lang, setAppLanguage } = useLanguage();
-    const { t } = useTranslation(); // 👈 يجيب الترجمة حسب اللغة الحالية
+    const { t } = useTranslation();
 
     return (
         <View
