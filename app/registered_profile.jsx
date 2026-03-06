@@ -28,27 +28,27 @@ import { useSavedLocation } from "../hooks/useSavedLocation";
 
 /* ================= HELPERS ================= */
 
-const buildGooglePhotoUrl = (photoRef, maxWidth = 400) => {
-  if (!photoRef) return null;
-
-  if (photoRef.startsWith("places/")) {
-    return `https://places.googleapis.com/v1/${photoRef}/media?maxWidthPx=${maxWidth}&key=${GOOGLE_API_KEY}`;
-  }
-
-  return `https://maps.googleapis.com/maps/api/place/photo?maxwidth=${maxWidth}&photoreference=${encodeURIComponent(
-    photoRef
-  )}&key=${GOOGLE_API_KEY}`;
-};
+const safeHttps = (url) =>
+  url?.startsWith("http://") ? url.replace("http://", "https://") : url;
 
 const getLocationImageUri = (loc) => {
+  if (!loc) return null;
+
+  // admin photo
   if (loc?.photo_source === "admin" && loc?.photo_url) {
-    return loc.photo_url.startsWith("http://")
-      ? loc.photo_url.replace("http://", "https://")
-      : loc.photo_url;
+    return safeHttps(loc.photo_url);
   }
 
-  if (loc?.photo_source === "google" && loc?.photo_reference) {
-    return buildGooglePhotoUrl(loc.photo_reference, 400);
+  // google photo: ALWAYS go through backend proxy (like Browse/TripPlan)
+  const ref =
+    loc?.photo_reference ??
+    loc?.photoReference ??
+    loc?.cover_photo_reference ??
+    loc?.coverPhotoReference ??
+    null;
+
+  if (loc?.photo_source === "google" && ref) {
+    return `${API_URL}/photos?ref=${encodeURIComponent(ref)}&maxWidth=800`;
   }
 
   return null;

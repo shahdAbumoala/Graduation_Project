@@ -245,28 +245,19 @@ export default function DetailsPage() {
     );
   }
 
-  const buildGooglePhotoUrl = (photoRef, maxWidth = 800) => {
-    if (!photoRef) return null;
+  const safeHttps = (url) =>
+  url?.startsWith("http://") ? url.replace("http://", "https://") : url;
 
-    if (photoRef.startsWith("places/")) {
-      return `https://places.googleapis.com/v1/${photoRef}/media?maxWidthPx=${maxWidth}&key=${GOOGLE_API_KEY}`;
-    }
-
-    return `https://maps.googleapis.com/maps/api/place/photo?maxwidth=${maxWidth}&photoreference=${encodeURIComponent(
-      photoRef
-    )}&key=${GOOGLE_API_KEY}`;
-  };
-
-  const img =
-    place?.photo_source === "admin" && place?.photo_url
+const img =
+  place?.photo_source === "admin" && place?.photo_url
+    ? { uri: safeHttps(place.photo_url) }
+    : place?.photo_source === "google" && place?.photo_reference
       ? {
-        uri: place.photo_url.startsWith("http://")
-          ? place.photo_url.replace("http://", "https://")
-          : place.photo_url,
-      }
-      : place?.photo_source === "google" && place?.photo_reference
-        ? { uri: buildGooglePhotoUrl(place.photo_reference, 800) }
-        : require("../assets/img/no-image.png");
+          uri: `${API_URL}/photos?ref=${encodeURIComponent(
+            place.photo_reference
+          )}&maxWidth=1200`,
+        }
+      : require("../assets/img/no-image.png");
 
   const region = {
     latitude: Number(place.lat) || 0,
