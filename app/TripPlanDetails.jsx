@@ -8,6 +8,7 @@ import {
   Image,
   ActivityIndicator,
   Alert,
+  ScrollView,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -18,6 +19,8 @@ import ThemedContent from "../components/ThemedContent";
 
 import { API_URL } from "../constants/api";
 import { useAuth } from "../context/authContext";
+import { useAppTheme } from "../context/ThemeProvider";
+import { useRef } from "react";
 
 const DEFAULT_IMG = Image.resolveAssetSource(require("../assets/img/no-image.png")).uri;
 
@@ -99,13 +102,20 @@ function buildFallbackTripRequest(plan, days) {
 
 export default function TripPlanDetails() {
   const router = useRouter();
+  const { theme } = useAppTheme();
   const { planId, restoreDayIndex } = useLocalSearchParams();
   const { user, loading: authLoading } = useAuth();
+
+  const listRef = useRef(null);
 
   const [loading, setLoading] = useState(true);
   const [plan, setPlan] = useState(null);
   const [days, setDays] = useState([]);
   const [activeDayIndex, setActiveDayIndex] = useState(0);
+
+  useEffect(() => {
+  listRef.current?.scrollToOffset({ offset: 0, animated: false });
+}, [activeDayIndex]);
 
   // ✅ store tripRequest separately (don’t assume it lives in plan)
   const [tripRequestState, setTripRequestState] = useState(null);
@@ -198,7 +208,7 @@ export default function TripPlanDetails() {
     return (
       <View style={styles.placeRow}>
         <View style={styles.leftCol}>
-          <Text style={styles.timeText}>{String(item.start_time || "").slice(0, 5)}</Text>
+          <Text style={[styles.timeText, { color: theme.label }]}>{String(item.start_time || "").slice(0, 5)}</Text>
           <View style={styles.circle}>
             <Text style={styles.circleText}>{item.position}</Text>
           </View>
@@ -212,12 +222,15 @@ export default function TripPlanDetails() {
               params: { locationId: item.location_id, returnTo: "/TripPlanDetails", planId: String(planId || "") },
             })
           }
-          style={styles.card}
+          style={[
+            styles.card,
+            { backgroundColor: theme.uiBackground },
+          ]}
         >
           <Image source={{ uri: imageUrl }} style={styles.image} onError={() => {}} />
           <View style={styles.cardBody}>
-            <Text style={styles.placeName}>{item.name}</Text>
-            <Text style={styles.durationText}>
+            <Text style={[styles.placeName, { color: theme.title }]}>{item.name}</Text>
+            <Text style={[styles.durationText, { color: theme.label }]}>
               {String(item.start_time || "").slice(0, 5)} – {String(item.end_time || "").slice(0, 5)}
             </Text>
           </View>
@@ -261,21 +274,42 @@ export default function TripPlanDetails() {
       <ThemedHeaderSecond showProfile={true} profileName={headerTitle} />
 
       <ThemedContent scrollable={false}>
-        <View style={styles.container}>
+        <View
+          style={[
+            styles.container,
+            { backgroundColor: theme.contentbackground },
+          ]}
+        >
           {/* Days row + Map + Packing */}
-          <View style={styles.daysRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ marginBottom: 12 }}
+            contentContainerStyle={styles.daysRow}
+
+          >
             {days.map((d, i) => (
               <TouchableOpacity
                 key={d.day_id}
                 onPress={() => setActiveDayIndex(i)}
-                style={[styles.dayBox, i === activeDayIndex && styles.dayActive]}
+                style={[
+                  styles.dayBox,
+                  {
+                    backgroundColor:
+                      i === activeDayIndex ? theme.accent : theme.uiBackground,
+                  },
+                ]}
               >
-                <Text style={styles.dayLabel}>Day {i + 1}</Text>
-                <Text style={styles.dayDate}>{String(d.day_key).slice(0, 10)}</Text>
+                <Text style={[styles.dayLabel, { color: theme.label }]}>
+                  Day {i + 1}
+                </Text>
+
+                <Text style={[styles.dayDate, { color: theme.label }]}>
+                  {String(d.day_key).slice(0, 10)}
+                </Text>
               </TouchableOpacity>
             ))}
 
-            {/* Map icon */}
             <TouchableOpacity
               onPress={() => {
                 if (!activeDay) return;
@@ -291,7 +325,9 @@ export default function TripPlanDetails() {
                         lng: p.lng,
                       }))
                     ),
-                    polylineStr: activeDay.polyline ? encodeURIComponent(activeDay.polyline) : "",
+                    polylineStr: activeDay.polyline
+                      ? encodeURIComponent(activeDay.polyline)
+                      : "",
                     distance: String(activeDay.distance_text || ""),
                     duration: String(activeDay.duration_text || ""),
                   },
@@ -299,33 +335,34 @@ export default function TripPlanDetails() {
               }}
               style={{ marginLeft: 6, padding: 6 }}
             >
-              <Ionicons name="map-outline" size={20} color="#4A6741" />
+              <Ionicons name="map-outline" size={20} color={theme.accent} />
             </TouchableOpacity>
 
-            {/* ✅ Packing tips icon (works like TripPlan.jsx -> PackingTips.jsx) */}
             <TouchableOpacity
               onPress={() => {
                 const selectedDay = String(activeDay?.day_key || "").slice(0, 10);
                 router.replace({
                   pathname: "/PackingTips",
                   params: {
-                    plan: planParamForPacking,      // ✅ always exists now (real or fallback)
-                    selectedDay,                    // ✅ correct day
+                    plan: planParamForPacking,
+                    selectedDay,
                     dayIndex: String(activeDayIndex),
                     locationsJson: "",
                     returnTo: "/TripPlanDetails",
-                    planId: String(planId || ""),   // ✅ keep planId for coming back
+                    planId: String(planId || ""),
                   },
                 });
               }}
               style={{ padding: 6 }}
             >
-              <Ionicons name="bag-outline" size={20} color="#4A6741" />
+              <Ionicons name="bag-outline" size={20} color={theme.accent} />
             </TouchableOpacity>
-          </View>
+          </ScrollView>
 
           {/* Places list */}
           <FlatList
+            ref={listRef}
+            contentContainerStyle={{ paddingTop: 4 }}
             data={activeDay?.places || []}
             keyExtractor={(p) => `${p.day_id}-${p.position}-${p.location_id}`}
             renderItem={renderPlace}
@@ -349,7 +386,7 @@ const styles = StyleSheet.create({
 
   daysRow: {
     flexDirection: "row",
-    alignItems: "center",
+    //alignItems: "center",
     marginBottom: 12,
   },
   dayBox: {
@@ -359,6 +396,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     marginRight: 8,
     alignItems: "center",
+    alignSelf: "flex-start",
   },
   dayActive: { backgroundColor: "#4A6741" },
   dayLabel: { fontWeight: "600", color: "#fff", fontSize: 13 },

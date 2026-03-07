@@ -8,6 +8,7 @@ import {
     Image,
     Modal,
     TextInput,
+    ScrollView,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
@@ -1323,84 +1324,95 @@ const TripPlan = () => {
             <ThemedContent scrollable={false}>
                 <View style={[styles.container, { backgroundColor: theme.contentbackground }]} >
                     {/* ===== Days Header ===== */}
-                    <View style={[styles.daysRow, { flexDirection: isRTL ? "row-reverse" : "row" }]}>
-                        {/* {days.map((day, i) => (
-                            <TouchableOpacity
-                                key={day}
-                                onPress={() => setActiveDayIndex(i)}
-                                style={[styles.dayBox, { backgroundColor: active ? theme.accent : theme.uiBackground }, i === activeDayIndex && styles.dayActive]}
-                            >
-                                <Text style={[styles.dayLabel, { color: active ? "#fff" : theme.label }]}>{t("tripplan_day", { count: i + 1 })}</Text>
-                                <Text style={[styles.dayDate, { color: active ? "#fff" : theme.subtitle }]}>{day}</Text>
-                            </TouchableOpacity>
-                        ))} */}
-                        {days.map((day, i) => {
-                            const active = i === activeDayIndex;
+                    <View style={{ marginBottom: 12 }}>
+  <ScrollView
+    horizontal
+    showsHorizontalScrollIndicator={false}
+    contentContainerStyle={[
+      styles.daysRow,
+      { flexDirection: isRTL ? "row-reverse" : "row" }
+    ]}
+  >
+    {days.map((day, i) => {
+      const active = i === activeDayIndex;
 
-                            return (
-                                <TouchableOpacity
-                                    key={day}
-                                    onPress={() => setActiveDayIndex(i)}
-                                    style={[
-                                        styles.dayBox,
-                                        { backgroundColor: active ? theme.accent : theme.uiBackground },
-                                    ]}
-                                >
-                                    <Text style={[styles.dayLabel, { color: active ? "#fff" : theme.label }]}>
-                                        {t("tripplan_day", { count: i + 1 })}
-                                    </Text>
+      return (
+        <TouchableOpacity
+          key={day}
+          onPress={() => setActiveDayIndex(i)}
+          style={[
+            styles.dayBox,
+            { backgroundColor: active ? theme.accent : theme.uiBackground }
+          ]}
+        >
+          <Text
+            style={[
+              styles.dayLabel,
+              { color: active ? "#fff" : theme.label }
+            ]}
+          >
+            {t("tripplan_day", { count: i + 1 })}
+          </Text>
 
-                                    <Text style={[styles.dayDate, { color: active ? "#fff" : theme.subtitle }]}>
-                                        {day}
-                                    </Text>
-                                </TouchableOpacity>
-                            );
-                        })}
+          <Text
+            style={[
+              styles.dayDate,
+              { color: active ? "#fff" : theme.subtitle }
+            ]}
+          >
+            {day}
+          </Text>
+        </TouchableOpacity>
+      );
+    })}
 
-                        {/* Map icon (uses current edited finalPlan) */}
-                        <TouchableOpacity
-                            onPress={() => {
-                                const dayData = finalPlan?.[activeDay];
-                                if (!dayData) return;
+    {/* Map Icon */}
+    <TouchableOpacity
+      onPress={() => {
+        const dayData = finalPlan?.[activeDay];
+        if (!dayData) return;
 
-                                router.push({
-                                    pathname: "/TripMap",
-                                    params: {
-                                        day: activeDay,
-                                        placesJson: JSON.stringify(dayData.places || []),
-                                        polylineStr: dayData.polyline ? encodeURIComponent(dayData.polyline) : "",
-                                        distance: String(dayData.distance || 0),
-                                        duration: String(dayData.duration || 0),
-                                        modeUsed: String(dayData.modeUsed || ""),
-                                    },
-                                });
-                            }}
-                            style={{ marginLeft: 5, padding: 6 }}
-                        >
-                            <Ionicons name="map-outline" size={20} color={theme.iconColor || theme.accent} />
-                        </TouchableOpacity>
+        router.push({
+          pathname: "/TripMap",
+          params: {
+            day: activeDay,
+            placesJson: JSON.stringify(dayData.places || []),
+            polylineStr: dayData.polyline
+              ? encodeURIComponent(dayData.polyline)
+              : "",
+            distance: String(dayData.distance || 0),
+            duration: String(dayData.duration || 0),
+            modeUsed: String(dayData.modeUsed || ""),
+          },
+        });
+      }}
+      style={{ marginLeft: 6, padding: 6 }}
+    >
+      <Ionicons name="map-outline" size={20} color={theme.iconColor || theme.accent} />
+    </TouchableOpacity>
 
-                        {/* Packing tips icon (same exact behavior you already used) */}
-                        <TouchableOpacity
-                            onPress={() => {
-                                const planParam = plan ? plan : JSON.stringify(tripRequest);
+    {/* Packing Tips */}
+    <TouchableOpacity
+      onPress={() => {
+        const planParam = plan ? plan : JSON.stringify(tripRequest);
 
-                                router.push({
-                                    pathname: "/PackingTips",
-                                    params: {
-                                        plan: planParam,
-                                        selectedDay: activeDay,          // ✅ per-day weather
-                                        dayIndex: String(activeDayIndex),// ✅ restore same day on back
-                                        locationsJson: locationsJson || "",
-                                        returnTo: "/TripPlan",
-                                    },
-                                });
-                            }}
-                            style={{ padding: 6 }}
-                        >
-                            <Ionicons name="bag-outline" size={20} color={theme.iconColor || theme.accent} />
-                        </TouchableOpacity>
-                    </View>
+        router.push({
+          pathname: "/PackingTips",
+          params: {
+            plan: planParam,
+            selectedDay: activeDay,
+            dayIndex: String(activeDayIndex),
+            locationsJson: locationsJson || "",
+            returnTo: "/TripPlan",
+          },
+        });
+      }}
+      style={{ padding: 6 }}
+    >
+      <Ionicons name="bag-outline" size={20} color={theme.iconColor || theme.accent} />
+    </TouchableOpacity>
+  </ScrollView>
+</View>
 
                     {/* ===== Column headers ===== */}
                     <View style={styles.headers}>
@@ -1549,7 +1561,7 @@ const styles = StyleSheet.create({
     daysRow: {
         flexDirection: "row",
         alignItems: "center",
-        marginBottom: 12,
+        marginBottom: 10,
     },
     dayBox: {
         // backgroundColor: "#E5E5E5",
