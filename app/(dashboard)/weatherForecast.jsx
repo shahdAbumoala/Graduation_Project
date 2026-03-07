@@ -19,10 +19,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { useLanguage } from "../../i18n/LanguageProvider";
 import { API_URL } from "../../constants/api";
+import { useAppTheme } from "../../context/ThemeProvider";
 
 export default function WeatherScreen() {
   const { t } = useTranslation();
   const { lang } = useLanguage();
+  const { theme } = useAppTheme();
   const isRTL = lang === "ar";
 
   const [city, setCity] = useState(""); // text input value
@@ -133,7 +135,10 @@ export default function WeatherScreen() {
     if (!showCityDropdown) return null;
 
     return (
-      <View style={styles.dropdown}>
+      <View style={[
+                    styles.dropdown,
+                    { backgroundColor: theme.contentbackground, borderColor: theme.accent },
+                  ]}>
         {citiesLoading ? (
           <ActivityIndicator style={{ padding: 12 }} />
         ) : filteredCities.length === 0 ? (
@@ -154,7 +159,7 @@ export default function WeatherScreen() {
                 onPress={() => handleCitySelect(item)}
               >
                 <Ionicons name="location-outline" size={18} color="#4B6A50" />
-                <Text style={[styles.dropdownText, { textAlign: isRTL ? "right" : "left" }]}>
+                <Text style={[styles.dropdownText, { textAlign: isRTL ? "right" : "left", color: theme.label },]}>
                   {item.name}
                   {item.name_ar ? `  •  ${item.name_ar}` : ""}
                 </Text>
@@ -288,15 +293,15 @@ export default function WeatherScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={styles.container}>
-      <Text style={[styles.title, { textAlign: "center" }]}>{t("weather_title")}</Text>
+    <KeyboardAvoidingView style={[styles.container, { backgroundColor: theme.contentbackground }]}>
+      <Text style={[styles.title, { textAlign: "center", color: theme.title },]}>{t("weather_title")}</Text>
 
       {/* keep your old status line */}
-      {!!status && <Text style={[styles.status, { textAlign: "center" }]}>{status}</Text>}
+      {!!status && <Text style={[styles.status, { textAlign: "center", color: theme.title },]}>{status}</Text>}
 
       {/* ✅ required: show above search bar */}
       {!!forecastLabelCity && (
-        <Text style={[styles.showing, { textAlign: isRTL ? "right" : "left" }]}>
+        <Text style={[styles.showing, { textAlign: isRTL ? "right" : "left", color: theme.title },]}>
           {t("weather_showing_for_city", { city: forecastLabelCity })}
         </Text>
       )}
@@ -304,9 +309,13 @@ export default function WeatherScreen() {
       {/* Search + dropdown (same behavior as Browse) */}
       <View style={{ width: "100%", zIndex: 10 }}>
         <TextInput
-          style={[styles.input, textAlign]}
+          style={[styles.input, textAlign, {
+                  backgroundColor: theme.contentbackground,
+                  color: theme.label,
+                  borderColor: theme.placeholderBorderColor,
+                },]}
           placeholder={t("weather_city_placeholder")}
-          placeholderTextColor="#777"
+          placeholderTextColor={theme.placeholderTextColor}
           value={city}
           onFocus={handleSearchFocus}
           onChangeText={handleSearchTyping}
@@ -333,19 +342,19 @@ export default function WeatherScreen() {
           const weather = getWeatherInfo(day.code);
 
           return (
-            <View key={index} style={[styles.day, rowDir]}>
-              <Text style={[styles.dayText, textAlign]} numberOfLines={1}>
+            <View key={index} style={[styles.day, rowDir, { backgroundColor: theme.uiBackground },]}>
+              <Text style={[styles.dayText, textAlign, { color: theme.title },]} numberOfLines={1}>
                 {weekday}
               </Text>
 
-              <Text style={[styles.weather, { textAlign: "center" }]} numberOfLines={1}>
+              <Text style={[styles.weather, { textAlign: "center", color: theme.label },]} numberOfLines={1}>
                 {weather.icon} {t(weather.key)}
               </Text>
 
               <Text
                 style={[
                   styles.temp,
-                  { textAlign: isRTL ? "left" : "right" }, // opposite because row is reversed
+                  { textAlign: isRTL ? "left" : "right", color: theme.label, }, // opposite because row is reversed
                 ]}
                 numberOfLines={1}
               >
